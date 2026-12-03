@@ -16,7 +16,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - name: Patch TTS, Batch Auto-Translate and Phonetics
+      - name: Patch TTS, Reliable Batch Translate and Phonetics
         run: |
           node -e '
           const fs = require("fs");
@@ -72,45 +72,71 @@ jobs:
               }
             }
 
-            const CHUNK = 25;
+            if (added > 0) { saveDatabase(); renderCurrentCard(); }
+
+            const CHUNK = 15;
             for (let c = 0; c < untranslated.length; c += CHUNK) {
               const slice = untranslated.slice(c, c + CHUNK);
-              const prog = "Se traduc + fonetică: " + Math.min(c + CHUNK, untranslated.length) + " / " + untranslated.length + "...";
+              const prog = "Se traduc + fonetică: " + Math.min(c + CHUNK, untranslated.length) + " / " + untranslated.length + " (Salvate: " + added + ")...";
               if (statusEl) statusEl.textContent = prog;
               if (fStatusEl) fStatusEl.textContent = prog;
 
+              const batchCards = [];
+              let batchSuccess = false;
+
               try {
-                const joined = slice.join("\\n");
+                const joined = slice.join(" ||| ");
                 const url = "https://googleapis.com" + encodeURIComponent(joined);
                 const res = await fetch(url);
-                const data = await res.json();
-                const fullTranslated = (data && data[0]) ? data[0].map(x => x[0]).join("") : "";
-                const trLines = fullTranslated.split(/\\r?\\n/);
+                if (res.ok) {
+                  const data = await res.json();
+                  const fullTranslated = (data && data[0]) ? data[0].map(x => x[0]).join("") : "";
+                  const trLines = fullTranslated.split(/\\s*\\|\\|\\|\\s*/);
+                  if (trLines.length === slice.length) {
+                    batchSuccess = true;
+                    for (let j = 0; j < slice.length; j++) {
+                      const orig = slice[j].trim();
+                      const tr = (trLines[j] || "").trim();
+                      if (orig && tr && normStr(orig) !== normStr(tr)) {
+                        const key = normStr(orig) + "|" + normStr(tr);
+                        if (!existingSet.has(key)) {
+                          existingSet.add(key);
+                          const nc = { id: Date.now() + 10000 + c + j, en: orig, ro: tr, phon: "", wrongCount: 0 };
+                          cards.push(nc); queue.push(nc); added++;
+                          batchCards.push(nc);
+                        } else { skipped++; }
+                      }
+                    }
+                  }
+                }
+              } catch (e) {}
 
-                const batchCards = [];
+              if (!batchSuccess) {
                 for (let j = 0; j < slice.length; j++) {
                   const orig = slice[j].trim();
-                  const tr = (trLines[j] || "").trim();
+                  const tr = await myMemoryFallback(orig, "en|ro");
                   if (orig && tr && normStr(orig) !== normStr(tr)) {
-                    const isRo = detectRomanian(orig);
-                    const en = isRo ? tr : orig;
-                    const ro = isRo ? orig : tr;
-                    const key = normStr(en) + "|" + normStr(ro);
+                    const key = normStr(orig) + "|" + normStr(tr);
                     if (!existingSet.has(key)) {
                       existingSet.add(key);
-                      const nc = { id: Date.now() + 10000 + c + j, en, ro, phon: "", wrongCount: 0 };
+                      const nc = { id: Date.now() + 10000 + c + j, en: orig, ro: tr, phon: "", wrongCount: 0 };
                       cards.push(nc); queue.push(nc); added++;
                       batchCards.push(nc);
                     } else { skipped++; }
                   }
                 }
+              }
 
+              if (batchCards.length > 0) {
                 await Promise.all(batchCards.map(async (cardObj) => {
                   const p = await fetchPhoneticAPI(cardObj.en);
                   if (p) cardObj.phon = p;
                 }));
-              } catch (e) {}
-              await new Promise(r => setTimeout(r, 150));
+                saveDatabase();
+                if (c === 0) renderCurrentCard();
+              }
+
+              await new Promise(r => setTimeout(r, 500));
             }
 
             saveDatabase();
