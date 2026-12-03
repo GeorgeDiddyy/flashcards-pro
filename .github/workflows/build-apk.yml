@@ -37,7 +37,7 @@ jobs:
           async function trOne(w) {
             const parse = (d, o) => {
               let p = d?.[0]?.map(x => x[0]).join("").trim() || "", ex = [];
-              if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && normStr(t) !== normStr(o) && !ex.includes(t)) ex.push(t);
+              if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
               return ex.length ? p + ", " + ex.slice(0,2).join(", ") : p;
             };
             try {
@@ -78,10 +78,18 @@ jobs:
             if (sEl) sEl.textContent = em; if (fEl) fEl.textContent = em; fillPhonBg(sEl);
           }
           window.processImportedContent = async c => { const l = String(c||"").replace(/^\\uFEFF/,"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (l.length) await batchRun(l, document.getElementById("statusMsg"), document.getElementById("fileStatusMsg")); };
-          window.processBulkText = async () => { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchRun(l, document.getElementById("statusMsg"), null); };
           window.addEventListener("DOMContentLoaded", () => {
             if (Array.isArray(cards)) { let ch = false; cards.forEach(c => { if (c.en?.includes("()")) { c.en = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); ch = true; } }); if (cards.length > 0 && (!Array.isArray(queue) || !queue.length) && typeof rebuildQueue === "function") { rebuildQueue(); ch = true; } if (ch) { saveDatabase(); renderCurrentCard(); } }
-            document.querySelectorAll("button").forEach(btn => { if (btn.textContent.includes("Descarcă lista")) { btn.removeAttribute("onclick"); btn.addEventListener("click", () => { const lines = cards.map(c => { const ce = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); return c.phon ? ce + " " + c.phon + " - " + c.ro : ce + " - " + c.ro; }); const d = new Date(), fn = "flashcards_backup_" + String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear() + ".txt"; if (window.NativeDownloader) alert(window.NativeDownloader.saveToDownloads(fn, lines.join("\\n"))); }); } });
+            document.querySelectorAll("button").forEach(btn => {
+              if (btn.textContent.includes("Traduce și Adaugă Toate")) {
+                const nb = btn.cloneNode(true); nb.removeAttribute("onclick"); btn.replaceWith(nb);
+                nb.addEventListener("click", async () => { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchRun(l, document.getElementById("statusMsg"), null); });
+              }
+              if (btn.textContent.includes("Descarcă lista")) {
+                const nb = btn.cloneNode(true); nb.removeAttribute("onclick"); btn.replaceWith(nb);
+                nb.addEventListener("click", () => { const lines = cards.map(c => { const ce = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); return c.phon ? ce + " " + c.phon + " - " + c.ro : ce + " - " + c.ro; }); const d = new Date(), fn = "flashcards_backup_" + String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear() + ".txt"; if (window.NativeDownloader) alert(window.NativeDownloader.saveToDownloads(fn, lines.join("\\n"))); });
+              }
+            });
           });
           </script></body>`;
           fs.writeFileSync("www/index.html", h.replace("</body>", p), "utf8");
