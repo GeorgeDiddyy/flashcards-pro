@@ -34,8 +34,7 @@ jobs:
             saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Salvat (" + cards.length + " total).";
           }
           async function trOneExact(w) {
-            const isRo = typeof detectRomanian === "function" && detectRomanian(w);
-            const sl = isRo ? "ro" : "en", tl = isRo ? "en" : "ro";
+            const isRo = typeof detectRomanian === "function" && detectRomanian(w), sl = isRo ? "ro" : "en", tl = isRo ? "en" : "ro";
             try {
               const r = await fetch("https://googleapis.com"+sl+"&tl="+tl+"&dt=t&dt=bd&q=" + encodeURIComponent(w));
               if (r.ok) {
@@ -52,7 +51,6 @@ jobs:
             const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro))), exEn = new Set(cards.map(c => normStr(c.en)));
             let add = 0, skip = 0; const todo = [];
             for (let i = 0; i < lines.length; i++) {
-              if (i % 500 === 0) { const m = "Verificare: " + i + "/" + lines.length; if (sEl) sEl.textContent = m; if (fEl) fEl.textContent = m; await new Promise(r => setTimeout(r, 10)); }
               const l = lines[i]; let s = l.indexOf(" - "); if (s === -1) s = l.indexOf(" – "); if (s === -1) s = l.indexOf("\\t");
               if (s !== -1) {
                 const it = normalizePair(l.slice(0, s), l.slice(s + (l[s] === "\\t" ? 1 : 3)));
@@ -62,44 +60,26 @@ jobs:
                 }
               } else if (!exEn.has(normStr(l))) { exEn.add(normStr(l)); todo.push(l); } else skip++;
             }
-            if (add > 0) { saveDatabase(); renderCurrentCard(); }
+            if (add > 0) { if (typeof rebuildQueue === "function") rebuildQueue(); saveDatabase(); renderCurrentCard(); }
             if (!todo.length) { const dm = "Adăugate: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")"; if (sEl) sEl.textContent = dm; if (fEl) fEl.textContent = dm; fillPhonBg(sEl); return; }
             for (let i = 0; i < todo.length; i += 4) {
               const sl = todo.slice(i, i + 4), msg = "Traducere: " + Math.min(i+4, todo.length) + "/" + todo.length + " (Noi: " + add + ")";
               if (sEl) sEl.textContent = msg; if (fEl) fEl.textContent = msg;
               await Promise.all(sl.map(async (o, j) => {
-                const pair = await trOneExact(o);
-                const ce = (pair?.en || "").replace(/\\s*\\(\\s*\\)/g, "").trim(), cr = (pair?.ro || "").trim(), k = normStr(ce)+"|"+normStr(cr);
+                const pair = await trOneExact(o), ce = (pair?.en || "").replace(/\\s*\\(\\s*\\)/g, "").trim(), cr = (pair?.ro || "").trim(), k = normStr(ce)+"|"+normStr(cr);
                 if (ce && cr && normStr(ce) !== normStr(cr) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+i+j, en: ce, ro: cr, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
               }));
+              if (typeof rebuildQueue === "function") rebuildQueue();
               saveDatabase(); if (i === 0) renderCurrentCard(); await new Promise(r => setTimeout(r, 300));
             }
-            saveDatabase(); renderCurrentCard();
+            if (typeof rebuildQueue === "function") rebuildQueue(); saveDatabase(); renderCurrentCard();
             const em = "Gata! Noi: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")";
             if (sEl) sEl.textContent = em; if (fEl) fEl.textContent = em; fillPhonBg(sEl);
-          }
-          window.processBulkText = async function() {
-            const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
-            if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null);
-          };`;
+          }`;
           h = h.replace("function loadDatabase()", turbo + "\nfunction loadDatabase()");
           h = h.replace(/async function processImportedContent\(content\)\s*\{[\s\S]*?if \(fStatus\) fStatus\.textContent = doneMsg;\s*\}/, `async function processImportedContent(c) { const l = String(c||"").replace(/^\\uFEFF/,"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (l.length) await batchTranslateLines(l, document.getElementById("statusMsg"), document.getElementById("fileStatusMsg")); }`);
-          const hookExport = `<script>
-          window.addEventListener("DOMContentLoaded", () => {
-            if (Array.isArray(cards)) { let ch = false; cards.forEach(c => { if (c.en?.includes("()")) { c.en = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); ch = true; } }); if (ch) { saveDatabase(); renderCurrentCard(); } }
-            document.querySelectorAll("button").forEach(btn => {
-              if (btn.textContent.includes("Descarcă lista")) {
-                btn.removeAttribute("onclick");
-                btn.addEventListener("click", () => {
-                  const lines = cards.map(c => { const ce = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); return c.phon ? ce + " " + c.phon + " - " + c.ro : ce + " - " + c.ro; });
-                  const d = new Date(), fname = "flashcards_backup_" + String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear() + ".txt";
-                  if (window.NativeDownloader) alert(window.NativeDownloader.saveToDownloads(fname, lines.join("\\n")));
-                });
-              }
-            });
-          });
-          </script></body>`;
-          h = h.replace("</body>", hookExport);
+          h = h.replace(/async function processBulkText\(\)\s*\{[\s\S]*?\n\s*\}/, `async function processBulkText() { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null); }`);
+          h = h.replace("</body>", `<script>window.addEventListener("DOMContentLoaded",()=>{if(Array.isArray(cards)){let ch=false;cards.forEach(c=>{if(c.en?.includes("()")){c.en=c.en.replace(/\\s*\\(\\s*\\)/g,"").trim();ch=true;}});if(cards.length>0&&(!Array.isArray(queue)||!queue.length)&&typeof rebuildQueue==="function"){rebuildQueue();ch=true;}if(ch){saveDatabase();renderCurrentCard();}}document.querySelectorAll("button").forEach(btn=>{if(btn.textContent.includes("Descarcă lista")){btn.removeAttribute("onclick");btn.addEventListener("click",()=>{const lines=cards.map(c=>{const ce=c.en.replace(/\\s*\\(\\s*\\)/g,"").trim();return c.phon?ce+" "+c.phon+" - "+c.ro:ce+" - "+c.ro;});const d=new Date(),fn="flashcards_backup_"+String(d.getDate()).padStart(2,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+d.getFullYear()+".txt";if(window.NativeDownloader)alert(window.NativeDownloader.saveToDownloads(fn,lines.join("\\n")));});}});});</script></body>`);
           fs.writeFileSync("www/index.html", h, "utf8");
           '
       - run: npm install && npx cap add android
