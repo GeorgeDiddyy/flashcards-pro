@@ -35,27 +35,18 @@ jobs:
             saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Salvat (" + cards.length + " total).";
           }
           async function trOne(w) {
+            const parse = (d, o) => {
+              let p = d?.[0]?.map(x => x[0]).join("").trim() || "", ex = [];
+              if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && normStr(t) !== normStr(o) && !ex.includes(t)) ex.push(t);
+              return ex.length ? p + ", " + ex.slice(0,2).join(", ") : p;
+            };
             try {
               const r1 = await fetch("https://googleapis.com" + encodeURIComponent(w));
-              if (r1.ok) {
-                const d1 = await r1.json();
-                const det = d1?.[2] || "";
-                if (det === "ro") {
-                  let p = d1?.[0]?.map(x => x[0]).join("").trim() || "", ex = [];
-                  if (Array.isArray(d1?.[1])) for (let g of d1[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
-                  return { en: ex.length ? p + ", " + ex.slice(0,2).join(", ") : p, ro: w };
-                }
-              }
+              if (r1.ok) { const ro = parse(await r1.json(), w); if (ro && normStr(ro) !== normStr(w)) return { en: w, ro }; }
               const r2 = await fetch("https://googleapis.com" + encodeURIComponent(w));
-              if (r2.ok) {
-                const d2 = await r2.json();
-                let p = d2?.[0]?.map(x => x[0]).join("").trim() || "", ex = [];
-                if (Array.isArray(d2?.[1])) for (let g of d2[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
-                return { en: w, ro: ex.length ? p + ", " + ex.slice(0,2).join(", ") : p };
-              }
+              if (r2.ok) { const en = parse(await r2.json(), w); if (en && normStr(en) !== normStr(w)) return { en, ro: w }; }
             } catch(e){}
-            const fb = await myMemoryFallback(w, "en|ro");
-            return { en: w, ro: fb };
+            return { en: w, ro: await myMemoryFallback(w, "en|ro") };
           }
           async function batchRun(lines, sEl, fEl) {
             const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro))), exEn = new Set(cards.map(c => normStr(c.en)));
