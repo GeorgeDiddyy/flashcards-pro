@@ -31,12 +31,25 @@ jobs:
               if (i % 100 === 0) { saveDatabase(); renderCurrentCard(); }
               await new Promise(r => setTimeout(r, 80));
             }
-            saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Traduceri + fonetică salvate.";
+            saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Traduceri exacte + fonetică salvate.";
+          }
+          async function trOneExact(w) {
+            try {
+              const r = await fetch("https://googleapis.com" + encodeURIComponent(w));
+              if (r.ok) {
+                const d = await r.json();
+                let p = d?.[0]?.map(x => x[0]).join("").trim() || "";
+                let ex = [];
+                if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
+                return ex.length ? p + ", " + ex.slice(0,2).join(", ") : p;
+              }
+            } catch(e){}
+            return await myMemoryFallback(w, "en|ro");
           }
           async function batchTranslateLines(lines, sEl, fEl) {
             const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro)));
             const exEn = new Set(cards.map(c => normStr(c.en)));
-            let add = 0, skip = 0; const todo = [];
+            let add = 0; const todo = [];
             for (let i = 0; i < lines.length; i++) {
               const l = lines[i]; let s = l.indexOf(" - "); if (s === -1) s = l.indexOf(" – "); if (s === -1) s = l.indexOf("\\t");
               if (s !== -1) {
@@ -45,41 +58,28 @@ jobs:
                   ex.add(normStr(it.en)+"|"+normStr(it.ro)); exEn.add(normStr(it.en));
                   const nc = {id: Date.now()+i, en: it.en, ro: it.ro, phon: it.phon||"", wrongCount: 0};
                   cards.push(nc); queue.push(nc); add++;
-                } else skip++;
-              } else { if (exEn.has(normStr(l))) skip++; else { exEn.add(normStr(l)); todo.push(l); } }
+                }
+              } else if (!exEn.has(normStr(l))) { exEn.add(normStr(l)); todo.push(l); }
             }
             if (add > 0) { saveDatabase(); renderCurrentCard(); }
             if (!todo.length) { if (sEl) sEl.textContent = "Deja salvate! Verific fonetica..."; fillPhonBg(sEl); return; }
-            const chunks = []; for (let c = 0; c < todo.length; c += 35) chunks.push(todo.slice(c, c + 35));
-            for (let b = 0; b < chunks.length; b += 4) {
-              const grp = chunks.slice(b, b + 4);
-              const msg = "Traducere: " + Math.min((b+4)*35, todo.length) + "/" + todo.length + " (Salvate: " + add + ")";
+            for (let i = 0; i < todo.length; i += 10) {
+              const sl = todo.slice(i, i + 10);
+              const msg = "Traducere exactă: " + Math.min(i+10, todo.length) + "/" + todo.length + " (Salvate: " + add + ")";
               if (sEl) sEl.textContent = msg; if (fEl) fEl.textContent = msg;
-              await Promise.all(grp.map(async (sl, gi) => {
-                let ok = false;
-                try {
-                  const res = await fetch("https://googleapis.com" + encodeURIComponent(sl.join(" ||| ")));
-                  if (res.ok) {
-                    const d = await res.json(); const trs = (d?.[0]?.map(x => x[0]).join("") || "").split(/\\s*\\|\\|\\|\\s*/);
-                    if (trs.length === sl.length) {
-                      ok = true;
-                      sl.forEach((o, j) => {
-                        const t = (trs[j]||"").trim(); const k = normStr(o)+"|"+normStr(t);
-                        if (o && t && normStr(o) !== normStr(t) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+b*100+gi*40+j, en: o, ro: t, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
-                      });
-                    }
-                  }
-                } catch(e){}
-                if (!ok) for (let j = 0; j < sl.length; j++) {
-                  const o = sl[j], t = await myMemoryFallback(o, "en|ro"), k = normStr(o)+"|"+normStr(t);
-                  if (o && t && normStr(o) !== normStr(t) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+b*100+gi*40+j, en: o, ro: t, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
+              await Promise.all(sl.map(async (o, j) => {
+                const t = (await trOneExact(o) || "").trim();
+                const k = normStr(o)+"|"+normStr(t);
+                if (o && t && normStr(o) !== normStr(t) && !ex.has(k)) {
+                  ex.add(k); const nc = {id: Date.now()+10000+i+j, en: o, ro: t, phon: "", wrongCount: 0};
+                  cards.push(nc); queue.push(nc); add++;
                 }
               }));
-              saveDatabase(); if (b === 0) renderCurrentCard();
+              saveDatabase(); if (i === 0) renderCurrentCard();
               await new Promise(r => setTimeout(r, 120));
             }
             saveDatabase(); renderCurrentCard();
-            if (sEl) sEl.textContent = "Traduse: " + add + "! Se ia fonetica pe fundal...";
+            if (sEl) sEl.textContent = "Traduse exact: " + add + "! Se ia fonetica pe fundal...";
             fillPhonBg(sEl);
           }`;
           h = h.replace("function loadDatabase()", turbo + "\nfunction loadDatabase()");
@@ -91,3 +91,4 @@ jobs:
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: FlashcardsPro-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
+        
