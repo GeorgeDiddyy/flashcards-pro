@@ -97,20 +97,34 @@ jobs:
           h = h.replace(/async function processBulkText\(\)\s*\{[\s\S]*?status\.textContent = `Gata! Adăugate: \$\{added\} cuvinte \(Duplicate ignorate: \$\{skipped\}\)\.`;\s*\}/, `async function processBulkText() { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null); }`);
           const hookExport = `<script>
           window.addEventListener("DOMContentLoaded", () => {
+            const origRender = window.renderCurrentCard;
+            if (typeof origRender === "function") {
+              window.renderCurrentCard = function() {
+                origRender.apply(this, arguments);
+                document.querySelectorAll(".card-word, #cardFrontText, #cardBackText, .word-text").forEach(el => {
+                  el.innerHTML = el.innerHTML.replace(/\\(\\s*\\)/g, "");
+                });
+                const cardBox = document.querySelector(".flashcard, #flashcard");
+                if (cardBox) cardBox.innerHTML = cardBox.innerHTML.replace(/\\(\\s*\\)/g, "");
+              };
+              renderCurrentCard();
+            }
             document.querySelectorAll("button").forEach(btn => {
               if (btn.textContent.includes("Descarcă lista")) {
                 btn.removeAttribute("onclick");
                 btn.addEventListener("click", async () => {
+                  const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
+                  const d = new Date();
+                  const dt = String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear();
+                  const fname = "flashcards_backup_" + dt + ".txt";
+                  const fsP = window.Capacitor.Plugins.Filesystem;
                   try {
-                    const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
-                    const d = new Date();
-                    const dt = String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear();
-                    const fname = "flashcards_backup_" + dt + ".txt";
-                    const fsP = window.Capacitor.Plugins.Filesystem;
-                    const shP = window.Capacitor.Plugins.Share;
+                    await fsP.writeFile({ path: "Download/" + fname, data: lines.join("\\n"), directory: "EXTERNAL_STORAGE", encoding: "utf8" });
+                    alert("Descărcat direct în Downloads -> " + fname + "!");
+                  } catch(e) {
                     const res = await fsP.writeFile({ path: fname, data: lines.join("\\n"), directory: "CACHE", encoding: "utf8" });
-                    await shP.share({ title: fname, url: res.uri, dialogTitle: "Salvează " + fname });
-                  } catch(e) { alert("Eroare export: " + (e.message || e)); }
+                    await window.Capacitor.Plugins.Share.share({ title: fname, url: res.uri, dialogTitle: "Salvează " + fname });
+                  }
                 });
               }
             });
