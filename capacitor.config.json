@@ -1,0 +1,10 @@
+{
+  "appId": "com.flashcards.pro",
+  "appName": "Flashcards Pro",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
