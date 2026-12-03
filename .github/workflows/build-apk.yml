@@ -34,15 +34,19 @@ jobs:
             saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Salvat (" + cards.length + " total).";
           }
           async function trOneExact(w) {
+            const isRo = typeof detectRomanian === "function" && detectRomanian(w);
+            const sl = isRo ? "ro" : "en", tl = isRo ? "en" : "ro";
             try {
-              const r = await fetch("https://googleapis.com" + encodeURIComponent(w));
+              const r = await fetch("https://googleapis.com"+sl+"&tl="+tl+"&dt=t&dt=bd&q=" + encodeURIComponent(w));
               if (r.ok) {
                 const d = await r.json(); let p = d?.[0]?.map(x => x[0]).join("").trim() || "", ex = [];
                 if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
-                return ex.length ? p + ", " + ex.slice(0,2).join(", ") : p;
+                const res = ex.length ? p + ", " + ex.slice(0,2).join(", ") : p;
+                return isRo ? { en: res, ro: w } : { en: w, ro: res };
               }
             } catch(e){}
-            return await myMemoryFallback(w, "en|ro");
+            const fb = await myMemoryFallback(w, sl + "|" + tl);
+            return isRo ? { en: fb, ro: w } : { en: w, ro: fb };
           }
           async function batchTranslateLines(lines, sEl, fEl) {
             const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro))), exEn = new Set(cards.map(c => normStr(c.en)));
@@ -64,18 +68,22 @@ jobs:
               const sl = todo.slice(i, i + 4), msg = "Traducere: " + Math.min(i+4, todo.length) + "/" + todo.length + " (Noi: " + add + ")";
               if (sEl) sEl.textContent = msg; if (fEl) fEl.textContent = msg;
               await Promise.all(sl.map(async (o, j) => {
-                const t = (await trOneExact(o) || "").trim(), co = o.replace(/\\s*\\(\\s*\\)/g, "").trim(), k = normStr(co)+"|"+normStr(t);
-                if (co && t && normStr(co) !== normStr(t) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+i+j, en: co, ro: t, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
+                const pair = await trOneExact(o);
+                const ce = (pair?.en || "").replace(/\\s*\\(\\s*\\)/g, "").trim(), cr = (pair?.ro || "").trim(), k = normStr(ce)+"|"+normStr(cr);
+                if (ce && cr && normStr(ce) !== normStr(cr) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+i+j, en: ce, ro: cr, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
               }));
               saveDatabase(); if (i === 0) renderCurrentCard(); await new Promise(r => setTimeout(r, 300));
             }
             saveDatabase(); renderCurrentCard();
             const em = "Gata! Noi: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")";
             if (sEl) sEl.textContent = em; if (fEl) fEl.textContent = em; fillPhonBg(sEl);
-          }`;
+          }
+          window.processBulkText = async function() {
+            const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+            if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null);
+          };`;
           h = h.replace("function loadDatabase()", turbo + "\nfunction loadDatabase()");
           h = h.replace(/async function processImportedContent\(content\)\s*\{[\s\S]*?if \(fStatus\) fStatus\.textContent = doneMsg;\s*\}/, `async function processImportedContent(c) { const l = String(c||"").replace(/^\\uFEFF/,"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (l.length) await batchTranslateLines(l, document.getElementById("statusMsg"), document.getElementById("fileStatusMsg")); }`);
-          h = h.replace(/async function processBulkText\(\)\s*\{[\s\S]*?status\.textContent = `Gata! Adăugate: \$\{added\} cuvinte \(Duplicate ignorate: \$\{skipped\}\)\.`;\s*\}/, `async function processBulkText() { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null); }`);
           const hookExport = `<script>
           window.addEventListener("DOMContentLoaded", () => {
             if (Array.isArray(cards)) { let ch = false; cards.forEach(c => { if (c.en?.includes("()")) { c.en = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); ch = true; } }); if (ch) { saveDatabase(); renderCurrentCard(); } }
