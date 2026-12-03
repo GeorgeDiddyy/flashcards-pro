@@ -109,5 +109,8 @@ jobs:
       - run: npm install && npx cap add android && npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
-        with: { name: FlashcardsPro-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
+        with:
+          name: FlashcardsPro-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          
         
