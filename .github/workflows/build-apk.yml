@@ -1,0 +1,54 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Patch TTS in index.html
+        run: |
+          node -e '
+          const fs = require("fs");
+          let html = fs.readFileSync("www/index.html", "utf8");
+          const oldFn = /function speakText\(text, langCode\)\s*\{[\s\S]*?window\.speechSynthesis\.speak\(utter\);\s*\}/;
+          const newFn = `async function speakText(text, langCode) {
+            if (!text) return;
+            const clean = text.replace(/\\([^)]*\\)/g, "").replace(/\\/[^\\/]*\\//g, "").trim();
+            if (!clean) return;
+            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) {
+              try {
+                await window.Capacitor.Plugins.TextToSpeech.stop();
+                await window.Capacitor.Plugins.TextToSpeech.speak({ text: clean, lang: langCode, rate: 0.95, pitch: 1.0, volume: 1.0, category: "ambient" });
+                return;
+              } catch (e) {}
+            }
+            if ("speechSynthesis" in window) {
+              window.speechSynthesis.cancel();
+              const utter = new SpeechSynthesisUtterance(clean);
+              utter.lang = langCode;
+              utter.rate = 0.95;
+              window.speechSynthesis.speak(utter);
+            }
+          }`;
+          html = html.replace(oldFn, newFn);
+          fs.writeFileSync("www/index.html", html, "utf8");
+          '
+      - run: npm install
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlashcardsPro-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
