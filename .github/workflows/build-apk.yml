@@ -16,11 +16,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-      - name: Patch TTS in index.html
+      - name: Patch TTS and Fast Import in index.html
         run: |
           node -e '
           const fs = require("fs");
           let html = fs.readFileSync("www/index.html", "utf8");
+          
           const oldFn = /function speakText\(text, langCode\)\s*\{[\s\S]*?window\.speechSynthesis\.speak\(utter\);\s*\}/;
           const newFn = `async function speakText(text, langCode) {
             if (!text) return;
@@ -42,6 +43,62 @@ jobs:
             }
           }`;
           html = html.replace(oldFn, newFn);
+
+          const oldImp = /async function processImportedContent\(content\)\s*\{[\s\S]*?if \(fStatus\) fStatus\.textContent = doneMsg;\s*\}/;
+          const newImp = `async function processImportedContent(content) {
+            const status = document.getElementById("statusMsg");
+            const fStatus = document.getElementById("fileStatusMsg");
+            const cleanText = String(content || "").replace(/^\\uFEFF/, "");
+            const lines = cleanText.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);
+            if (lines.length === 0) {
+              const msg = "Fișierul selectat este gol.";
+              status.textContent = msg;
+              if (fStatus) fStatus.textContent = msg;
+              return;
+            }
+            const existingSet = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro)));
+            let added = 0, skipped = 0;
+            const skipNet = lines.length > 35;
+            for (let i = 0; i < lines.length; i++) {
+              if (i % 250 === 0) {
+                const prog = "Se importă " + (i + 1) + " / " + lines.length + "...";
+                status.textContent = prog;
+                if (fStatus) fStatus.textContent = prog;
+                await new Promise(r => setTimeout(r, 15));
+              }
+              const line = lines[i];
+              let item = null;
+              let sepIdx = line.indexOf(" - ");
+              if (sepIdx === -1) sepIdx = line.indexOf(" – ");
+              if (sepIdx === -1) sepIdx = line.indexOf("\\t");
+              if (sepIdx !== -1) {
+                const left = line.slice(0, sepIdx).trim();
+                const right = line.slice(sepIdx + (line[sepIdx] === "\\t" ? 1 : 3)).trim();
+                item = normalizePair(left, right);
+              } else if (!skipNet) {
+                item = await processLineItem(line, false);
+              }
+              if (item && item.en && item.ro) {
+                const key = normStr(item.en) + "|" + normStr(item.ro);
+                if (!existingSet.has(key)) {
+                  existingSet.add(key);
+                  const newCard = { id: Date.now() + i, en: item.en, ro: item.ro, phon: item.phon || "", wrongCount: 0 };
+                  cards.push(newCard);
+                  queue.push(newCard);
+                  added++;
+                } else {
+                  skipped++;
+                }
+              }
+            }
+            saveDatabase();
+            renderCurrentCard();
+            const doneMsg = "Import reușit! Adăugate: " + added + " cuvinte (Duplicate ignorate: " + skipped + ").";
+            status.textContent = doneMsg;
+            if (fStatus) fStatus.textContent = doneMsg;
+          }`;
+          html = html.replace(oldImp, newImp);
+
           fs.writeFileSync("www/index.html", html, "utf8");
           '
       - run: npm install
