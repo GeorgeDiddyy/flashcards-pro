@@ -23,25 +23,6 @@ jobs:
             if (window.Capacitor?.Plugins?.TextToSpeech) { try { await window.Capacitor.Plugins.TextToSpeech.stop(); await window.Capacitor.Plugins.TextToSpeech.speak({text:c,lang:l,rate:0.95}); return; } catch(e){} }
             if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(c); u.lang = l; u.rate = 0.95; window.speechSynthesis.speak(u); }
           }`);
-          h = h.replace(/function exportDatabase\(\)\s*\{[\s\S]*?URL\.revokeObjectURL\(url\);\s*\}/, `async function exportDatabase() {
-            try {
-              const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
-              const txt = lines.join("\\n");
-              const d = new Date();
-              const dt = String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear();
-              const fname = "flashcards_backup_" + dt + ".txt";
-              if (window.Capacitor?.Plugins?.Filesystem) {
-                await window.Capacitor.Plugins.Filesystem.writeFile({
-                  path: fname,
-                  data: txt,
-                  directory: "DOCUMENTS",
-                  encoding: "utf8"
-                });
-                alert("Salvat cu succes (" + cards.length + " cuvinte) în Documents -> " + fname + "!");
-                return;
-              }
-            } catch(e) { alert("Eroare salvare: " + e.message); }
-          }`);
           const turbo = `async function fillPhonBg(el) {
             const list = cards.filter(c => !c.phon && c.en && !c.en.includes(" "));
             for (let i = 0; i < list.length; i += 8) {
@@ -114,6 +95,28 @@ jobs:
           h = h.replace("function loadDatabase()", turbo + "\nfunction loadDatabase()");
           h = h.replace(/async function processImportedContent\(content\)\s*\{[\s\S]*?if \(fStatus\) fStatus\.textContent = doneMsg;\s*\}/, `async function processImportedContent(c) { const l = String(c||"").replace(/^\\uFEFF/,"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (l.length) await batchTranslateLines(l, document.getElementById("statusMsg"), document.getElementById("fileStatusMsg")); }`);
           h = h.replace(/async function processBulkText\(\)\s*\{[\s\S]*?status\.textContent = `Gata! Adăugate: \$\{added\} cuvinte \(Duplicate ignorate: \$\{skipped\}\)\.`;\s*\}/, `async function processBulkText() { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null); }`);
+          const hookExport = `<script>
+          window.addEventListener("DOMContentLoaded", () => {
+            document.querySelectorAll("button").forEach(btn => {
+              if (btn.textContent.includes("Descarcă lista")) {
+                btn.removeAttribute("onclick");
+                btn.addEventListener("click", async () => {
+                  try {
+                    const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
+                    const d = new Date();
+                    const dt = String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear();
+                    const fname = "flashcards_backup_" + dt + ".txt";
+                    const fsP = window.Capacitor.Plugins.Filesystem;
+                    const shP = window.Capacitor.Plugins.Share;
+                    const res = await fsP.writeFile({ path: fname, data: lines.join("\\n"), directory: "CACHE", encoding: "utf8" });
+                    await shP.share({ title: fname, url: res.uri, dialogTitle: "Salvează " + fname });
+                  } catch(e) { alert("Eroare export: " + (e.message || e)); }
+                });
+              }
+            });
+          });
+          </script></body>`;
+          h = h.replace("</body>", hookExport);
           fs.writeFileSync("www/index.html", h, "utf8");
           '
       - run: npm install && npx cap add android && npx cap sync android
