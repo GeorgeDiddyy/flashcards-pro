@@ -31,15 +31,13 @@ jobs:
               if (i % 80 === 0) { saveDatabase(); renderCurrentCard(); }
               await new Promise(r => setTimeout(r, 120));
             }
-            saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Traduceri + fonetică salvate (" + cards.length + " total).";
+            saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Salvat (" + cards.length + " total).";
           }
           async function trOneExact(w) {
             try {
               const r = await fetch("https://googleapis.com" + encodeURIComponent(w));
               if (r.ok) {
-                const d = await r.json();
-                let p = d?.[0]?.map(x => x[0]).join("").trim() || "";
-                let ex = [];
+                const d = await r.json(); let p = d?.[0]?.map(x => x[0]).join("").trim() || "", ex = [];
                 if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
                 return ex.length ? p + ", " + ex.slice(0,2).join(", ") : p;
               }
@@ -47,84 +45,47 @@ jobs:
             return await myMemoryFallback(w, "en|ro");
           }
           async function batchTranslateLines(lines, sEl, fEl) {
-            const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro)));
-            const exEn = new Set(cards.map(c => normStr(c.en)));
+            const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro))), exEn = new Set(cards.map(c => normStr(c.en)));
             let add = 0, skip = 0; const todo = [];
             for (let i = 0; i < lines.length; i++) {
-              if (i % 500 === 0) {
-                const m = "Se verifică fișierul: " + i + "/" + lines.length + "...";
-                if (sEl) sEl.textContent = m; if (fEl) fEl.textContent = m;
-                await new Promise(r => setTimeout(r, 10));
-              }
+              if (i % 500 === 0) { const m = "Verificare: " + i + "/" + lines.length; if (sEl) sEl.textContent = m; if (fEl) fEl.textContent = m; await new Promise(r => setTimeout(r, 10)); }
               const l = lines[i]; let s = l.indexOf(" - "); if (s === -1) s = l.indexOf(" – "); if (s === -1) s = l.indexOf("\\t");
               if (s !== -1) {
                 const it = normalizePair(l.slice(0, s), l.slice(s + (l[s] === "\\t" ? 1 : 3)));
-                if (it?.en && it?.ro && !ex.has(normStr(it.en)+"|"+normStr(it.ro))) {
-                  ex.add(normStr(it.en)+"|"+normStr(it.ro)); exEn.add(normStr(it.en));
-                  const nc = {id: Date.now()+i, en: it.en, ro: it.ro, phon: it.phon||"", wrongCount: 0};
-                  cards.push(nc); queue.push(nc); add++;
-                } else skip++;
+                if (it?.en && it?.ro) {
+                  const ce = it.en.replace(/\\s*\\(\\s*\\)/g, "").trim();
+                  if (!ex.has(normStr(ce)+"|"+normStr(it.ro))) { ex.add(normStr(ce)+"|"+normStr(it.ro)); exEn.add(normStr(ce)); const nc = {id: Date.now()+i, en: ce, ro: it.ro, phon: it.phon||"", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; } else skip++;
+                }
               } else if (!exEn.has(normStr(l))) { exEn.add(normStr(l)); todo.push(l); } else skip++;
             }
             if (add > 0) { saveDatabase(); renderCurrentCard(); }
-            if (!todo.length) {
-              const doneMsg = "Gata! Adăugate: " + add + " | Deja existente: " + skip + " (Total: " + cards.length + ")";
-              if (sEl) sEl.textContent = doneMsg; if (fEl) fEl.textContent = doneMsg;
-              fillPhonBg(sEl); return;
-            }
+            if (!todo.length) { const dm = "Adăugate: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")"; if (sEl) sEl.textContent = dm; if (fEl) fEl.textContent = dm; fillPhonBg(sEl); return; }
             for (let i = 0; i < todo.length; i += 4) {
-              const sl = todo.slice(i, i + 4);
-              const msg = "Traducere: " + Math.min(i+4, todo.length) + "/" + todo.length + " (Noi: " + add + ")";
+              const sl = todo.slice(i, i + 4), msg = "Traducere: " + Math.min(i+4, todo.length) + "/" + todo.length + " (Noi: " + add + ")";
               if (sEl) sEl.textContent = msg; if (fEl) fEl.textContent = msg;
               await Promise.all(sl.map(async (o, j) => {
-                const t = (await trOneExact(o) || "").trim();
-                const k = normStr(o)+"|"+normStr(t);
-                if (o && t && normStr(o) !== normStr(t) && !ex.has(k)) {
-                  ex.add(k); const nc = {id: Date.now()+10000+i+j, en: o, ro: t, phon: "", wrongCount: 0};
-                  cards.push(nc); queue.push(nc); add++;
-                }
+                const t = (await trOneExact(o) || "").trim(), co = o.replace(/\\s*\\(\\s*\\)/g, "").trim(), k = normStr(co)+"|"+normStr(t);
+                if (co && t && normStr(co) !== normStr(t) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+i+j, en: co, ro: t, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
               }));
-              saveDatabase(); if (i === 0) renderCurrentCard();
-              await new Promise(r => setTimeout(r, 300));
+              saveDatabase(); if (i === 0) renderCurrentCard(); await new Promise(r => setTimeout(r, 300));
             }
             saveDatabase(); renderCurrentCard();
-            const endMsg = "Gata! Noi: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")";
-            if (sEl) sEl.textContent = endMsg; if (fEl) fEl.textContent = endMsg;
-            fillPhonBg(sEl);
+            const em = "Gata! Noi: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")";
+            if (sEl) sEl.textContent = em; if (fEl) fEl.textContent = em; fillPhonBg(sEl);
           }`;
           h = h.replace("function loadDatabase()", turbo + "\nfunction loadDatabase()");
           h = h.replace(/async function processImportedContent\(content\)\s*\{[\s\S]*?if \(fStatus\) fStatus\.textContent = doneMsg;\s*\}/, `async function processImportedContent(c) { const l = String(c||"").replace(/^\\uFEFF/,"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (l.length) await batchTranslateLines(l, document.getElementById("statusMsg"), document.getElementById("fileStatusMsg")); }`);
           h = h.replace(/async function processBulkText\(\)\s*\{[\s\S]*?status\.textContent = `Gata! Adăugate: \$\{added\} cuvinte \(Duplicate ignorate: \$\{skipped\}\)\.`;\s*\}/, `async function processBulkText() { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null); }`);
           const hookExport = `<script>
           window.addEventListener("DOMContentLoaded", () => {
-            const origRender = window.renderCurrentCard;
-            if (typeof origRender === "function") {
-              window.renderCurrentCard = function() {
-                origRender.apply(this, arguments);
-                document.querySelectorAll(".card-word, #cardFrontText, #cardBackText, .word-text").forEach(el => {
-                  el.innerHTML = el.innerHTML.replace(/\\(\\s*\\)/g, "");
-                });
-                const cardBox = document.querySelector(".flashcard, #flashcard");
-                if (cardBox) cardBox.innerHTML = cardBox.innerHTML.replace(/\\(\\s*\\)/g, "");
-              };
-              renderCurrentCard();
-            }
+            if (Array.isArray(cards)) { let ch = false; cards.forEach(c => { if (c.en?.includes("()")) { c.en = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); ch = true; } }); if (ch) { saveDatabase(); renderCurrentCard(); } }
             document.querySelectorAll("button").forEach(btn => {
               if (btn.textContent.includes("Descarcă lista")) {
                 btn.removeAttribute("onclick");
-                btn.addEventListener("click", async () => {
-                  const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
-                  const d = new Date();
-                  const dt = String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear();
-                  const fname = "flashcards_backup_" + dt + ".txt";
-                  const fsP = window.Capacitor.Plugins.Filesystem;
-                  try {
-                    await fsP.writeFile({ path: "Download/" + fname, data: lines.join("\\n"), directory: "EXTERNAL_STORAGE", encoding: "utf8" });
-                    alert("Descărcat direct în Downloads -> " + fname + "!");
-                  } catch(e) {
-                    const res = await fsP.writeFile({ path: fname, data: lines.join("\\n"), directory: "CACHE", encoding: "utf8" });
-                    await window.Capacitor.Plugins.Share.share({ title: fname, url: res.uri, dialogTitle: "Salvează " + fname });
-                  }
+                btn.addEventListener("click", () => {
+                  const lines = cards.map(c => { const ce = c.en.replace(/\\s*\\(\\s*\\)/g, "").trim(); return c.phon ? ce + " " + c.phon + " - " + c.ro : ce + " - " + c.ro; });
+                  const d = new Date(), fname = "flashcards_backup_" + String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear() + ".txt";
+                  if (window.NativeDownloader) alert(window.NativeDownloader.saveToDownloads(fname, lines.join("\\n")));
                 });
               }
             });
@@ -133,10 +94,12 @@ jobs:
           h = h.replace("</body>", hookExport);
           fs.writeFileSync("www/index.html", h, "utf8");
           '
-      - run: npm install && npx cap add android && npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: npm install && npx cap add android
+      - name: Add MediaStore Saver
+        run: |
+          M=$(find android/app/src/main/java -name "MainActivity.java")
+          printf '%s\nimport android.content.ContentValues;\nimport android.net.Uri;\nimport android.os.*;\nimport android.provider.MediaStore;\nimport android.webkit.JavascriptInterface;\nimport com.getcapacitor.BridgeActivity;\nimport java.io.*;\nimport java.nio.charset.StandardCharsets;\npublic class MainActivity extends BridgeActivity {\n @Override public void onCreate(Bundle b) {\n  super.onCreate(b);\n  getBridge().getWebView().addJavascriptInterface(new Object() {\n   @JavascriptInterface public String saveToDownloads(String n, String c) {\n    try {\n     if (Build.VERSION.SDK_INT >= 29) {\n      ContentValues v = new ContentValues();\n      v.put(MediaStore.Downloads.DISPLAY_NAME, n);\n      v.put(MediaStore.Downloads.MIME_TYPE, "text/plain");\n      v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);\n      Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);\n      if (u != null) { try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(c.getBytes(StandardCharsets.UTF_8)); } return "Salvat în Downloads: " + n; }\n     }\n     File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), n);\n     try (FileOutputStream o = new FileOutputStream(f)) { o.write(c.getBytes(StandardCharsets.UTF_8)); }\n     return "Salvat în Downloads: " + n;\n    } catch (Exception e) { return "Eroare: " + e.getMessage(); }\n   }\n  }, "NativeDownloader");\n }\n}\n' "$(head -n 1 "$M")" > "$M"
+      - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
-        with:
-          name: FlashcardsPro-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          
+        with: { name: FlashcardsPro-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
+        
