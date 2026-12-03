@@ -24,30 +24,6 @@ jobs:
             if (window.Capacitor?.Plugins?.TextToSpeech) { try { await Capacitor.Plugins.TextToSpeech.stop(); await Capacitor.Plugins.TextToSpeech.speak({text:c,lang:l,rate:0.95}); return; } catch(e){} }
             if ("speechSynthesis" in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(c); u.lang = l; u.rate = 0.95; speechSynthesis.speak(u); }
           };
-          async function fillPhonBg(el) {
-            const list = cards.filter(c => !c.phon && c.en && !c.en.includes(" "));
-            for (let i = 0; i < list.length; i += 8) {
-              if (el && i % 40 === 0) el.textContent = "Fonetica: " + i + "/" + list.length;
-              await Promise.all(list.slice(i, i + 8).map(async o => { try { const p = await fetchPhoneticAPI(o.en); if (p) o.phon = p; } catch(e){} }));
-              if (i % 80 === 0) { saveDatabase(); renderCurrentCard(); }
-              await new Promise(r => setTimeout(r, 120));
-            }
-            saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Salvat (" + cards.length + " total).";
-          }
-          async function trOne(w) {
-            const parse = (d, o) => {
-              let p = d?.[0]?.map(x => x[0]).join("").trim() || "", ex = [];
-              if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0,2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
-              return ex.length ? p + ", " + ex.slice(0,2).join(", ") : p;
-            };
-            try {
-              const r1 = await fetch("https://googleapis.com" + encodeURIComponent(w));
-              if (r1.ok) { const ro = parse(await r1.json(), w); if (ro && normStr(ro) !== normStr(w)) return { en: w, ro }; }
-              const r2 = await fetch("https://googleapis.com" + encodeURIComponent(w));
-              if (r2.ok) { const en = parse(await r2.json(), w); if (en && normStr(en) !== normStr(w)) return { en, ro: w }; }
-            } catch(e){}
-            return { en: w, ro: await myMemoryFallback(w, "en|ro") };
-          }
           async function batchRun(lines, sEl, fEl) {
             const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro))), exEn = new Set(cards.map(c => normStr(c.en)));
             let add = 0, skip = 0; const todo = [];
@@ -62,20 +38,29 @@ jobs:
               } else if (!exEn.has(normStr(l))) { exEn.add(normStr(l)); todo.push(l); } else skip++;
             }
             if (add > 0) { if (typeof rebuildQueue === "function") rebuildQueue(); saveDatabase(); renderCurrentCard(); }
-            if (!todo.length) { const dm = "Adăugate: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")"; if (sEl) sEl.textContent = dm; if (fEl) fEl.textContent = dm; fillPhonBg(sEl); return; }
-            for (let i = 0; i < todo.length; i += 4) {
-              const sl = todo.slice(i, i + 4), msg = "Traducere: " + Math.min(i+4, todo.length) + "/" + todo.length + " (Noi: " + add + ")";
+            if (!todo.length) { const dm = "Adăugate: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")"; if (sEl) sEl.textContent = dm; if (fEl) fEl.textContent = dm; return; }
+            for (let i = 0; i < todo.length; i += 2) {
+              const sl = todo.slice(i, i + 2), msg = "Se traduce: " + Math.min(i+2, todo.length) + "/" + todo.length + " (Salvate: " + add + ")";
               if (sEl) sEl.textContent = msg; if (fEl) fEl.textContent = msg;
               await Promise.all(sl.map(async (o, j) => {
-                const pair = await trOne(o), ce = (pair?.en || "").replace(/\\s*\\(\\s*\\)/g, "").trim(), cr = (pair?.ro || "").trim(), k = normStr(ce)+"|"+normStr(cr);
-                if (ce && cr && normStr(ce) !== normStr(cr) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+i+j, en: ce, ro: cr, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
+                try {
+                  const it = await processLineItem(o, true);
+                  if (it && it.en && it.ro) {
+                    const ce = it.en.replace(/\\s*\\(\\s*\\)/g, "").trim(), cr = it.ro.trim(), k = normStr(ce)+"|"+normStr(cr);
+                    if (ce && cr && normStr(ce) !== normStr(cr) && !ex.has(k)) {
+                      ex.add(k); exEn.add(normStr(ce));
+                      const nc = {id: Date.now()+10000+i+j, en: ce, ro: cr, phon: it.phon||"", wrongCount: 0};
+                      cards.push(nc); queue.push(nc); add++;
+                    }
+                  }
+                } catch(e){}
               }));
-              if (typeof rebuildQueue === "function") rebuildQueue(); saveDatabase(); if (i === 0) renderCurrentCard();
-              await new Promise(r => setTimeout(r, 300));
+              if (typeof rebuildQueue === "function") rebuildQueue(); saveDatabase(); renderCurrentCard();
+              await new Promise(r => setTimeout(r, 250));
             }
             if (typeof rebuildQueue === "function") rebuildQueue(); saveDatabase(); renderCurrentCard();
-            const em = "Gata! Noi: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")";
-            if (sEl) sEl.textContent = em; if (fEl) fEl.textContent = em; fillPhonBg(sEl);
+            const em = add === 0 && todo.length > 0 ? "0 adăugate (verifică internetul sau așteaptă 1 min)." : "Gata! Noi: " + add + " | Sărite: " + skip + " (Total: " + cards.length + ")";
+            if (sEl) sEl.textContent = em; if (fEl) fEl.textContent = em;
           }
           window.processImportedContent = async c => { const l = String(c||"").replace(/^\\uFEFF/,"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (l.length) await batchRun(l, document.getElementById("statusMsg"), document.getElementById("fileStatusMsg")); };
           window.addEventListener("DOMContentLoaded", () => {
