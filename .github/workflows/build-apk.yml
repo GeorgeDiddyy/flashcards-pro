@@ -24,13 +24,23 @@ jobs:
             if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(c); u.lang = l; u.rate = 0.95; window.speechSynthesis.speak(u); }
           }`);
           h = h.replace(/function exportDatabase\(\)\s*\{[\s\S]*?URL\.revokeObjectURL\(url\);\s*\}/, `async function exportDatabase() {
-            const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
-            const txt = lines.join("\\n");
-            const file = new File([txt], "flashcards_backup.txt", { type: "text/plain" });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-              try { await navigator.share({ files: [file], title: "Backup Flashcards (" + cards.length + " cuvinte)" }); return; } catch(e){}
-            }
-            if (navigator.clipboard) { await navigator.clipboard.writeText(txt); alert("Lista (" + cards.length + " cuvinte) a fost copiată în clipboard! O poți lipi într-un fișier .txt sau Notițe."); }
+            try {
+              const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
+              const txt = lines.join("\\n");
+              const d = new Date();
+              const dt = String(d.getDate()).padStart(2,"0") + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + d.getFullYear();
+              const fname = "flashcards_backup_" + dt + ".txt";
+              if (window.Capacitor?.Plugins?.Filesystem) {
+                await window.Capacitor.Plugins.Filesystem.writeFile({
+                  path: fname,
+                  data: txt,
+                  directory: "DOCUMENTS",
+                  encoding: "utf8"
+                });
+                alert("Salvat cu succes (" + cards.length + " cuvinte) în Documents -> " + fname + "!");
+                return;
+              }
+            } catch(e) { alert("Eroare salvare: " + e.message); }
           }`);
           const turbo = `async function fillPhonBg(el) {
             const list = cards.filter(c => !c.phon && c.en && !c.en.includes(" "));
@@ -113,4 +123,3 @@ jobs:
           name: FlashcardsPro-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           
-        
