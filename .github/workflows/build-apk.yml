@@ -10,174 +10,84 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+        with: { node-version: 20 }
       - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-      - name: Patch TTS, Reliable Batch Translate and Phonetics
+        with: { distribution: 'temurin', java-version: '21' }
+      - name: Patch App
         run: |
           node -e '
           const fs = require("fs");
-          let html = fs.readFileSync("www/index.html", "utf8");
-
-          const oldFn = /function speakText\(text, langCode\)\s*\{[\s\S]*?window\.speechSynthesis\.speak\(utter\);\s*\}/;
-          const newFn = `async function speakText(text, langCode) {
-            if (!text) return;
-            const clean = text.replace(/\\([^)]*\\)/g, "").replace(/\\/[^\\/]*\\//g, "").trim();
-            if (!clean) return;
-            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) {
-              try {
-                await window.Capacitor.Plugins.TextToSpeech.stop();
-                await window.Capacitor.Plugins.TextToSpeech.speak({ text: clean, lang: langCode, rate: 0.95, pitch: 1.0, volume: 1.0, category: "ambient" });
-                return;
-              } catch (e) {}
+          let h = fs.readFileSync("www/index.html", "utf8");
+          h = h.replace(/function speakText\(text, langCode\)\s*\{[\s\S]*?window\.speechSynthesis\.speak\(utter\);\s*\}/, `async function speakText(t, l) {
+            if (!t) return; const c = t.replace(/\\([^)]*\\)/g,"").replace(/\\/[^\\/]*\\//g,"").trim(); if (!c) return;
+            if (window.Capacitor?.Plugins?.TextToSpeech) { try { await window.Capacitor.Plugins.TextToSpeech.stop(); await window.Capacitor.Plugins.TextToSpeech.speak({text:c,lang:l,rate:0.95}); return; } catch(e){} }
+            if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(c); u.lang = l; u.rate = 0.95; window.speechSynthesis.speak(u); }
+          }`);
+          const turbo = `async function fillPhonBg(el) {
+            const list = cards.filter(c => !c.phon && c.en && !c.en.includes(" "));
+            for (let i = 0; i < list.length; i += 10) {
+              if (el && i % 50 === 0) el.textContent = "Fonetica: " + i + "/" + list.length;
+              await Promise.all(list.slice(i, i + 10).map(async o => { const p = await fetchPhoneticAPI(o.en); if (p) o.phon = p; }));
+              if (i % 100 === 0) { saveDatabase(); renderCurrentCard(); }
+              await new Promise(r => setTimeout(r, 80));
             }
-            if ("speechSynthesis" in window) {
-              window.speechSynthesis.cancel();
-              const utter = new SpeechSynthesisUtterance(clean);
-              utter.lang = langCode;
-              utter.rate = 0.95;
-              window.speechSynthesis.speak(utter);
+            saveDatabase(); renderCurrentCard(); if (el) el.textContent = "Gata! Traduceri + fonetică salvate.";
+          }
+          async function batchTranslateLines(lines, sEl, fEl) {
+            const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro)));
+            const exEn = new Set(cards.map(c => normStr(c.en)));
+            let add = 0, skip = 0; const todo = [];
+            for (let i = 0; i < lines.length; i++) {
+              const l = lines[i]; let s = l.indexOf(" - "); if (s === -1) s = l.indexOf(" – "); if (s === -1) s = l.indexOf("\\t");
+              if (s !== -1) {
+                const it = normalizePair(l.slice(0, s), l.slice(s + (l[s] === "\\t" ? 1 : 3)));
+                if (it?.en && it?.ro && !ex.has(normStr(it.en)+"|"+normStr(it.ro))) {
+                  ex.add(normStr(it.en)+"|"+normStr(it.ro)); exEn.add(normStr(it.en));
+                  const nc = {id: Date.now()+i, en: it.en, ro: it.ro, phon: it.phon||"", wrongCount: 0};
+                  cards.push(nc); queue.push(nc); add++;
+                } else skip++;
+              } else { if (exEn.has(normStr(l))) skip++; else { exEn.add(normStr(l)); todo.push(l); } }
             }
-          }`;
-          html = html.replace(oldFn, newFn);
-
-          const batchHelper = `
-          async function batchTranslateLines(rawLines, statusEl, fStatusEl) {
-            const existingSet = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro)));
-            let added = 0, skipped = 0;
-            const untranslated = [];
-
-            for (let i = 0; i < rawLines.length; i++) {
-              const line = rawLines[i];
-              let sepIdx = line.indexOf(" - ");
-              if (sepIdx === -1) sepIdx = line.indexOf(" – ");
-              if (sepIdx === -1) sepIdx = line.indexOf("\\t");
-              if (sepIdx !== -1) {
-                const left = line.slice(0, sepIdx).trim();
-                const right = line.slice(sepIdx + (line[sepIdx] === "\\t" ? 1 : 3)).trim();
-                const item = normalizePair(left, right);
-                if (item && item.en && item.ro) {
-                  const key = normStr(item.en) + "|" + normStr(item.ro);
-                  if (!existingSet.has(key)) {
-                    existingSet.add(key);
-                    const nc = { id: Date.now() + i, en: item.en, ro: item.ro, phon: item.phon || "", wrongCount: 0 };
-                    cards.push(nc); queue.push(nc); added++;
-                  } else { skipped++; }
-                }
-              } else {
-                untranslated.push(line);
-              }
-            }
-
-            if (added > 0) { saveDatabase(); renderCurrentCard(); }
-
-            const CHUNK = 15;
-            for (let c = 0; c < untranslated.length; c += CHUNK) {
-              const slice = untranslated.slice(c, c + CHUNK);
-              const prog = "Se traduc + fonetică: " + Math.min(c + CHUNK, untranslated.length) + " / " + untranslated.length + " (Salvate: " + added + ")...";
-              if (statusEl) statusEl.textContent = prog;
-              if (fStatusEl) fStatusEl.textContent = prog;
-
-              const batchCards = [];
-              let batchSuccess = false;
-
-              try {
-                const joined = slice.join(" ||| ");
-                const url = "https://googleapis.com" + encodeURIComponent(joined);
-                const res = await fetch(url);
-                if (res.ok) {
-                  const data = await res.json();
-                  const fullTranslated = (data && data[0]) ? data[0].map(x => x[0]).join("") : "";
-                  const trLines = fullTranslated.split(/\\s*\\|\\|\\|\\s*/);
-                  if (trLines.length === slice.length) {
-                    batchSuccess = true;
-                    for (let j = 0; j < slice.length; j++) {
-                      const orig = slice[j].trim();
-                      const tr = (trLines[j] || "").trim();
-                      if (orig && tr && normStr(orig) !== normStr(tr)) {
-                        const key = normStr(orig) + "|" + normStr(tr);
-                        if (!existingSet.has(key)) {
-                          existingSet.add(key);
-                          const nc = { id: Date.now() + 10000 + c + j, en: orig, ro: tr, phon: "", wrongCount: 0 };
-                          cards.push(nc); queue.push(nc); added++;
-                          batchCards.push(nc);
-                        } else { skipped++; }
-                      }
+            if (add > 0) { saveDatabase(); renderCurrentCard(); }
+            if (!todo.length) { if (sEl) sEl.textContent = "Deja salvate! Verific fonetica..."; fillPhonBg(sEl); return; }
+            const chunks = []; for (let c = 0; c < todo.length; c += 35) chunks.push(todo.slice(c, c + 35));
+            for (let b = 0; b < chunks.length; b += 4) {
+              const grp = chunks.slice(b, b + 4);
+              const msg = "Traducere: " + Math.min((b+4)*35, todo.length) + "/" + todo.length + " (Salvate: " + add + ")";
+              if (sEl) sEl.textContent = msg; if (fEl) fEl.textContent = msg;
+              await Promise.all(grp.map(async (sl, gi) => {
+                let ok = false;
+                try {
+                  const res = await fetch("https://googleapis.com" + encodeURIComponent(sl.join(" ||| ")));
+                  if (res.ok) {
+                    const d = await res.json(); const trs = (d?.[0]?.map(x => x[0]).join("") || "").split(/\\s*\\|\\|\\|\\s*/);
+                    if (trs.length === sl.length) {
+                      ok = true;
+                      sl.forEach((o, j) => {
+                        const t = (trs[j]||"").trim(); const k = normStr(o)+"|"+normStr(t);
+                        if (o && t && normStr(o) !== normStr(t) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+b*100+gi*40+j, en: o, ro: t, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
+                      });
                     }
                   }
+                } catch(e){}
+                if (!ok) for (let j = 0; j < sl.length; j++) {
+                  const o = sl[j], t = await myMemoryFallback(o, "en|ro"), k = normStr(o)+"|"+normStr(t);
+                  if (o && t && normStr(o) !== normStr(t) && !ex.has(k)) { ex.add(k); const nc = {id: Date.now()+10000+b*100+gi*40+j, en: o, ro: t, phon: "", wrongCount: 0}; cards.push(nc); queue.push(nc); add++; }
                 }
-              } catch (e) {}
-
-              if (!batchSuccess) {
-                for (let j = 0; j < slice.length; j++) {
-                  const orig = slice[j].trim();
-                  const tr = await myMemoryFallback(orig, "en|ro");
-                  if (orig && tr && normStr(orig) !== normStr(tr)) {
-                    const key = normStr(orig) + "|" + normStr(tr);
-                    if (!existingSet.has(key)) {
-                      existingSet.add(key);
-                      const nc = { id: Date.now() + 10000 + c + j, en: orig, ro: tr, phon: "", wrongCount: 0 };
-                      cards.push(nc); queue.push(nc); added++;
-                      batchCards.push(nc);
-                    } else { skipped++; }
-                  }
-                }
-              }
-
-              if (batchCards.length > 0) {
-                await Promise.all(batchCards.map(async (cardObj) => {
-                  const p = await fetchPhoneticAPI(cardObj.en);
-                  if (p) cardObj.phon = p;
-                }));
-                saveDatabase();
-                if (c === 0) renderCurrentCard();
-              }
-
-              await new Promise(r => setTimeout(r, 500));
+              }));
+              saveDatabase(); if (b === 0) renderCurrentCard();
+              await new Promise(r => setTimeout(r, 120));
             }
-
-            saveDatabase();
-            renderCurrentCard();
-            const doneMsg = "Gata! Adăugate: " + added + " cuvinte cu fonetică (Duplicate: " + skipped + ").";
-            if (statusEl) statusEl.textContent = doneMsg;
-            if (fStatusEl) fStatusEl.textContent = doneMsg;
-          }
-          `;
-
-          const oldImp = /async function processImportedContent\(content\)\s*\{[\s\S]*?if \(fStatus\) fStatus\.textContent = doneMsg;\s*\}/;
-          const newImp = `async function processImportedContent(content) {
-            const status = document.getElementById("statusMsg");
-            const fStatus = document.getElementById("fileStatusMsg");
-            const lines = String(content || "").replace(/^\\uFEFF/, "").split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);
-            if (!lines.length) return;
-            await batchTranslateLines(lines, status, fStatus);
+            saveDatabase(); renderCurrentCard();
+            if (sEl) sEl.textContent = "Traduse: " + add + "! Se ia fonetica pe fundal...";
+            fillPhonBg(sEl);
           }`;
-
-          const oldBulk = /async function processBulkText\(\)\s*\{[\s\S]*?status\.textContent = `Gata! Adăugate: \$\{added\} cuvinte \(Duplicate ignorate: \$\{skipped\}\)\.`;\s*\}/;
-          const newBulk = `async function processBulkText() {
-            const raw = document.getElementById("bulkTextarea").value;
-            const lines = raw.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);
-            if (!lines.length) return;
-            closeModal("bulkModal");
-            document.getElementById("bulkTextarea").value = "";
-            await batchTranslateLines(lines, document.getElementById("statusMsg"), null);
-          }`;
-
-          html = html.replace("function loadDatabase()", batchHelper + "\nfunction loadDatabase()");
-          html = html.replace(oldImp, newImp);
-          html = html.replace(oldBulk, newBulk);
-
-          fs.writeFileSync("www/index.html", html, "utf8");
+          h = h.replace("function loadDatabase()", turbo + "\nfunction loadDatabase()");
+          h = h.replace(/async function processImportedContent\(content\)\s*\{[\s\S]*?if \(fStatus\) fStatus\.textContent = doneMsg;\s*\}/, `async function processImportedContent(c) { const l = String(c||"").replace(/^\\uFEFF/,"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (l.length) await batchTranslateLines(l, document.getElementById("statusMsg"), document.getElementById("fileStatusMsg")); }`);
+          h = h.replace(/async function processBulkText\(\)\s*\{[\s\S]*?status\.textContent = `Gata! Adăugate: \$\{added\} cuvinte \(Duplicate ignorate: \$\{skipped\}\)\.`;\s*\}/, `async function processBulkText() { const b = document.getElementById("bulkTextarea"); const l = b.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean); if (!l.length) return; closeModal("bulkModal"); b.value = ""; await batchTranslateLines(l, document.getElementById("statusMsg"), null); }`);
+          fs.writeFileSync("www/index.html", h, "utf8");
           '
-      - run: npm install
-      - run: npx cap add android
-      - run: npx cap sync android
+      - run: npm install && npx cap add android && npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
-        with:
-          name: FlashcardsPro-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          
+        with: { name: FlashcardsPro-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
