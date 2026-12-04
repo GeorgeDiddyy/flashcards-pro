@@ -59,7 +59,7 @@ jobs:
             const m = document.getElementById("flM"), s = document.getElementById("flS"), b = document.getElementById("flB"), cnt = document.getElementById("flC");
             const draw = () => {
               const q = normStr(s.value);
-              const f = (q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards).slice().reverse();
+              const f = (q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards).slice().sort((a, b) => (b.id || 0) - (a.id || 0));
               cnt.textContent = "Afișate: " + Math.min(f.length, 150) + " / " + f.length + " (Total: " + cards.length + ")";
               b.innerHTML = f.slice(0, 150).map(c => \`
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #334155;gap:6px">
