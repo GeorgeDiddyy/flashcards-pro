@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v49</title>
+<title>Flashcards Pro v50</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -40,7 +40,7 @@
   .extra-orig-word { font-size: 18px; font-weight: 600; color: #334155; margin-top: 2px; }
   .extra-orig-phon { font-size: 13px; font-style: italic; color: #64748b; }
   .card-footer { text-align: center; font-size: 12px; color: var(--muted); font-weight: 500; }
-  .eval-row { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 8px; margin-top: 12px; }
+    .eval-row { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 8px; margin-top: 12px; }
   .btn-eval { border: none; border-radius: 12px; padding: 14px 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
   .btn-undo { background: #e2e8f0; color: #1e293b; padding: 14px 14px; font-size: 17px; display: flex; align-items: center; justify-content: center; }
   .btn-undo:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -171,7 +171,7 @@
     <button class="btn-purple" onclick="openBulkModal()">📋 Lipește lista de cuvinte (acceptă și RO + EN amestecate)</button>
     <div id="statusMsg" class="status-msg"></div>
   </div>
-  <div class="box">
+    <div class="box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
       <h3 style="margin:0;">🔍 Caută și Editează</h3>
       <button class="btn-repair" onclick="repairUntranslated()">✨ Repară netraduse</button>
@@ -260,7 +260,7 @@ apple - măr"></textarea>
       <button class="btn-primary" style="width:100%;" onclick="saveEditedWord()">Salvează modificările</button>
     </div>
   </div>
-<script>
+  <script>
   const DB_KEY = 'flashcards_pro_db_v28';
   const LEGACY_KEYS = ['flashcards_pro_db_v27', 'flashcards_pro_db_v26', 'flashcards_pro_db_v25', 'flashcards_pro_db_v20', 'flashcards_pro_db_v15', 'flashcards_pro_db'];
   const STATS_KEY = 'flashcards_pro_stats_v1';
@@ -319,7 +319,7 @@ apple - măr"></textarea>
     }
     return approxEnPhonetics(en);
   }
-  async function getJsonSafe(url) {
+     async function getJsonSafe(url) {
     try {
       const res = await fetch(url);
       if (res.ok) return await res.json();
@@ -371,32 +371,13 @@ apple - măr"></textarea>
     }
     return approxEnPhonetics(cleanEn);
   }
+
   async function googleAutoTranslateV37(word) {
     const cleanWord = word.trim();
-    const qWord = cleanWord.toLowerCase();
     const g1 = 'translate.googleapis';
     const base = 'https://' + g1 + '.com/translate_a/single?client=gtx';
 
-    if (detectRomanian(qWord)) {
-      const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(qWord));
-      if (dataFromRo && dataFromRo[0]) {
-        let pEn = dataFromRo[0].map(x => x[0]).join('').trim() || '';
-        let extras = [];
-        if (Array.isArray(dataFromRo[1])) {
-          for (let group of dataFromRo[1]) {
-            if (Array.isArray(group[1])) {
-              for (let term of group[1].slice(0, 2)) {
-                if (normStr(term) !== normStr(pEn) && !extras.includes(term)) extras.push(term);
-              }
-            }
-          }
-        }
-        const fullEn = extras.length > 0 ? `${capFirst(pEn)}, ${extras.slice(0, 2).join(', ')}` : capFirst(pEn);
-        if (fullEn && normStr(fullEn) !== normStr(qWord)) return { lang: 'ro', en: fullEn, ro: capFirst(cleanWord) };
-      }
-    }
-
-    const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(qWord));
+    const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
     const detected = data && data[2] ? data[2] : 'en';
     if (detected === 'ro') {
       let primary = (data[0] && data[0].map(x => x[0]).join('').trim()) || '';
@@ -411,24 +392,32 @@ apple - măr"></textarea>
         }
       }
       const fullEn = extras.length > 0 ? `${capFirst(primary)}, ${extras.slice(0, 2).join(', ')}` : capFirst(primary);
-      if (fullEn && normStr(fullEn) !== normStr(qWord)) return { lang: 'ro', en: fullEn, ro: capFirst(cleanWord) };
-    } else {
-      const dataRo = await getJsonSafe(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(qWord));
-      if (dataRo && dataRo[0]) {
-        let primaryRo = dataRo[0].map(x => x[0]).join('').trim() || '';
-        let extrasRo = [];
-        if (Array.isArray(dataRo[1])) {
-          for (let group of dataRo[1]) {
-            if (Array.isArray(group[1])) {
-              for (let term of group[1].slice(0, 2)) {
-                if (normStr(term) !== normStr(primaryRo) && !extrasRo.includes(term)) extrasRo.push(term);
-              }
+      if (fullEn && normStr(fullEn) !== normStr(cleanWord)) return { lang: 'ro', en: fullEn, ro: capFirst(cleanWord) };
+    }
+
+    if (detectRomanian(cleanWord)) {
+      const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+      if (dataFromRo && dataFromRo[0]) {
+        let pEn = dataFromRo[0].map(x => x[0]).join('').trim() || '';
+        if (pEn && normStr(pEn) !== normStr(cleanWord)) return { lang: 'ro', en: capFirst(pEn), ro: capFirst(cleanWord) };
+      }
+    }
+
+    const dataRo = await getJsonSafe(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+    if (dataRo && dataRo[0]) {
+      let primaryRo = dataRo[0].map(x => x[0]).join('').trim() || '';
+      let extrasRo = [];
+      if (Array.isArray(dataRo[1])) {
+        for (let group of dataRo[1]) {
+          if (Array.isArray(group[1])) {
+            for (let term of group[1].slice(0, 2)) {
+              if (normStr(term) !== normStr(primaryRo) && !extrasRo.includes(term)) extrasRo.push(term);
             }
           }
         }
-        const fullRo = extrasRo.length > 0 ? `${capFirst(primaryRo)}, ${extrasRo.slice(0, 2).join(', ')}` : capFirst(primaryRo);
-        if (fullRo && normStr(fullRo) !== normStr(qWord)) return { lang: 'en', en: capFirst(cleanWord), ro: fullRo };
       }
+      const fullRo = extrasRo.length > 0 ? `${capFirst(primaryRo)}, ${extrasRo.slice(0, 2).join(', ')}` : capFirst(primaryRo);
+      if (fullRo && normStr(fullRo) !== normStr(cleanWord)) return { lang: 'en', en: capFirst(cleanWord), ro: fullRo };
     }
     return null;
   }
@@ -440,8 +429,8 @@ apple - măr"></textarea>
     const tr = (data && data.responseData && data.responseData.translatedText && data.responseData.translatedText.trim()) || '';
     if (tr && normStr(tr) !== normStr(word) && !tr.includes('MYMEMORY WARNING')) return capFirst(tr);
     return '';
-  }
-  const RO_NO_DIAC_SET = new Set([
+        }
+       const RO_NO_DIAC_SET = new Set([
     'si','sau','pentru','catre','despre','asupra','fara','intre','dupa','pana','langa','sub','peste','prin','spre',
     'caine','pisica','mar','pere','pruna','cireasa','capsuna','paine','branza','lapte','apa','vin','bere','carne',
     'morcov','cartof','ceapa','usturoi','rosie','castravete','varza','fasole','mazare','ardei','vanata','dovleac','naut','cocos','subler',
@@ -511,6 +500,7 @@ apple - măr"></textarea>
     }
     return { en, ro, phon };
   }
+
   function loadData() {
     let raw = localStorage.getItem(DB_KEY);
     if (!raw) {
@@ -561,9 +551,8 @@ apple - măr"></textarea>
 
   function resetAllStats() {
     if (confirm('Resetezi toate statisticile?')) { localStorage.removeItem(STATS_KEY); updateStatsUI(); }
-  }
-
-  function rebuildQueue() {
+      }
+      function rebuildQueue() {
     const mode = document.getElementById('modeSelect').value;
     let pool = [...cards];
     if (hardMinErrors > 0) pool = pool.filter(c => (c.errors || 0) >= hardMinErrors);
@@ -584,6 +573,7 @@ apple - măr"></textarea>
     document.getElementById('btnHard2Only').classList.toggle('active', hardMinErrors === 2);
     rebuildQueue();
   }
+
   function renderCard() {
     const total = cards.length, rem = queue.length;
     document.getElementById('cardCounter').textContent = `${rem > 0 ? 1 : 0} / ${rem} (Total: ${total})`;
@@ -741,7 +731,7 @@ apple - măr"></textarea>
     t.value = (f.value === 'en') ? 'ro' : 'en';
     isFlipped = false; renderCard();
   }
-  async function smartResolveWord(rawWord, existingPhon) {
+      async function smartResolveWord(rawWord, existingPhon) {
     const v37 = await googleAutoTranslateV37(rawWord);
     if (v37 && v37.en && v37.ro) {
       return { en: v37.en, ro: v37.ro, phon: v37.lang === 'en' ? (existingPhon || '') : '' };
@@ -814,8 +804,8 @@ apple - măr"></textarea>
     } else {
       st.textContent = '⚠️ Nu s-a putut traduce cuvântul.';
     }
-  }
-  async function repairUntranslated() {
+    }
+      async function repairUntranslated() {
     const st = document.getElementById('statusMsg');
     const broken = cards.filter(c => !c.ro || normStr(c.en) === normStr(c.ro));
     if (broken.length === 0) { st.textContent = '✅ Toate cuvintele sunt deja traduse!'; return; }
@@ -895,8 +885,8 @@ apple - măr"></textarea>
     saveData(); renderCard();
     if (document.getElementById('searchInput').value.trim()) handleSearch();
     if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
-  }
-  async function pasteFromClipboard() {
+    }
+      async function pasteFromClipboard() {
     try {
       const txt = await navigator.clipboard.readText();
       document.getElementById('bulkTextarea').value = txt;
