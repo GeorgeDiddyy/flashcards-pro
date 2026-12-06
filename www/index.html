@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v42</title>
+<title>Flashcards Pro v43</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -367,15 +367,43 @@ apple - măr"></textarea>
     return { text: text, lang: from };
   }
 
+  const RO_NO_DIAC_SET = new Set([
+    'si','sau','pentru','catre','despre','asupra','fara','intre','dupa','pana','langa','sub','peste','prin','spre',
+    'caine','pisica','mar','pere','pruna','cireasa','capsuna','paine','branza','lapte','apa','vin','bere','carne',
+    'masa','scaun','casa','usa','fereastra','perete','acoperis','podea','tavan','pat','perna','patura','dulap','oglinda',
+    'strada','drum','pod','oras','sat','tara','munte','mare','rau','lac','padure','copac','floare','iarba','pamant',
+    'soare','luna','stea','cer','nor','ploaie','zapada','vant','cald','frig','rece','fierbinte','timp','ceas','zi','noapte',
+    'dimineata','seara','saptamana','an','azi','ieri','maine','acum','atunci','mereu','niciodata','uneori','aici','acolo',
+    'om','oameni','barbat','femeie','copil','baiat','fata','mama','tata','frate','sora','bunic','bunica','prieten','dusman',
+    'cap','ochi','nas','gura','ureche','par','gat','umar','brat','mana','deget','piept','inima','spate','picior','genunchi',
+    'masina','tren','avion','vapor','bicicleta','autobuz','cheie','bani','portofel','geanta','haina','camasa','pantaloni','pantofi',
+    'carte','caiet','pix','creion','scoala','clasa','profesor','elev','student','munca','birou','sef','coleg','salariu',
+    'bun','rau','frumos','urat','mare','mic','lung','scurt','lat','ingust','inalt','scund','greu','usor','nou','vechi',
+    'tanar','batran','sanatos','bolnav','fericit','trist','suparat','obosit','flamand','insetat','bogat','sarac','destept','prost',
+    'alb','negru','rosu','albastru','verde','galben','portocaliu','mov','roz','maro','gri',
+    'a','sa','se','si','nu','da','eu','tu','el','ea','noi','voi','ei','ele','meu','mea','tau','ta','sau','nostru','vostru',
+    'ce','cine','unde','cand','cum','cat','care','deci','dar','insa','daca','ca','sunt','esti','este','suntem','sunteti',
+    'am','ai','are','avem','aveti','au','fac','faci','face','facem','faceti','merg','mergi','merge','mergem','mergeti',
+    'vreau','vrei','vrea','vrem','vreti','vor','pot','poti','poate','putem','puteti','stiu','stii','stie','stim','stiti',
+    'vad','vezi','vede','vedem','vedeti','aud','auzi','aude','auzim','auziti','mananc','mananci','mananca','beau','bei','bea',
+    'dorm','dormi','doarme','plec','pleci','pleaca','vin','vii','vine','venim','veniti','iau','iei','ia','luam','luati',
+    'dau','dai','da','dam','dati','spun','spui','spune','spunem','spuneti','intreb','intrebi','intreaba','raspund','raspunde',
+    'caut','cauti','cauta','gasesc','gasesti','gaseste','pierd','pierzi','pierde','cumpar','cumperi','cumpara','vand','vinzi','vinde',
+    'incep','incepi','incepe','termin','termini','termina','deschid','deschizi','deschide','inchid','inchizi','inchide',
+    'iubesc','iubesti','iubeste','urasc','urasti','uraste','ajut','ajuti','ajuta','invat','inveti','invata','lucrez','lucrezi','lucreaza'
+  ]);
+
   function detectRomanian(text) {
     if (!text) return false;
-    const t = text.trim().toLowerCase();
-    if (/[ăâîșțĂÂÎȘȚ]/.test(t)) return true;
-    const roWords = ['și', 'sau', 'pentru', 'către', 'despre', 'asupra', 'fără', 'între', 'după', 'până', 'a ', 'se ', 'de ', 'la ', 'cu ', 'pe ', 'în ', 'din ', 'un ', 'o '];
-    for (let w of roWords) {
-      if (t === w.trim() || t.startsWith(w) || t.includes(' ' + w.trim() + ' ')) return true;
+    const raw = text.trim().toLowerCase();
+    if (/[ăâîșțĂÂÎȘȚ]/.test(raw)) return true;
+    const tokens = raw.replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return false;
+    let roHits = 0;
+    for (const w of tokens) {
+      if (RO_NO_DIAC_SET.has(w)) roHits++;
     }
-    return false;
+    return roHits >= Math.ceil(tokens.length / 2);
   }
 
   function extractPhonetic(raw) {
@@ -598,7 +626,7 @@ apple - măr"></textarea>
     if (historyStack.length === 0) return;
     const last = historyStack.pop();
     if (last.deletedCard && !cards.some(x => x.id === last.deletedCard.id)) {
-      cards.push(last.deletedCard);
+      cards.unshift(last.deletedCard);
     }
     queue = last.queue; sessionOk = last.ok; sessionErr = last.err;
     if (last.id) {
@@ -641,7 +669,7 @@ apple - măr"></textarea>
   }
   async function processSingleLine(line) {
     const clean = line.trim();
-    if (!clean) return false;
+    if (!clean) return null;
     let en = '', ro = '', phon = '';
 
     const sepMatch = clean.match(/^(.+?)(?:\s+-\s+|\s*\|\s*|\t)(.+)$/);
@@ -655,25 +683,50 @@ apple - măr"></textarea>
         const res = await translateWord(ro, 'ro', 'en');
         en = res.text;
       } else {
-        const autoEn = await translateWord(ex.clean, 'auto', 'en');
+        const [autoEn, resRo] = await Promise.all([
+          translateWord(ex.clean, 'auto', 'en'),
+          translateWord(ex.clean, 'en', 'ro')
+        ]);
         if (autoEn.lang === 'ro' && normStr(autoEn.text) !== normStr(ex.clean)) {
+          ro = ex.clean;
+          en = autoEn.text;
+        } else if (normStr(resRo.text) === normStr(ex.clean) && normStr(autoEn.text) !== normStr(ex.clean)) {
           ro = ex.clean;
           en = autoEn.text;
         } else {
           en = ex.clean;
           phon = ex.phon;
-          const resRo = await translateWord(en, 'en', 'ro');
           ro = resRo.text;
         }
       }
     }
-    if (!en || !ro) return false;
+    if (!en || !ro) return null;
     phon = phon ? formatDualPhonetic(en, phon) : await fetchDualPhonetic(en);
 
-    const exists = cards.find(c => normStr(c.en) === normStr(en));
-    if (exists) { exists.ro = ro; exists.phon = phon; }
-    else { cards.push({ id: Date.now() + Math.random(), en, ro, phon, errors: 0 }); }
-    return true;
+    let cardObj = cards.find(c => normStr(c.en) === normStr(en));
+    if (cardObj) {
+      cardObj.ro = ro;
+      cardObj.phon = phon;
+      cards = [cardObj, ...cards.filter(c => c.id !== cardObj.id)];
+    } else {
+      cardObj = { id: Date.now() + Math.random(), en, ro, phon, errors: 0 };
+      cards.unshift(cardObj);
+    }
+    return cardObj.id;
+  }
+
+  function putNewIdsFirst(newIds) {
+    if (!newIds || newIds.length === 0) return;
+    const idSet = new Set(newIds);
+    const orderedCards = [...newIds.map(id => cards.find(c => c.id === id)).filter(Boolean), ...cards.filter(c => !idSet.has(c.id))];
+    cards = orderedCards;
+    saveData();
+    updateStatsUI();
+    const restQueue = queue.filter(id => !idSet.has(id));
+    queue = [...newIds, ...restQueue];
+    isFlipped = false;
+    renderCard();
+    if (document.getElementById('searchInput').value.trim()) handleSearch();
   }
 
   async function addSingleWord() {
@@ -683,9 +736,9 @@ apple - măr"></textarea>
     inp.value = '';
     const st = document.getElementById('statusMsg');
     st.textContent = '⏳ Se traduce și se generează fonetica...';
-    await processSingleLine(val);
-    saveData(); updateStatsUI(); rebuildQueue();
-    st.textContent = '✅ Adăugat cu traducere și ambele fonetici!';
+    const newId = await processSingleLine(val);
+    if (newId) putNewIdsFirst([newId]);
+    st.textContent = '✅ Adăugat primul în listă și pe card!';
   }
 
   async function repairUntranslated() {
@@ -719,16 +772,16 @@ apple - măr"></textarea>
   async function importLinesBatch(lines, statusEl) {
     const valid = lines.map(l => l.trim()).filter(Boolean);
     if (valid.length === 0) return;
-    let added = 0;
+    let addedIds = [];
     const chunkSize = 10;
     for (let i = 0; i < valid.length; i += chunkSize) {
       const slice = valid.slice(i, i + chunkSize);
       statusEl.textContent = `⏳ Se traduc ${Math.min(i + chunkSize, valid.length)} / ${valid.length}...`;
       const res = await Promise.all(slice.map(l => processSingleLine(l)));
-      added += res.filter(Boolean).length;
+      addedIds.push(...res.filter(Boolean));
     }
-    saveData(); updateStatsUI(); rebuildQueue();
-    statusEl.textContent = `✅ Gata! Cuvinte traduse și adăugate: ${added}`;
+    putNewIdsFirst(addedIds);
+    statusEl.textContent = `✅ Gata! Cuvinte adăugate primele: ${addedIds.length}`;
   }
 
   async function processBulkText() {
