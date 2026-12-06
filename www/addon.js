@@ -1,132 +1,171 @@
-async function speakText(t, l) {
-  if (!t || t === "...") return;
-  const c = String(t).replace(/\([^)]*\)/g, "").replace(/\/[^\/]*\//g, "").trim();
-  if (!c) return;
-  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) {
-    try {
-      await window.Capacitor.Plugins.TextToSpeech.stop();
-      await window.Capacitor.Plugins.TextToSpeech.speak({ text: c, lang: l, rate: 0.95 });
-      return;
-    } catch (e) {}
-  }
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(c);
-    u.lang = l; u.rate = 0.95;
-    window.speechSynthesis.speak(u);
-  }
-}
-window.speakText = speakText;
+(function() {
+  const style = document.createElement('style');
+  style.textContent = `
+    .btn-blue-full { width: 100%; background: var(--primary); color: white; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .btn-syn { background: #f3e8ff; color: #7c3aed; }
+    .file-row button:not(.btn-blue-full):not(.btn-green):not(.btn-danger-full) { display: none !important; }
+  `;
+  document.head.appendChild(style);
 
-window.addEventListener("DOMContentLoaded", () => {
-  document.body.insertAdjacentHTML("beforeend", `
-    <div id="flM" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;padding:42px 12px 12px;overflow:auto">
-      <div style="background:#1e293b;color:#fff;max-width:520px;margin:0 auto;border-radius:14px;padding:14px">
-        <div id="flEdBox" style="display:none;background:#0f172a;padding:10px;border-radius:10px;border:1px solid #38bdf8;margin-bottom:10px">
-          <input id="edEn" placeholder="Engleză" style="width:100%;box-sizing:border-box;padding:8px;margin-bottom:6px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff">
-          <input id="edRo" placeholder="Română" style="width:100%;box-sizing:border-box;padding:8px;margin-bottom:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff">
-          <div style="display:flex;gap:6px">
-            <button id="edSwap" style="background:#8b5cf6;color:#fff;border:none;border-radius:8px;padding:8px 10px;font-weight:bold">⇄ Inversează</button>
-            <button id="edSave" style="flex:1;background:#10b981;color:#fff;border:none;border-radius:8px;padding:8px;font-weight:bold">Salvează</button>
-            <button id="edCancel" style="background:#475569;color:#fff;border:none;border-radius:8px;padding:8px 10px">Anulează</button>
-          </div>
-        </div>
-        <div style="position:relative;margin-bottom:8px">
-          <input id="flS" placeholder="Caută (RO / EN)..." style="width:100%;box-sizing:border-box;padding:10px 36px 10px 10px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff">
-          <button id="flClr" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:#475569;color:#fff;border:none;border-radius:50%;width:24px;height:24px">✕</button>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
-          <b id="flC" style="font-size:12px;flex:1">Toată lista</b>
-          <button id="flFixAll" style="background:#f59e0b;color:#000;border:none;border-radius:8px;padding:6px 10px;font-weight:bold;font-size:12px">✨ Repară</button>
-          <button id="flX" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:bold;font-size:12px">Închide</button>
-        </div>
-        <div id="flB" style="max-height:64vh;overflow-y:auto"></div>
+  function ipaToRo(ipa) {
+    if (!ipa) return '';
+    let s = ipa.replace(/\//g, '').replace(/[ˈˌ]/g, '').trim();
+    const map = [['tʃ','ci'],['dʒ','gi'],['ʃ','ș'],['ʒ','j'],['θ','f'],['ð','d'],['ŋ','ng'],['aɪ','ai'],['eɪ','ei'],['ɔɪ','oi'],['aʊ','au'],['oʊ','ou'],['əʊ','ou'],['ɪə','ir'],['eə','er'],['ɛə','er'],['ʊə','ur'],['iː','i'],['ɑː','a'],['ɔː','o'],['uː','u'],['ɜː','ăr'],['ɝ','ăr'],['ɚ','ăr'],['æ','e'],['ʌ','a'],['ɒ','o'],['ə','ă'],['ɛ','e'],['ɪ','i'],['ʊ','u'],['w','u'],['j','i'],['r','r'],['ː','']];
+    for (const [k, v] of map) s = s.split(k).join(v);
+    return s.replace(/k([eiy])/g, 'ch$1').replace(/g([eiy])/g, 'gh$1').replace(/k/g, 'c');
+  }
+
+  function approxEnPhonetics(en) {
+    let w = en.toLowerCase().replace(/[^a-z\s'-]/g, '').trim();
+    if (!w) return '';
+    let ro = w.replace(/tion\b/g,'șăn').replace(/sion\b/g,'jăn').replace(/ture\b/g,'ciăr').replace(/ough/g,'of').replace(/igh/g,'ai').replace(/ph/g,'f').replace(/sh/g,'ș').replace(/ch/g,'ci').replace(/th/g,'f').replace(/qu/g,'cu').replace(/wh/g,'u').replace(/ee/g,'i').replace(/ea/g,'i').replace(/oo/g,'u').replace(/ou/g,'au').replace(/ow/g,'au').replace(/ai/g,'ei').replace(/ay/g,'ei').replace(/oy/g,'oi').replace(/oi/g,'oi').replace(/c([eiy])/g,'s$1').replace(/c/g,'c').replace(/k/g,'c').replace(/w/g,'u').replace(/y\b/g,'i').replace(/\by/g,'i').replace(/e\b/g,'').replace(/([bcdfghjklmnpqrstvwxz])\1+/g,'$1');
+    return '/' + w + '/ (' + ro + ')';
+  }
+
+  window.formatDualPhonetic = function(en, rawIpa) {
+    if (rawIpa && rawIpa.includes('(') && rawIpa.includes('/')) return rawIpa.trim();
+    if (rawIpa) {
+      let cleanIpa = rawIpa.replace(/[()]/g, '').trim();
+      if (!cleanIpa.startsWith('/')) cleanIpa = '/' + cleanIpa + '/';
+      const ro = ipaToRo(cleanIpa);
+      return ro ? cleanIpa + ' (' + ro + ')' : cleanIpa;
+    }
+    return approxEnPhonetics(en);
+  };
+
+  window.showLastAddedMsg = function(en, ro) {
+    const txt = 'Adăugat: ' + en + ' - ' + ro;
+    const s1 = document.getElementById('statusMsg');
+    const s2 = document.getElementById('lastAddedUnderGreen');
+    if (s1) s1.textContent = txt;
+    if (s2) s2.textContent = txt;
+  };
+  const fileRow = document.querySelector('.file-row');
+  const exportBtn = fileRow && fileRow.querySelector('.btn-green');
+  if (fileRow && exportBtn) {
+    const listBtn = document.createElement('button');
+    listBtn.className = 'btn-blue-full';
+    listBtn.textContent = '📋 Toată lista (Caută / Editează)';
+    listBtn.onclick = function() { window.openFullListModal(); };
+    fileRow.insertBefore(listBtn, exportBtn);
+
+    const lastDiv = document.createElement('div');
+    lastDiv.id = 'lastAddedUnderGreen';
+    lastDiv.style.cssText = 'font-size:13px; color:var(--primary); font-weight:700; min-height:18px; text-align:center;';
+    exportBtn.insertAdjacentElement('afterend', lastDiv);
+  }
+
+  const modalDiv = document.createElement('div');
+  modalDiv.id = 'fullListModal';
+  modalDiv.className = 'modal-backdrop';
+  modalDiv.innerHTML = `
+    <div class="modal-card" style="max-height:85vh; display:flex; flex-direction:column;">
+      <div class="modal-header">
+        <h3 style="margin:0;">📋 Toată lista (<span id="fullListTotal">0</span>)</h3>
+        <button class="modal-close" style="background:#fee2e2; color:#b91c1c;" onclick="closeModal('fullListModal')">Închide</button>
       </div>
-    </div>
-  `);
-
-  const m = document.getElementById("flM"), s = document.getElementById("flS"), b = document.getElementById("flB"), cnt = document.getElementById("flC");
-  const edBox = document.getElementById("flEdBox"), edEn = document.getElementById("edEn"), edRo = document.getElementById("edRo");
-  let curEdit = null, showLimit = 200, curFiltered = [];
-
-  const rowHtml = c => `
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #334155;gap:6px">
-      <div style="flex:1"><b>${c.en}</b> <small style="color:#94a3b8">${c.phon || ""}</small><br><span style="color:#cbd5e1">${c.ro}</span></div>
-      <button data-sw="${c.id}" style="background:#8b5cf6;color:#fff;border:none;border-radius:6px;padding:6px 8px">⇄</button>
-      <button data-e="${c.id}" style="background:#3b82f6;color:#fff;border:none;border-radius:6px;padding:6px 8px">✏️</button>
-      <button data-d="${c.id}" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:6px 8px">🗑</button>
+      <div class="search-wrap" style="margin-bottom:8px;">
+        <input type="text" id="modalSearchInput" placeholder="Caută (RO / EN)..." oninput="renderFullList()">
+        <button id="btnClearModalSearch" class="btn-clear-search" onclick="document.getElementById('modalSearchInput').value=''; renderFullList();">✕</button>
+      </div>
+      <div id="fullListBody" style="overflow-y:auto; flex:1;"></div>
     </div>`;
+  document.body.appendChild(modalDiv);
 
-  const draw = (reset = true) => {
-    if (reset) { showLimit = 200; b.scrollTop = 0; }
-    const q = normStr(s.value);
-    curFiltered = (q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards).slice().sort((a, b) => (b.id || 0) - (a.id || 0));
-    cnt.textContent = Math.min(curFiltered.length, showLimit) + " / " + curFiltered.length + " (Total: " + cards.length + ")";
-    b.innerHTML = curFiltered.slice(0, showLimit).map(rowHtml).join("");
+  window.openFullListModal = function() { window.renderFullList(); document.getElementById('fullListModal').style.display = 'flex'; };
+  window.renderFullList = function() {
+    document.getElementById('fullListTotal').textContent = cards.length;
+    const q = normStr(document.getElementById('modalSearchInput').value);
+    document.getElementById('btnClearModalSearch').style.display = q ? 'flex' : 'none';
+    const filtered = q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards;
+    document.getElementById('fullListBody').innerHTML = filtered.map(c => `<div class="search-item"><div><strong>${escapeHtml(c.en)}</strong> ${c.phon ? `<span style="color:var(--muted); font-size:12px;">${escapeHtml(c.phon)}</span>` : ''}<div style="color:var(--primary); font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon btn-syn" id="synFull_${c.id}" onclick="addSynonymsToCard(${c.id})" title="Adaugă sinonime">✨</button><button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id})">✕</button></div></div>`).join('');
   };
 
-  b.onscroll = () => {
-    if (showLimit < curFiltered.length && b.scrollTop + b.clientHeight >= b.scrollHeight - 120) {
-      const next = curFiltered.slice(showLimit, showLimit + 200);
-      showLimit += 200;
-      cnt.textContent = Math.min(curFiltered.length, showLimit) + " / " + curFiltered.length + " (Total: " + cards.length + ")";
-      b.insertAdjacentHTML("beforeend", next.map(rowHtml).join(""));
+  window.addSynonymsToCard = async function(id) {
+    const c = cards.find(x => x.id === id);
+    if (!c) return;
+    const b1 = document.getElementById('synFull_' + id);
+    if (b1) b1.textContent = '⏳';
+    const cleanEn = c.en.split(/[,;\/]/)[0].trim();
+    try {
+      const res = await fetch('https://translate.googleapis' + '.com/translate_a/single?client=gtx&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(cleanEn));
+      const data = await res.json();
+      let existing = c.ro.split(',').map(s => s.trim()).filter(Boolean);
+      let existingNorm = new Set(existing.map(s => normStr(s)));
+      const p = (data[0] && data[0].map(x => x[0]).join('').trim()) || '';
+      if (p && !existingNorm.has(normStr(p)) && normStr(p) !== normStr(cleanEn)) { existing.push(p); existingNorm.add(normStr(p)); }
+      if (Array.isArray(data[1])) {
+        for (let group of data[1]) {
+          if (Array.isArray(group[1])) {
+            for (let term of group[1]) {
+              if (term && !existingNorm.has(normStr(term)) && normStr(term) !== normStr(cleanEn)) {
+                existing.push(term.trim()); existingNorm.add(normStr(term));
+                if (existing.length >= 6) break;
+              }
+            }
+          }
+          if (existing.length >= 6) break;
+        }
+      }
+      c.ro = existing.join(', ');
+      saveDatabase(); renderCurrentCard(); handleSearch();
+      if (document.getElementById('fullListModal').style.display === 'flex') window.renderFullList();
+    } catch (e) {}
+  };
+
+  const origPush = cards.push.bind(cards);
+  cards.push = function(...items) {
+    const res = cards.unshift(...items);
+    if (items.length) {
+      const last = items[items.length - 1];
+      if (last && last.en && last.ro) window.showLastAddedMsg(last.en, last.ro);
     }
+    return res;
+  };
+  queue.push = function(...items) { return queue.unshift(...items); };
+
+  const origAddSingle = window.addSingleWord;
+  window.addSingleWord = async function() {
+    const prevId = cards[0] ? cards[0].id : null;
+    await origAddSingle();
+    if (cards[0] && cards[0].id !== prevId) window.showLastAddedMsg(cards[0].en, cards[0].ro);
   };
 
-  b.onclick = e => {
-    const btn = e.target.closest("button"); if (!btn) return;
-    const sw = btn.getAttribute("data-sw"), ed = btn.getAttribute("data-e"), dl = btn.getAttribute("data-d");
-    if (sw) { const c = cards.find(x => String(x.id) === sw); if (!c) return; const tmp = c.en; c.en = c.ro; c.ro = tmp; saveDatabase(); renderCurrentCard(); draw(false); }
-    if (ed) { const c = cards.find(x => String(x.id) === ed); if (!c) return; curEdit = c; edEn.value = c.en; edRo.value = c.ro; edBox.style.display = "block"; }
-    if (dl) { const idx = cards.findIndex(x => String(x.id) === dl); if (idx !== -1 && confirm("Ștergi cuvântul?")) { cards.splice(idx, 1); if (typeof rebuildQueue === "function") rebuildQueue(); saveDatabase(); renderCurrentCard(); draw(false); } }
+  const origGat = window.googleAutoTranslate;
+  window.googleAutoTranslate = async function(word) {
+    const cleanWord = word.trim();
+    const hasRo = /[ăâîșțĂÂÎȘȚ]/.test(cleanWord);
+    let inEn = false;
+    if (!hasRo && !cleanWord.includes(' ')) {
+      try { const r = await fetch('https://api.dictionaryapi' + '.dev/api/v2/entries/en/' + encodeURIComponent(cleanWord.toLowerCase())); inEn = r.ok; } catch (e) {}
+    }
+    if (!inEn && !hasRo) {
+      try {
+        const ir = await fetch('https://inputtools.google' + '.com/request?text=' + encodeURIComponent(cleanWord) + '&itc=ro-t-i0-und&num=3&cp=0&cs=1&ie=utf-8&oe=utf-8');
+        const idata = await ir.json();
+        const diacWord = (Array.isArray(idata) && idata[0] === 'SUCCESS' && idata[1]?.[0]?.[1]?.find(c => /[ăâîșțĂÂÎȘȚ]/.test(c))) || '';
+        if (diacWord) {
+          const resRo = await fetch('https://translate.googleapis' + '.com/translate_a/single?client=gtx&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(diacWord));
+          const dataRo = await resRo.json();
+          let pEn = dataRo[0]?.map(x => x[0]).join('').trim() || '';
+          if (pEn && normStr(pEn) !== normStr(cleanWord)) return { lang: 'ro', en: pEn, ro: diacWord };
+        }
+      } catch (e) {}
+    }
+    return await origGat(cleanWord);
   };
 
-  document.getElementById("flFixAll").onclick = async () => {
-    const btn = document.getElementById("flFixAll");
-    btn.textContent = "⏳ Verific...";
-    let fixed = 0; const suspects = [];
-    cards.forEach(c => {
-      const enHasRo = /[ăâîșțĂÂÎȘȚ]/.test(c.en || ""), roHasRo = /[ăâîșțĂÂÎȘȚ]/.test(c.ro || "");
-      if (enHasRo && !roHasRo) { const tmp = c.en; c.en = c.ro; c.ro = tmp; fixed++; }
-      else if (!enHasRo && !roHasRo && !c.phon) suspects.push(c);
+  const origPhon = window.fetchPhoneticAPI;
+  window.fetchPhoneticAPI = async function(enWord) {
+    const raw = await origPhon(enWord);
+    return window.formatDualPhonetic(enWord, raw);
+  };
+
+  cards.forEach(c => { if (c.en && (!c.phon || !c.phon.includes('('))) c.phon = window.formatDualPhonetic(c.en, c.phon || ''); });
+  saveDatabase(); renderCurrentCard();
+  setTimeout(() => {
+    document.querySelectorAll('button').forEach(b => {
+      if (b.textContent && (b.textContent.includes('Cauta / Editeaza') || (b.textContent.includes('Toată lista') && !b.classList.contains('btn-blue-full')))) b.remove();
     });
-    for (let i = 0; i < suspects.length; i += 8) {
-      await Promise.all(suspects.slice(i, i + 8).map(async c => {
-        try {
-          const r = await fetch("https://googleapis.com" + encodeURIComponent(c.en.split(",")[0].trim()));
-          if (r.ok) { const d = await r.json(); if (d && d[2] === "ro") { const tmp = c.en; c.en = c.ro; c.ro = tmp; fixed++; } }
-        } catch (e) {}
-      }));
-    }
-    btn.textContent = "✨ Repară";
-    if (fixed > 0) { saveDatabase(); renderCurrentCard(); draw(); }
-    alert(fixed > 0 ? "Reparate automat: " + fixed + " cuvinte!" : "Toate cuvintele sunt în limba corectă!");
-  };
-
-  document.getElementById("edSwap").onclick = () => { const t = edEn.value; edEn.value = edRo.value; edRo.value = t; };
-  document.getElementById("edCancel").onclick = () => { edBox.style.display = "none"; curEdit = null; };
-  document.getElementById("edSave").onclick = () => { if (!curEdit) return; curEdit.en = edEn.value.trim(); curEdit.ro = edRo.value.trim(); edBox.style.display = "none"; curEdit = null; saveDatabase(); renderCurrentCard(); draw(false); };
-  document.getElementById("flX").onclick = () => { edBox.style.display = "none"; m.style.display = "none"; };
-  document.getElementById("flClr").onclick = () => { s.value = ""; draw(); s.focus(); };
-  s.oninput = () => draw(true);
-
-  document.querySelectorAll("button").forEach(btn => {
-    if (btn.textContent.includes("Descarcă lista")) {
-      const ob = document.createElement("button");
-      ob.textContent = "📋 Toată lista (Caută / Editează)";
-      ob.className = btn.className;
-      ob.style.cssText = btn.style.cssText + ";background:#0284c7;margin-bottom:8px;width:100%";
-      ob.onclick = () => { m.style.display = "block"; draw(); };
-      btn.parentNode.insertBefore(ob, btn);
-
-      const nb = btn.cloneNode(true); nb.removeAttribute("onclick"); btn.replaceWith(nb);
-      nb.onclick = () => {
-        const lines = cards.map(c => c.phon ? c.en + " " + c.phon + " - " + c.ro : c.en + " - " + c.ro);
-        const d = new Date(), fn = "flashcards_backup_" + String(d.getDate()).padStart(2, "0") + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + d.getFullYear() + ".txt";
-        if (window.NativeDownloader) alert(window.NativeDownloader.saveToDownloads(fn, lines.join("\n")));
-      };
-    }
-  });
-});
-    
+  }, 400);
+})();
