@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v48</title>
+<title>Flashcards Pro v49</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -372,6 +372,25 @@ apple - măr"></textarea>
     const g1 = 'translate.googleapis';
     const base = 'https://' + g1 + '.com/translate_a/single?client=gtx';
 
+    if (detectRomanian(cleanWord)) {
+      const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+      if (dataFromRo && dataFromRo[0]) {
+        let pEn = dataFromRo[0].map(x => x[0]).join('').trim() || '';
+        let extras = [];
+        if (Array.isArray(dataFromRo[1])) {
+          for (let group of dataFromRo[1]) {
+            if (Array.isArray(group[1])) {
+              for (let term of group[1].slice(0, 2)) {
+                if (normStr(term) !== normStr(pEn) && !extras.includes(term)) extras.push(term);
+              }
+            }
+          }
+        }
+        const fullEn = extras.length > 0 ? `${pEn}, ${extras.slice(0, 2).join(', ')}` : pEn;
+        if (fullEn && normStr(fullEn) !== normStr(cleanWord)) return { lang: 'ro', en: fullEn, ro: cleanWord };
+      }
+    }
+
     const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
     const detected = data && data[2] ? data[2] : 'en';
     if (detected === 'ro') {
@@ -406,12 +425,6 @@ apple - măr"></textarea>
         if (fullRo && normStr(fullRo) !== normStr(cleanWord)) return { lang: 'en', en: cleanWord, ro: fullRo };
       }
     }
-
-    const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
-    if (dataFromRo && dataFromRo[0]) {
-      let pEn = dataFromRo[0].map(x => x[0]).join('').trim() || '';
-      if (pEn && normStr(pEn) !== normStr(cleanWord)) return { lang: 'ro', en: pEn, ro: cleanWord };
-    }
     return null;
   }
 
@@ -423,7 +436,6 @@ apple - măr"></textarea>
     if (tr && normStr(tr) !== normStr(word) && !tr.includes('MYMEMORY WARNING')) return tr;
     return '';
   }
-
   const RO_NO_DIAC_SET = new Set([
     'si','sau','pentru','catre','despre','asupra','fara','intre','dupa','pana','langa','sub','peste','prin','spre',
     'caine','pisica','mar','pere','pruna','cireasa','capsuna','paine','branza','lapte','apa','vin','bere','carne',
@@ -450,6 +462,7 @@ apple - măr"></textarea>
     'incep','incepi','incepe','termin','termini','termina','deschid','deschizi','deschide','inchid','inchizi','inchide',
     'iubesc','iubesti','iubeste','urasc','urasti','uraste','ajut','ajuti','ajuta','invat','inveti','invata','lucrez','lucrezi','lucreaza'
   ]);
+
   function detectRomanian(text) {
     if (!text) return false;
     const raw = text.trim().toLowerCase();
@@ -790,10 +803,14 @@ apple - măr"></textarea>
     const st = document.getElementById('statusMsg');
     st.textContent = '⏳ Se traduce și se generează fonetica...';
     const newId = await processSingleLine(val);
-    if (newId) putNewIdsFirst([newId]);
-    st.textContent = '✅ Adăugat primul în listă și pe card!';
+    if (newId) {
+      putNewIdsFirst([newId]);
+      const addedCard = cards.find(c => c.id === newId);
+      st.textContent = addedCard ? `Adăugat: ${addedCard.en} - ${addedCard.ro}` : '✅ Adăugat primul în listă și pe card!';
+    } else {
+      st.textContent = '⚠️ Nu s-a putut traduce cuvântul.';
+    }
   }
-
   async function repairUntranslated() {
     const st = document.getElementById('statusMsg');
     const broken = cards.filter(c => !c.ro || normStr(c.en) === normStr(c.ro));
@@ -833,6 +850,7 @@ apple - măr"></textarea>
         </div>
       </div>`).join('');
   }
+
   async function addSynonymsToCard(id) {
     const c = cards.find(x => x.id === id);
     if (!c) return;
@@ -874,7 +892,6 @@ apple - măr"></textarea>
     if (document.getElementById('searchInput').value.trim()) handleSearch();
     if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
   }
-
   async function pasteFromClipboard() {
     try {
       const txt = await navigator.clipboard.readText();
@@ -896,6 +913,7 @@ apple - măr"></textarea>
     putNewIdsFirst(addedIds);
     statusEl.textContent = `✅ Gata! Cuvinte adăugate primele: ${addedIds.length}`;
   }
+
   async function processBulkText() {
     const ta = document.getElementById('bulkTextarea');
     const lines = ta.value.split(/\r?\n/);
