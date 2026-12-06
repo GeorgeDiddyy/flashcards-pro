@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v44</title>
+<title>Flashcards Pro v45</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -71,9 +71,11 @@
   .search-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); gap: 8px; font-size: 14px; }
   .search-item-actions { display: flex; gap: 6px; }
   .btn-icon { border: none; border-radius: 6px; padding: 5px 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .btn-flip-pair { background: #f3e8ff; color: #7c3aed; }
   .btn-edit { background: #e0f2fe; color: #0369a1; }
   .btn-del { background: #fee2e2; color: #b91c1c; }
   .file-row { display: flex; flex-direction: column; gap: 8px; }
+  .btn-blue-full { width: 100%; background: var(--primary); color: white; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
   .btn-green { width: 100%; background: var(--success); color: white; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
   .btn-danger-full { width: 100%; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
   .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
@@ -169,7 +171,6 @@
     <button class="btn-purple" onclick="openBulkModal()">📋 Lipește lista de cuvinte (acceptă și RO + EN amestecate)</button>
     <div id="statusMsg" class="status-msg"></div>
   </div>
-
   <div class="box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
       <h3 style="margin:0;">🔍 Caută și Editează</h3>
@@ -187,8 +188,26 @@
     <div class="file-row">
       <input type="file" id="fileInput" accept=".txt,.csv" onchange="importTxtFile(event)">
       <div id="fileStatusMsg" style="font-size:13px; color:var(--primary); font-weight:600;"></div>
+      <button class="btn-blue-full" onclick="openFullListModal()">📋 Toată lista (Caută / Editează)</button>
       <button class="btn-green" onclick="exportTxtFile()">⬇ Descarcă lista (.txt)</button>
       <button class="btn-danger-full" onclick="clearAllDatabase()">🗑 Șterge toată baza de cuvinte</button>
+    </div>
+  </div>
+
+  <div id="fullListModal" class="modal-backdrop">
+    <div class="modal-card" style="max-height:85vh; display:flex; flex-direction:column;">
+      <div class="modal-header">
+        <h3 style="margin:0;">📋 Toată lista (<span id="fullListTotal">0</span>)</h3>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-repair" onclick="repairUntranslated()">✨ Repară</button>
+          <button class="modal-close" style="background:#fee2e2; color:#b91c1c;" onclick="closeModal('fullListModal')">Închide</button>
+        </div>
+      </div>
+      <div class="search-wrap" style="margin-bottom:8px;">
+        <input type="text" id="modalSearchInput" placeholder="Caută (RO / EN)..." oninput="renderFullList()">
+        <button id="btnClearModalSearch" class="btn-clear-search" onclick="document.getElementById('modalSearchInput').value=''; renderFullList();">✕</button>
+      </div>
+      <div id="fullListBody" style="overflow-y:auto; flex:1;"></div>
     </div>
   </div>
 
@@ -295,82 +314,83 @@ apple - măr"></textarea>
     }
     return approxEnPhonetics(en);
   }
+  async function nativeGetJson(url) {
+    try {
+      const cap = window.Capacitor;
+      const http = cap && ((cap.Plugins && cap.Plugins.CapacitorHttp) || (cap.Plugins && cap.Plugins.Http));
+      if (http && typeof http.get === 'function') {
+        const resp = await http.get({ url: url, headers: { 'Accept': 'application/json' } });
+        if (resp && resp.data) {
+          return (typeof resp.data === 'string') ? JSON.parse(resp.data) : resp.data;
+        }
+      }
+    } catch (e) {}
+    try {
+      const res = await fetch(url);
+      if (res.ok) return await res.json();
+    } catch (e) {}
+    return null;
+  }
+
   async function fetchDualPhonetic(en) {
     const words = en.trim().split(/\s+/);
     const d1 = 'api.dictionaryapi';
     const d2 = '.dev/api/v2/entries/en/';
     const apiBase = 'https://' + d1 + d2;
     if (words.length === 1) {
-      try {
-        const res = await fetch(apiBase + encodeURIComponent(words[0].toLowerCase()));
-        if (res.ok) {
-          const data = await res.json();
-          const entry = data[0];
-          const ipa = entry.phonetic || (entry.phonetics && entry.phonetics.find(p => p.text)?.text) || '';
-          if (ipa) return formatDualPhonetic(en, ipa);
-        }
-      } catch (e) {}
+      const data = await nativeGetJson(apiBase + encodeURIComponent(words[0].toLowerCase()));
+      if (Array.isArray(data) && data[0]) {
+        const ipa = data[0].phonetic || (data[0].phonetics && data[0].phonetics.find(p => p.text)?.text) || '';
+        if (ipa) return formatDualPhonetic(en, ipa);
+      }
     } else if (words.length <= 4) {
-      try {
-        const results = await Promise.all(words.map(async w => {
-          const clean = w.replace(/[^a-zA-Z'-]/g, '');
-          if (!clean) return { ipa: '', ro: '' };
-          const r = await fetch(apiBase + encodeURIComponent(clean.toLowerCase()));
-          if (r.ok) {
-            const d = await r.json();
-            const p = d[0].phonetic || (d[0].phonetics && d[0].phonetics.find(x => x.text)?.text) || '';
-            if (p) {
-              const cIpa = p.replace(/\//g, '').trim();
-              return { ipa: cIpa, ro: ipaToRo(cIpa) };
-            }
+      const results = await Promise.all(words.map(async w => {
+        const clean = w.replace(/[^a-zA-Z'-]/g, '');
+        if (!clean) return { ipa: '', ro: '' };
+        const d = await nativeGetJson(apiBase + encodeURIComponent(clean.toLowerCase()));
+        if (Array.isArray(d) && d[0]) {
+          const p = d[0].phonetic || (d[0].phonetics && d[0].phonetics.find(x => x.text)?.text) || '';
+          if (p) {
+            const cIpa = p.replace(/\//g, '').trim();
+            return { ipa: cIpa, ro: ipaToRo(cIpa) };
           }
-          const ap = approxEnPhonetics(clean);
-          const m = ap.match(/\/([^/]+)\/\s*\(([^)]+)\)/);
-          return m ? { ipa: m[1], ro: m[2] } : { ipa: clean, ro: clean };
-        }));
-        const fullIpa = '/' + results.map(x => x.ipa).join(' ') + '/';
-        const fullRo = results.map(x => x.ro).join(' ');
-        return `${fullIpa} (${fullRo})`;
-      } catch (e) {}
+        }
+        const ap = approxEnPhonetics(clean);
+        const m = ap.match(/\/([^/]+)\/\s*\(([^)]+)\)/);
+        return m ? { ipa: m[1], ro: m[2] } : { ipa: clean, ro: clean };
+      }));
+      const fullIpa = '/' + results.map(x => x.ipa).join(' ') + '/';
+      const fullRo = results.map(x => x.ro).join(' ');
+      return `${fullIpa} (${fullRo})`;
     }
     return approxEnPhonetics(en);
   }
 
   async function translateWord(text, from, to) {
-    try {
-      const g1 = 'translate.googleapis';
-      const g2 = '.com/translate_a/single?client=gtx&sl=';
-      const url = 'https://' + g1 + g2 + from + '&tl=' + to + '&dt=t&q=' + encodeURIComponent(text);
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data[0]) {
-          const tr = data[0].map(item => item[0]).join('').trim();
-          const detected = data[2] || from;
-          if (tr) return { text: tr, lang: detected };
-        }
-      }
-    } catch (e) {}
-    try {
-      const m1 = 'api.mymemory.translated';
-      const m2 = '.net/get?q=';
-      const fallbackFrom = (from === 'auto') ? 'ro' : from;
-      const url2 = 'https://' + m1 + m2 + encodeURIComponent(text) + '&langpair=' + fallbackFrom + '|' + to;
-      const res2 = await fetch(url2);
-      if (res2.ok) {
-        const d2 = await res2.json();
-        if (d2 && d2.responseData && d2.responseData.translatedText) {
-          return { text: d2.responseData.translatedText.trim(), lang: fallbackFrom };
-        }
-      }
-    } catch (e) {}
+    const g1 = 'translate.googleapis';
+    const g2 = '.com/translate_a/single?client=gtx&sl=';
+    const url = 'https://' + g1 + g2 + from + '&tl=' + to + '&dt=t&q=' + encodeURIComponent(text);
+    const data = await nativeGetJson(url);
+    if (data && data[0]) {
+      const tr = data[0].map(item => item[0]).join('').trim();
+      const detected = data[2] || from;
+      if (tr) return { text: tr, lang: detected };
+    }
+    const m1 = 'api.mymemory.translated';
+    const m2 = '.net/get?q=';
+    const fallbackFrom = (from === 'auto') ? 'ro' : from;
+    const url2 = 'https://' + m1 + m2 + encodeURIComponent(text) + '&langpair=' + fallbackFrom + '|' + to;
+    const d2 = await nativeGetJson(url2);
+    if (d2 && d2.responseData && d2.responseData.translatedText) {
+      return { text: d2.responseData.translatedText.trim(), lang: fallbackFrom };
+    }
     return { text: text, lang: from };
   }
 
   const RO_NO_DIAC_SET = new Set([
     'si','sau','pentru','catre','despre','asupra','fara','intre','dupa','pana','langa','sub','peste','prin','spre',
     'caine','pisica','mar','pere','pruna','cireasa','capsuna','paine','branza','lapte','apa','vin','bere','carne',
-    'morcov','cartof','ceapa','usturoi','rosie','castravete','varza','fasole','mazare','ardei','vanata','dovleac',
+    'morcov','cartof','ceapa','usturoi','rosie','castravete','varza','fasole','mazare','ardei','vanata','dovleac','naut','cocos',
     'masa','scaun','casa','usa','fereastra','perete','acoperis','podea','tavan','pat','perna','patura','dulap','oglinda',
     'strada','drum','pod','oras','sat','tara','munte','mare','rau','lac','padure','copac','floare','iarba','pamant',
     'soare','luna','stea','cer','nor','ploaie','zapada','vant','cald','frig','rece','fierbinte','timp','ceas','zi','noapte',
@@ -393,7 +413,6 @@ apple - măr"></textarea>
     'incep','incepi','incepe','termin','termini','termina','deschid','deschizi','deschide','inchid','inchizi','inchide',
     'iubesc','iubesti','iubeste','urasc','urasti','uraste','ajut','ajuti','ajuta','invat','inveti','invata','lucrez','lucrezi','lucreaza'
   ]);
-
   function detectRomanian(text) {
     if (!text) return false;
     const raw = text.trim().toLowerCase();
@@ -723,13 +742,12 @@ apple - măr"></textarea>
     const idSet = new Set(newIds);
     const orderedCards = [...newIds.map(id => cards.find(c => c.id === id)).filter(Boolean), ...cards.filter(c => !idSet.has(c.id))];
     cards = orderedCards;
-    saveData();
-    updateStatsUI();
+    saveData(); updateStatsUI();
     const restQueue = queue.filter(id => !idSet.has(id));
     queue = [...newIds, ...restQueue];
-    isFlipped = false;
-    renderCard();
+    isFlipped = false; renderCard();
     if (document.getElementById('searchInput').value.trim()) handleSearch();
+    if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
   }
 
   async function addSingleWord() {
@@ -759,12 +777,38 @@ apple - măr"></textarea>
       }));
     }
     saveData(); renderCard(); handleSearch();
+    if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
     st.textContent = `✅ Reparate și traduse: ${broken.length} cuvinte!`;
   }
 
   function openBulkModal() { document.getElementById('bulkModal').style.display = 'flex'; }
   function openStatsModal() { updateStatsUI(); document.getElementById('statsModal').style.display = 'flex'; }
+  function openFullListModal() { renderFullList(); document.getElementById('fullListModal').style.display = 'flex'; }
   function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+  function renderFullList() {
+    document.getElementById('fullListTotal').textContent = cards.length;
+    const q = normStr(document.getElementById('modalSearchInput').value);
+    document.getElementById('btnClearModalSearch').style.display = q ? 'flex' : 'none';
+    const filtered = q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards;
+    document.getElementById('fullListBody').innerHTML = filtered.slice(0, 150).map(c => `
+      <div class="search-item">
+        <div><b>${c.en}</b> <small style="color:#64748b;">${c.phon || ''}</small><br><span style="color:#2563eb;">${c.ro}</span></div>
+        <div class="search-item-actions">
+          <button class="btn-icon btn-flip-pair" onclick="flipCardPair(${c.id})" title="Inversează EN/RO">⇄</button>
+          <button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button>
+          <button class="btn-icon btn-del" onclick="deleteById(${c.id})">🗑</button>
+        </div>
+      </div>`).join('');
+  }
+
+  async function flipCardPair(id) {
+    const c = cards.find(x => x.id === id);
+    if (!c) return;
+    const tmp = c.en; c.en = c.ro; c.ro = tmp;
+    c.phon = await fetchDualPhonetic(c.en);
+    saveData(); renderCard(); handleSearch(); renderFullList();
+  }
 
   async function pasteFromClipboard() {
     try {
@@ -829,6 +873,7 @@ apple - măr"></textarea>
       <div class="search-item">
         <div><b>${c.en}</b> <small style="color:#64748b;">${c.phon || ''}</small><br><span style="color:#2563eb;">${c.ro}</span></div>
         <div class="search-item-actions">
+          <button class="btn-icon btn-flip-pair" onclick="flipCardPair(${c.id})" title="Inversează EN/RO">⇄</button>
           <button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button>
           <button class="btn-icon btn-del" onclick="deleteById(${c.id})">🗑</button>
         </div>
@@ -854,6 +899,7 @@ apple - măr"></textarea>
       c.phon = document.getElementById('editPhonInput').value.trim();
       c.ro = document.getElementById('editRoInput').value.trim();
       saveData(); renderCard(); handleSearch();
+      if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
     }
     closeModal('editModal');
   }
@@ -862,6 +908,7 @@ apple - măr"></textarea>
     cards = cards.filter(c => c.id !== id);
     queue = queue.filter(qid => qid !== id);
     saveData(); updateStatsUI(); renderCard(); handleSearch();
+    if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
   }
 
   loadData();
