@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v47</title>
+<title>Flashcards Pro v48</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -221,8 +221,8 @@
       <button class="btn-sm btn-stats" style="margin-bottom:8px;" onclick="pasteFromClipboard()">📥 Lipește din Clipboard</button>
       <textarea id="bulkTextarea" rows="7" placeholder="Exemplu:
 window
-morcov
-caine
+Subler
+Naut
 apple - măr"></textarea>
       <div style="display:flex; gap:8px; margin-top:12px;">
         <button class="btn-primary" style="flex:1;" onclick="processBulkText()">Traduce și Adaugă Toate</button>
@@ -368,10 +368,11 @@ apple - măr"></textarea>
   }
 
   async function googleAutoTranslateV37(word) {
+    const cleanWord = word.trim();
     const g1 = 'translate.googleapis';
     const base = 'https://' + g1 + '.com/translate_a/single?client=gtx';
 
-    const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(word));
+    const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
     const detected = data && data[2] ? data[2] : 'en';
     if (detected === 'ro') {
       let primary = (data[0] && data[0].map(x => x[0]).join('').trim()) || '';
@@ -386,30 +387,30 @@ apple - măr"></textarea>
         }
       }
       const fullEn = extras.length > 0 ? `${primary}, ${extras.slice(0, 2).join(', ')}` : primary;
-      if (fullEn && normStr(fullEn) !== normStr(word)) return { lang: 'ro', en: fullEn, ro: word };
-    }
-
-    const dataRo = await getJsonSafe(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(word));
-    if (dataRo && dataRo[0]) {
-      let primaryRo = dataRo[0].map(x => x[0]).join('').trim() || '';
-      let extrasRo = [];
-      if (Array.isArray(dataRo[1])) {
-        for (let group of dataRo[1]) {
-          if (Array.isArray(group[1])) {
-            for (let term of group[1].slice(0, 2)) {
-              if (normStr(term) !== normStr(primaryRo) && !extrasRo.includes(term)) extrasRo.push(term);
+      if (fullEn && normStr(fullEn) !== normStr(cleanWord)) return { lang: 'ro', en: fullEn, ro: cleanWord };
+    } else {
+      const dataRo = await getJsonSafe(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+      if (dataRo && dataRo[0]) {
+        let primaryRo = dataRo[0].map(x => x[0]).join('').trim() || '';
+        let extrasRo = [];
+        if (Array.isArray(dataRo[1])) {
+          for (let group of dataRo[1]) {
+            if (Array.isArray(group[1])) {
+              for (let term of group[1].slice(0, 2)) {
+                if (normStr(term) !== normStr(primaryRo) && !extrasRo.includes(term)) extrasRo.push(term);
+              }
             }
           }
         }
+        const fullRo = extrasRo.length > 0 ? `${primaryRo}, ${extrasRo.slice(0, 2).join(', ')}` : primaryRo;
+        if (fullRo && normStr(fullRo) !== normStr(cleanWord)) return { lang: 'en', en: cleanWord, ro: fullRo };
       }
-      const fullRo = extrasRo.length > 0 ? `${primaryRo}, ${extrasRo.slice(0, 2).join(', ')}` : primaryRo;
-      if (fullRo && normStr(fullRo) !== normStr(word)) return { lang: 'en', en: word, ro: fullRo };
     }
 
-    const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(word));
+    const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
     if (dataFromRo && dataFromRo[0]) {
       let pEn = dataFromRo[0].map(x => x[0]).join('').trim() || '';
-      if (pEn && normStr(pEn) !== normStr(word)) return { lang: 'ro', en: pEn, ro: word };
+      if (pEn && normStr(pEn) !== normStr(cleanWord)) return { lang: 'ro', en: pEn, ro: cleanWord };
     }
     return null;
   }
@@ -426,7 +427,7 @@ apple - măr"></textarea>
   const RO_NO_DIAC_SET = new Set([
     'si','sau','pentru','catre','despre','asupra','fara','intre','dupa','pana','langa','sub','peste','prin','spre',
     'caine','pisica','mar','pere','pruna','cireasa','capsuna','paine','branza','lapte','apa','vin','bere','carne',
-    'morcov','cartof','ceapa','usturoi','rosie','castravete','varza','fasole','mazare','ardei','vanata','dovleac','naut','cocos',
+    'morcov','cartof','ceapa','usturoi','rosie','castravete','varza','fasole','mazare','ardei','vanata','dovleac','naut','cocos','subler',
     'masa','scaun','casa','usa','fereastra','perete','acoperis','podea','tavan','pat','perna','patura','dulap','oglinda',
     'strada','drum','pod','oras','sat','tara','munte','mare','rau','lac','padure','copac','floare','iarba','pamant',
     'soare','luna','stea','cer','nor','ploaie','zapada','vant','cald','frig','rece','fierbinte','timp','ceas','zi','noapte',
@@ -792,6 +793,7 @@ apple - măr"></textarea>
     if (newId) putNewIdsFirst([newId]);
     st.textContent = '✅ Adăugat primul în listă și pe card!';
   }
+
   async function repairUntranslated() {
     const st = document.getElementById('statusMsg');
     const broken = cards.filter(c => !c.ro || normStr(c.en) === normStr(c.ro));
@@ -821,7 +823,7 @@ apple - măr"></textarea>
     const q = normStr(document.getElementById('modalSearchInput').value);
     document.getElementById('btnClearModalSearch').style.display = q ? 'flex' : 'none';
     const filtered = q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards;
-    document.getElementById('fullListBody').innerHTML = filtered.slice(0, 150).map(c => `
+    document.getElementById('fullListBody').innerHTML = filtered.map(c => `
       <div class="search-item">
         <div><b>${c.en}</b> <small style="color:#64748b;">${c.phon || ''}</small><br><span style="color:#2563eb;">${c.ro}</span></div>
         <div class="search-item-actions">
@@ -831,7 +833,6 @@ apple - măr"></textarea>
         </div>
       </div>`).join('');
   }
-
   async function addSynonymsToCard(id) {
     const c = cards.find(x => x.id === id);
     if (!c) return;
@@ -873,6 +874,7 @@ apple - măr"></textarea>
     if (document.getElementById('searchInput').value.trim()) handleSearch();
     if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
   }
+
   async function pasteFromClipboard() {
     try {
       const txt = await navigator.clipboard.readText();
@@ -894,7 +896,6 @@ apple - măr"></textarea>
     putNewIdsFirst(addedIds);
     statusEl.textContent = `✅ Gata! Cuvinte adăugate primele: ${addedIds.length}`;
   }
-
   async function processBulkText() {
     const ta = document.getElementById('bulkTextarea');
     const lines = ta.value.split(/\r?\n/);
