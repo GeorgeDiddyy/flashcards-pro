@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v41</title>
+<title>Flashcards Pro v42</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -163,7 +163,7 @@
       </select>
     </div>
     <div class="input-row">
-      <input type="text" id="singleInput" placeholder="Scrie un cuvânt (RO sau EN)..." onkeydown="if(event.key==='Enter') addSingleWord()">
+      <input type="text" id="singleInput" placeholder="Scrie un cuvânt (RO sau EN, cu/fără diacritice)..." onkeydown="if(event.key==='Enter') addSingleWord()">
       <button class="btn-primary" onclick="addSingleWord()">Adaugă</button>
     </div>
     <button class="btn-purple" onclick="openBulkModal()">📋 Lipește lista de cuvinte (acceptă și RO + EN amestecate)</button>
@@ -198,12 +198,13 @@
         <h3 style="margin:0;">📋 Lipește lista de cuvinte</h3>
         <button class="modal-close" onclick="closeModal('bulkModal')">✕</button>
       </div>
-      <p style="font-size:13px; color:var(--muted); margin:0 0 8px 0;">Pune câte un cuvânt sau o pereche (<i>cuvânt - traducere</i>) pe fiecare rând.</p>
+      <p style="font-size:13px; color:var(--muted); margin:0 0 8px 0;">Pune câte un cuvânt (RO sau EN, cu/fără diacritice) sau pereche (<i>cuvânt - traducere</i>) pe rând.</p>
       <button class="btn-sm btn-stats" style="margin-bottom:8px;" onclick="pasteFromClipboard()">📥 Lipește din Clipboard</button>
       <textarea id="bulkTextarea" rows="7" placeholder="Exemplu:
 window
-apple
-car - mașină"></textarea>
+caine
+măr
+apple - măr"></textarea>
       <div style="display:flex; gap:8px; margin-top:12px;">
         <button class="btn-primary" style="flex:1;" onclick="processBulkText()">Traduce și Adaugă Toate</button>
       </div>
@@ -345,23 +346,25 @@ car - mașină"></textarea>
         const data = await res.json();
         if (data && data[0]) {
           const tr = data[0].map(item => item[0]).join('').trim();
-          if (tr && normStr(tr) !== normStr(text)) return tr;
+          const detected = data[2] || from;
+          if (tr) return { text: tr, lang: detected };
         }
       }
     } catch (e) {}
     try {
       const m1 = 'api.mymemory.translated';
       const m2 = '.net/get?q=';
-      const url2 = 'https://' + m1 + m2 + encodeURIComponent(text) + '&langpair=' + from + '|' + to;
+      const fallbackFrom = (from === 'auto') ? 'ro' : from;
+      const url2 = 'https://' + m1 + m2 + encodeURIComponent(text) + '&langpair=' + fallbackFrom + '|' + to;
       const res2 = await fetch(url2);
       if (res2.ok) {
         const d2 = await res2.json();
         if (d2 && d2.responseData && d2.responseData.translatedText) {
-          return d2.responseData.translatedText.trim();
+          return { text: d2.responseData.translatedText.trim(), lang: fallbackFrom };
         }
       }
     } catch (e) {}
-    return text;
+    return { text: text, lang: from };
   }
 
   function detectRomanian(text) {
@@ -647,14 +650,21 @@ car - mașină"></textarea>
       en = pair.en; ro = pair.ro; phon = pair.phon;
     } else {
       const ex = extractPhonetic(clean);
-      const isRo = detectRomanian(ex.clean);
-      if (isRo) {
+      if (detectRomanian(ex.clean)) {
         ro = ex.clean;
-        en = await translateWord(ro, 'ro', 'en');
+        const res = await translateWord(ro, 'ro', 'en');
+        en = res.text;
       } else {
-        en = ex.clean;
-        phon = ex.phon;
-        ro = await translateWord(en, 'en', 'ro');
+        const autoEn = await translateWord(ex.clean, 'auto', 'en');
+        if (autoEn.lang === 'ro' && normStr(autoEn.text) !== normStr(ex.clean)) {
+          ro = ex.clean;
+          en = autoEn.text;
+        } else {
+          en = ex.clean;
+          phon = ex.phon;
+          const resRo = await translateWord(en, 'en', 'ro');
+          ro = resRo.text;
+        }
       }
     }
     if (!en || !ro) return false;
@@ -686,7 +696,8 @@ car - mașină"></textarea>
       const slice = broken.slice(i, i + 10);
       st.textContent = `⏳ Se repară ${Math.min(i + 10, broken.length)} / ${broken.length}...`;
       await Promise.all(slice.map(async c => {
-        c.ro = await translateWord(c.en, 'en', 'ro');
+        const res = await translateWord(c.en, 'en', 'ro');
+        c.ro = res.text;
         c.phon = await fetchDualPhonetic(c.en);
       }));
     }
