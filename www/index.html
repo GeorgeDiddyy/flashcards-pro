@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v40</title>
+<title>Flashcards Pro v41</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -594,9 +594,14 @@ car - mașină"></textarea>
   function undoLastAction() {
     if (historyStack.length === 0) return;
     const last = historyStack.pop();
+    if (last.deletedCard && !cards.some(x => x.id === last.deletedCard.id)) {
+      cards.push(last.deletedCard);
+    }
     queue = last.queue; sessionOk = last.ok; sessionErr = last.err;
-    const c = cards.find(x => x.id === last.id);
-    if (c) c.errors = last.prevErrors;
+    if (last.id) {
+      const c = cards.find(x => x.id === last.id);
+      if (c) c.errors = last.prevErrors;
+    }
     saveData(); updateStatsUI();
     document.getElementById('sessionOk').textContent = sessionOk;
     document.getElementById('sessionErr').textContent = sessionErr;
@@ -605,7 +610,10 @@ car - mașină"></textarea>
 
   function deleteCurrentCard() {
     if (queue.length === 0) return;
-    const id = queue.shift();
+    const id = queue[0];
+    const deletedCard = cards.find(c => c.id === id);
+    historyStack.push({ queue: [...queue], ok: sessionOk, err: sessionErr, deletedCard: deletedCard ? { ...deletedCard } : null });
+    queue.shift();
     cards = cards.filter(c => c.id !== id);
     saveData(); updateStatsUI(); isFlipped = false; renderCard();
   }
