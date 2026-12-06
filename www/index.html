@@ -536,17 +536,46 @@ car - mașină"></textarea>
     btn.className = 'btn-sm ' + (autoAudio ? 'btn-auto-on' : 'btn-auto-off');
   }
 
-  function speakCurrent(e) {
+    async function speakCurrent(e) {
     if (e) e.stopPropagation();
-    if (queue.length === 0 || !('speechSynthesis' in window)) return;
+    if (queue.length === 0) return;
     const c = cards.find(x => x.id === queue[0]);
     if (!c) return;
     const fromLang = document.getElementById('fromLang').value;
     const speakEn = (fromLang === 'en' && !isFlipped) || (fromLang === 'ro' && isFlipped);
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(speakEn ? c.en : c.ro);
-    u.lang = speakEn ? 'en-US' : 'ro-RO'; u.rate = 0.92;
-    window.speechSynthesis.speak(u);
+    const text = (speakEn ? c.en : c.ro).replace(/\s*\/[^/]+\/\s*/g, ' ').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    const lang = speakEn ? 'en-US' : 'ro-RO';
+    if (!text) return;
+
+    try {
+      const tts = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
+      if (tts && typeof tts.speak === 'function') {
+        await tts.stop().catch(() => {});
+        await tts.speak({ text: text, lang: lang, rate: 0.92, pitch: 1.0, volume: 1.0, category: 'ambient' });
+        return;
+      }
+    } catch (err) {}
+
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang;
+        u.rate = 0.92;
+        window.speechSynthesis.speak(u);
+        return;
+      }
+    } catch (err) {}
+
+    try {
+      const tl = speakEn ? 'en' : 'ro';
+      const g1 = 'translate.googleapis';
+      const g2 = '.com/translate_tts?ie=UTF-8&client=tw-ob&tl=';
+      const audio = new Audio('https://' + g1 + g2 + tl + '&q=' + encodeURIComponent(text));
+      await audio.play();
+    } catch (err) {}
+  }
+
   }
 
   function markCard(knewIt) {
