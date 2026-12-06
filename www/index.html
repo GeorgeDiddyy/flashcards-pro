@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v43</title>
+<title>Flashcards Pro v44</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -202,8 +202,8 @@
       <button class="btn-sm btn-stats" style="margin-bottom:8px;" onclick="pasteFromClipboard()">📥 Lipește din Clipboard</button>
       <textarea id="bulkTextarea" rows="7" placeholder="Exemplu:
 window
+morcov
 caine
-măr
 apple - măr"></textarea>
       <div style="display:flex; gap:8px; margin-top:12px;">
         <button class="btn-primary" style="flex:1;" onclick="processBulkText()">Traduce și Adaugă Toate</button>
@@ -370,6 +370,7 @@ apple - măr"></textarea>
   const RO_NO_DIAC_SET = new Set([
     'si','sau','pentru','catre','despre','asupra','fara','intre','dupa','pana','langa','sub','peste','prin','spre',
     'caine','pisica','mar','pere','pruna','cireasa','capsuna','paine','branza','lapte','apa','vin','bere','carne',
+    'morcov','cartof','ceapa','usturoi','rosie','castravete','varza','fasole','mazare','ardei','vanata','dovleac',
     'masa','scaun','casa','usa','fereastra','perete','acoperis','podea','tavan','pat','perna','patura','dulap','oglinda',
     'strada','drum','pod','oras','sat','tara','munte','mare','rau','lac','padure','copac','floare','iarba','pamant',
     'soare','luna','stea','cer','nor','ploaie','zapada','vant','cald','frig','rece','fierbinte','timp','ceas','zi','noapte',
@@ -381,13 +382,13 @@ apple - măr"></textarea>
     'bun','rau','frumos','urat','mare','mic','lung','scurt','lat','ingust','inalt','scund','greu','usor','nou','vechi',
     'tanar','batran','sanatos','bolnav','fericit','trist','suparat','obosit','flamand','insetat','bogat','sarac','destept','prost',
     'alb','negru','rosu','albastru','verde','galben','portocaliu','mov','roz','maro','gri',
-    'a','sa','se','si','nu','da','eu','tu','el','ea','noi','voi','ei','ele','meu','mea','tau','ta','sau','nostru','vostru',
+    'a','sa','se','nu','da','eu','tu','el','ea','noi','voi','ei','ele','meu','mea','tau','ta','nostru','vostru',
     'ce','cine','unde','cand','cum','cat','care','deci','dar','insa','daca','ca','sunt','esti','este','suntem','sunteti',
     'am','ai','are','avem','aveti','au','fac','faci','face','facem','faceti','merg','mergi','merge','mergem','mergeti',
     'vreau','vrei','vrea','vrem','vreti','vor','pot','poti','poate','putem','puteti','stiu','stii','stie','stim','stiti',
     'vad','vezi','vede','vedem','vedeti','aud','auzi','aude','auzim','auziti','mananc','mananci','mananca','beau','bei','bea',
     'dorm','dormi','doarme','plec','pleci','pleaca','vin','vii','vine','venim','veniti','iau','iei','ia','luam','luati',
-    'dau','dai','da','dam','dati','spun','spui','spune','spunem','spuneti','intreb','intrebi','intreaba','raspund','raspunde',
+    'dau','dai','dam','dati','spun','spui','spune','spunem','spuneti','intreb','intrebi','intreaba','raspund','raspunde',
     'caut','cauti','cauta','gasesc','gasesti','gaseste','pierd','pierzi','pierde','cumpar','cumperi','cumpara','vand','vinzi','vinde',
     'incep','incepi','incepe','termin','termini','termina','deschid','deschizi','deschide','inchid','inchizi','inchide',
     'iubesc','iubesti','iubeste','urasc','urasti','uraste','ajut','ajuti','ajuta','invat','inveti','invata','lucrez','lucrezi','lucreaza'
@@ -667,6 +668,27 @@ apple - măr"></textarea>
     t.value = (f.value === 'en') ? 'ro' : 'en';
     isFlipped = false; renderCard();
   }
+  async function smartResolveWord(rawWord, existingPhon) {
+    if (detectRomanian(rawWord)) {
+      const res = await translateWord(rawWord, 'ro', 'en');
+      return { en: res.text, ro: rawWord, phon: '' };
+    }
+    const [resRo, resEnFromRo, autoEn] = await Promise.all([
+      translateWord(rawWord, 'en', 'ro'),
+      translateWord(rawWord, 'ro', 'en'),
+      translateWord(rawWord, 'auto', 'en')
+    ]);
+    const sameEnToRo = normStr(resRo.text) === normStr(rawWord);
+    const diffRoToEn = normStr(resEnFromRo.text) !== normStr(rawWord);
+    if (autoEn.lang === 'ro' && normStr(autoEn.text) !== normStr(rawWord)) {
+      return { en: autoEn.text, ro: rawWord, phon: '' };
+    }
+    if (sameEnToRo && diffRoToEn) {
+      return { en: resEnFromRo.text, ro: rawWord, phon: '' };
+    }
+    return { en: rawWord, ro: resRo.text, phon: existingPhon || '' };
+  }
+
   async function processSingleLine(line) {
     const clean = line.trim();
     if (!clean) return null;
@@ -678,27 +700,8 @@ apple - măr"></textarea>
       en = pair.en; ro = pair.ro; phon = pair.phon;
     } else {
       const ex = extractPhonetic(clean);
-      if (detectRomanian(ex.clean)) {
-        ro = ex.clean;
-        const res = await translateWord(ro, 'ro', 'en');
-        en = res.text;
-      } else {
-        const [autoEn, resRo] = await Promise.all([
-          translateWord(ex.clean, 'auto', 'en'),
-          translateWord(ex.clean, 'en', 'ro')
-        ]);
-        if (autoEn.lang === 'ro' && normStr(autoEn.text) !== normStr(ex.clean)) {
-          ro = ex.clean;
-          en = autoEn.text;
-        } else if (normStr(resRo.text) === normStr(ex.clean) && normStr(autoEn.text) !== normStr(ex.clean)) {
-          ro = ex.clean;
-          en = autoEn.text;
-        } else {
-          en = ex.clean;
-          phon = ex.phon;
-          ro = resRo.text;
-        }
-      }
+      const resolved = await smartResolveWord(ex.clean, ex.phon);
+      en = resolved.en; ro = resolved.ro; phon = resolved.phon;
     }
     if (!en || !ro) return null;
     phon = phon ? formatDualPhonetic(en, phon) : await fetchDualPhonetic(en);
@@ -749,8 +752,9 @@ apple - măr"></textarea>
       const slice = broken.slice(i, i + 10);
       st.textContent = `⏳ Se repară ${Math.min(i + 10, broken.length)} / ${broken.length}...`;
       await Promise.all(slice.map(async c => {
-        const res = await translateWord(c.en, 'en', 'ro');
-        c.ro = res.text;
+        const resolved = await smartResolveWord(c.en, '');
+        c.en = resolved.en;
+        c.ro = resolved.ro;
         c.phon = await fetchDualPhonetic(c.en);
       }));
     }
