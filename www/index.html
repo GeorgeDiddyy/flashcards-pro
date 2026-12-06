@@ -273,6 +273,11 @@ apple - măr"></textarea>
     return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
 
+  function capFirst(s) {
+    if (!s) return '';
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
   function ipaToRo(ipa) {
     if (!ipa) return '';
     let s = ipa.replace(/\//g, '').replace(/[ˈˌ]/g, '').trim();
@@ -366,14 +371,14 @@ apple - măr"></textarea>
     }
     return approxEnPhonetics(cleanEn);
   }
-
   async function googleAutoTranslateV37(word) {
     const cleanWord = word.trim();
+    const qWord = cleanWord.toLowerCase();
     const g1 = 'translate.googleapis';
     const base = 'https://' + g1 + '.com/translate_a/single?client=gtx';
 
-    if (detectRomanian(cleanWord)) {
-      const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+    if (detectRomanian(qWord)) {
+      const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(qWord));
       if (dataFromRo && dataFromRo[0]) {
         let pEn = dataFromRo[0].map(x => x[0]).join('').trim() || '';
         let extras = [];
@@ -386,12 +391,12 @@ apple - măr"></textarea>
             }
           }
         }
-        const fullEn = extras.length > 0 ? `${pEn}, ${extras.slice(0, 2).join(', ')}` : pEn;
-        if (fullEn && normStr(fullEn) !== normStr(cleanWord)) return { lang: 'ro', en: fullEn, ro: cleanWord };
+        const fullEn = extras.length > 0 ? `${capFirst(pEn)}, ${extras.slice(0, 2).join(', ')}` : capFirst(pEn);
+        if (fullEn && normStr(fullEn) !== normStr(qWord)) return { lang: 'ro', en: fullEn, ro: capFirst(cleanWord) };
       }
     }
 
-    const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+    const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(qWord));
     const detected = data && data[2] ? data[2] : 'en';
     if (detected === 'ro') {
       let primary = (data[0] && data[0].map(x => x[0]).join('').trim()) || '';
@@ -405,10 +410,10 @@ apple - măr"></textarea>
           }
         }
       }
-      const fullEn = extras.length > 0 ? `${primary}, ${extras.slice(0, 2).join(', ')}` : primary;
-      if (fullEn && normStr(fullEn) !== normStr(cleanWord)) return { lang: 'ro', en: fullEn, ro: cleanWord };
+      const fullEn = extras.length > 0 ? `${capFirst(primary)}, ${extras.slice(0, 2).join(', ')}` : capFirst(primary);
+      if (fullEn && normStr(fullEn) !== normStr(qWord)) return { lang: 'ro', en: fullEn, ro: capFirst(cleanWord) };
     } else {
-      const dataRo = await getJsonSafe(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+      const dataRo = await getJsonSafe(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(qWord));
       if (dataRo && dataRo[0]) {
         let primaryRo = dataRo[0].map(x => x[0]).join('').trim() || '';
         let extrasRo = [];
@@ -421,8 +426,8 @@ apple - măr"></textarea>
             }
           }
         }
-        const fullRo = extrasRo.length > 0 ? `${primaryRo}, ${extrasRo.slice(0, 2).join(', ')}` : primaryRo;
-        if (fullRo && normStr(fullRo) !== normStr(cleanWord)) return { lang: 'en', en: cleanWord, ro: fullRo };
+        const fullRo = extrasRo.length > 0 ? `${capFirst(primaryRo)}, ${extrasRo.slice(0, 2).join(', ')}` : capFirst(primaryRo);
+        if (fullRo && normStr(fullRo) !== normStr(qWord)) return { lang: 'en', en: capFirst(cleanWord), ro: fullRo };
       }
     }
     return null;
@@ -430,10 +435,10 @@ apple - măr"></textarea>
 
   async function myMemoryFallback(word, pair) {
     const m1 = 'api.mymemory.translated';
-    const url = 'https://' + m1 + '.net/get?q=' + encodeURIComponent(word) + '&langpair=' + pair;
+    const url = 'https://' + m1 + '.net/get?q=' + encodeURIComponent(word.toLowerCase()) + '&langpair=' + pair;
     const data = await getJsonSafe(url);
     const tr = (data && data.responseData && data.responseData.translatedText && data.responseData.translatedText.trim()) || '';
-    if (tr && normStr(tr) !== normStr(word) && !tr.includes('MYMEMORY WARNING')) return tr;
+    if (tr && normStr(tr) !== normStr(word) && !tr.includes('MYMEMORY WARNING')) return capFirst(tr);
     return '';
   }
   const RO_NO_DIAC_SET = new Set([
@@ -506,7 +511,6 @@ apple - măr"></textarea>
     }
     return { en, ro, phon };
   }
-
   function loadData() {
     let raw = localStorage.getItem(DB_KEY);
     if (!raw) {
@@ -558,6 +562,7 @@ apple - măr"></textarea>
   function resetAllStats() {
     if (confirm('Resetezi toate statisticile?')) { localStorage.removeItem(STATS_KEY); updateStatsUI(); }
   }
+
   function rebuildQueue() {
     const mode = document.getElementById('modeSelect').value;
     let pool = [...cards];
@@ -579,7 +584,6 @@ apple - măr"></textarea>
     document.getElementById('btnHard2Only').classList.toggle('active', hardMinErrors === 2);
     rebuildQueue();
   }
-
   function renderCard() {
     const total = cards.length, rem = queue.length;
     document.getElementById('cardCounter').textContent = `${rem > 0 ? 1 : 0} / ${rem} (Total: ${total})`;
@@ -744,13 +748,13 @@ apple - măr"></textarea>
     }
     if (detectRomanian(rawWord)) {
       const mmEn = await myMemoryFallback(rawWord, 'ro|en');
-      return { en: mmEn || rawWord, ro: rawWord, phon: '' };
+      return { en: mmEn || capFirst(rawWord), ro: capFirst(rawWord), phon: '' };
     }
     const mmRo = await myMemoryFallback(rawWord, 'en|ro');
-    if (mmRo) return { en: rawWord, ro: mmRo, phon: existingPhon || '' };
+    if (mmRo) return { en: capFirst(rawWord), ro: mmRo, phon: existingPhon || '' };
     const mmEn2 = await myMemoryFallback(rawWord, 'ro|en');
-    if (mmEn2) return { en: mmEn2, ro: rawWord, phon: '' };
-    return { en: rawWord, ro: rawWord, phon: existingPhon || '' };
+    if (mmEn2) return { en: mmEn2, ro: capFirst(rawWord), phon: '' };
+    return { en: capFirst(rawWord), ro: capFirst(rawWord), phon: existingPhon || '' };
   }
 
   async function processSingleLine(line) {
