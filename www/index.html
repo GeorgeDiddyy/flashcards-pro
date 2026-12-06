@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v46</title>
+<title>Flashcards Pro v47</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -71,7 +71,7 @@
   .search-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); gap: 8px; font-size: 14px; }
   .search-item-actions { display: flex; gap: 6px; }
   .btn-icon { border: none; border-radius: 6px; padding: 5px 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
-  .btn-flip-pair { background: #f3e8ff; color: #7c3aed; }
+  .btn-syn { background: #f3e8ff; color: #7c3aed; }
   .btn-edit { background: #e0f2fe; color: #0369a1; }
   .btn-del { background: #fee2e2; color: #b91c1c; }
   .file-row { display: flex; flex-direction: column; gap: 8px; }
@@ -314,7 +314,11 @@ apple - măr"></textarea>
     }
     return approxEnPhonetics(en);
   }
-  async function nativeGetJson(url) {
+  async function getJsonSafe(url) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return await res.json();
+    } catch (e) {}
     try {
       const cap = window.Capacitor;
       const http = cap && ((cap.Plugins && cap.Plugins.CapacitorHttp) || (cap.Plugins && cap.Plugins.Http));
@@ -324,10 +328,6 @@ apple - măr"></textarea>
           return (typeof resp.data === 'string') ? JSON.parse(resp.data) : resp.data;
         }
       }
-    } catch (e) {}
-    try {
-      const res = await fetch(url);
-      if (res.ok) return await res.json();
     } catch (e) {}
     return null;
   }
@@ -339,7 +339,7 @@ apple - măr"></textarea>
     const d2 = '.dev/api/v2/entries/en/';
     const apiBase = 'https://' + d1 + d2;
     if (words.length === 1) {
-      const data = await nativeGetJson(apiBase + encodeURIComponent(words[0].toLowerCase()));
+      const data = await getJsonSafe(apiBase + encodeURIComponent(words[0].toLowerCase()));
       if (Array.isArray(data) && data[0]) {
         const ipa = data[0].phonetic || (data[0].phonetics && data[0].phonetics.find(p => p.text)?.text) || '';
         if (ipa) return formatDualPhonetic(cleanEn, ipa);
@@ -348,7 +348,7 @@ apple - măr"></textarea>
       const results = await Promise.all(words.map(async w => {
         const clean = w.replace(/[^a-zA-Z'-]/g, '');
         if (!clean) return { ipa: '', ro: '' };
-        const d = await nativeGetJson(apiBase + encodeURIComponent(clean.toLowerCase()));
+        const d = await getJsonSafe(apiBase + encodeURIComponent(clean.toLowerCase()));
         if (Array.isArray(d) && d[0]) {
           const p = d[0].phonetic || (d[0].phonetics && d[0].phonetics.find(x => x.text)?.text) || '';
           if (p) {
@@ -369,8 +369,9 @@ apple - măr"></textarea>
 
   async function googleAutoTranslateV37(word) {
     const g1 = 'translate.googleapis';
-    const g2 = '.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&dt=bd&q=';
-    const data = await nativeGetJson('https://' + g1 + g2 + encodeURIComponent(word));
+    const base = 'https://' + g1 + '.com/translate_a/single?client=gtx';
+
+    const data = await getJsonSafe(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(word));
     const detected = data && data[2] ? data[2] : 'en';
     if (detected === 'ro') {
       let primary = (data[0] && data[0].map(x => x[0]).join('').trim()) || '';
@@ -388,8 +389,7 @@ apple - măr"></textarea>
       if (fullEn && normStr(fullEn) !== normStr(word)) return { lang: 'ro', en: fullEn, ro: word };
     }
 
-    const gRo = '.com/translate_a/single?client=gtx&sl=en&tl=ro&dt=t&dt=bd&q=';
-    const dataRo = await nativeGetJson('https://' + g1 + gRo + encodeURIComponent(word));
+    const dataRo = await getJsonSafe(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(word));
     if (dataRo && dataRo[0]) {
       let primaryRo = dataRo[0].map(x => x[0]).join('').trim() || '';
       let extrasRo = [];
@@ -406,8 +406,7 @@ apple - măr"></textarea>
       if (fullRo && normStr(fullRo) !== normStr(word)) return { lang: 'en', en: word, ro: fullRo };
     }
 
-    const gFromRo = '.com/translate_a/single?client=gtx&sl=ro&tl=en&dt=t&dt=bd&q=';
-    const dataFromRo = await nativeGetJson('https://' + g1 + gFromRo + encodeURIComponent(word));
+    const dataFromRo = await getJsonSafe(base + '&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(word));
     if (dataFromRo && dataFromRo[0]) {
       let pEn = dataFromRo[0].map(x => x[0]).join('').trim() || '';
       if (pEn && normStr(pEn) !== normStr(word)) return { lang: 'ro', en: pEn, ro: word };
@@ -417,12 +416,10 @@ apple - măr"></textarea>
 
   async function myMemoryFallback(word, pair) {
     const m1 = 'api.mymemory.translated';
-    const m2 = '.net/get?q=';
-    const data = await nativeGetJson('https://' + m1 + m2 + encodeURIComponent(word) + '&langpair=' + pair);
+    const url = 'https://' + m1 + '.net/get?q=' + encodeURIComponent(word) + '&langpair=' + pair;
+    const data = await getJsonSafe(url);
     const tr = (data && data.responseData && data.responseData.translatedText && data.responseData.translatedText.trim()) || '';
-    if (tr && normStr(tr) !== normStr(word) && !tr.includes('MYMEMORY WARNING')) {
-      return tr;
-    }
+    if (tr && normStr(tr) !== normStr(word) && !tr.includes('MYMEMORY WARNING')) return tr;
     return '';
   }
 
@@ -795,7 +792,6 @@ apple - măr"></textarea>
     if (newId) putNewIdsFirst([newId]);
     st.textContent = '✅ Adăugat primul în listă și pe card!';
   }
-
   async function repairUntranslated() {
     const st = document.getElementById('statusMsg');
     const broken = cards.filter(c => !c.ro || normStr(c.en) === normStr(c.ro));
@@ -829,21 +825,54 @@ apple - măr"></textarea>
       <div class="search-item">
         <div><b>${c.en}</b> <small style="color:#64748b;">${c.phon || ''}</small><br><span style="color:#2563eb;">${c.ro}</span></div>
         <div class="search-item-actions">
-          <button class="btn-icon btn-flip-pair" onclick="flipCardPair(${c.id})" title="Inversează EN/RO">⇄</button>
+          <button class="btn-icon btn-syn" id="synBtn_${c.id}" onclick="addSynonymsToCard(${c.id})" title="Adaugă sinonime">✨</button>
           <button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button>
           <button class="btn-icon btn-del" onclick="deleteById(${c.id})">🗑</button>
         </div>
       </div>`).join('');
   }
 
-  async function flipCardPair(id) {
+  async function addSynonymsToCard(id) {
     const c = cards.find(x => x.id === id);
     if (!c) return;
-    const tmp = c.en; c.en = c.ro; c.ro = tmp;
-    c.phon = await fetchDualPhonetic(c.en);
-    saveData(); renderCard(); handleSearch(); renderFullList();
-  }
+    const btn = document.getElementById('synBtn_' + id) || document.getElementById('synSearchBtn_' + id);
+    if (btn) btn.textContent = '⏳';
 
+    const g1 = 'translate.googleapis';
+    const base = 'https://' + g1 + '.com/translate_a/single?client=gtx&sl=en&tl=ro&dt=t&dt=bd&q=';
+    const cleanEn = c.en.split(/[,;\/]/)[0].trim();
+    const data = await getJsonSafe(base + encodeURIComponent(cleanEn));
+
+    let existing = c.ro.split(',').map(s => s.trim()).filter(Boolean);
+    let existingNorm = new Set(existing.map(s => normStr(s)));
+
+    if (data) {
+      const p = (data[0] && data[0].map(x => x[0]).join('').trim()) || '';
+      if (p && !existingNorm.has(normStr(p)) && normStr(p) !== normStr(cleanEn)) {
+        existing.push(p);
+        existingNorm.add(normStr(p));
+      }
+      if (Array.isArray(data[1])) {
+        for (let group of data[1]) {
+          if (Array.isArray(group[1])) {
+            for (let term of group[1]) {
+              if (term && !existingNorm.has(normStr(term)) && normStr(term) !== normStr(cleanEn)) {
+                existing.push(term.trim());
+                existingNorm.add(normStr(term));
+                if (existing.length >= 6) break;
+              }
+            }
+          }
+          if (existing.length >= 6) break;
+        }
+      }
+    }
+
+    c.ro = existing.join(', ');
+    saveData(); renderCard();
+    if (document.getElementById('searchInput').value.trim()) handleSearch();
+    if (document.getElementById('fullListModal').style.display === 'flex') renderFullList();
+  }
   async function pasteFromClipboard() {
     try {
       const txt = await navigator.clipboard.readText();
@@ -907,7 +936,7 @@ apple - măr"></textarea>
       <div class="search-item">
         <div><b>${c.en}</b> <small style="color:#64748b;">${c.phon || ''}</small><br><span style="color:#2563eb;">${c.ro}</span></div>
         <div class="search-item-actions">
-          <button class="btn-icon btn-flip-pair" onclick="flipCardPair(${c.id})" title="Inversează EN/RO">⇄</button>
+          <button class="btn-icon btn-syn" id="synSearchBtn_${c.id}" onclick="addSynonymsToCard(${c.id})" title="Adaugă sinonime">✨</button>
           <button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button>
           <button class="btn-icon btn-del" onclick="deleteById(${c.id})">🗑</button>
         </div>
