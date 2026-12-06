@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Flashcards Pro v38</title>
+<title>Flashcards Pro v39</title>
 <style>
   :root {
     --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f1f5f9; --card-bg: #ffffff;
@@ -62,11 +62,12 @@
   input[type="text"]:focus, textarea:focus { border-color: var(--primary); }
   .btn-primary { background: var(--primary); color: white; border: none; border-radius: 10px; padding: 11px 16px; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .btn-purple { width: 100%; margin-top: 10px; background: var(--purple); color: white; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-repair { background: #f59e0b; color: #000; border: none; border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
   .status-msg { font-size: 13px; color: var(--primary); margin-top: 8px; font-weight: 600; min-height: 18px; }
   .search-wrap { position: relative; display: flex; align-items: center; }
   .search-wrap input { padding-right: 36px; }
   .btn-clear-search { position: absolute; right: 8px; background: #cbd5e1; color: #334155; border: none; border-radius: 50%; width: 24px; height: 24px; font-size: 13px; font-weight: 700; cursor: pointer; display: none; align-items: center; justify-content: center; }
-  .search-results { margin-top: 8px; max-height: 240px; overflow-y: auto; }
+  .search-results { margin-top: 8px; max-height: 260px; overflow-y: auto; }
   .search-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); gap: 8px; font-size: 14px; }
   .search-item-actions { display: flex; gap: 6px; }
   .btn-icon { border: none; border-radius: 6px; padding: 5px 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
@@ -170,7 +171,10 @@
   </div>
 
   <div class="box">
-    <h3>🔍 Caută și Editează în baza de cuvinte</h3>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0;">🔍 Caută și Editează</h3>
+      <button class="btn-repair" onclick="repairUntranslated()">✨ Repară netraduse</button>
+    </div>
     <div class="search-wrap">
       <input type="text" id="searchInput" placeholder="Caută cuvânt în română sau engleză..." oninput="handleSearch()">
       <button id="btnClearSearch" class="btn-clear-search" onclick="clearSearch()">✕</button>
@@ -194,7 +198,7 @@
         <h3 style="margin:0;">📋 Lipește lista de cuvinte</h3>
         <button class="modal-close" onclick="closeModal('bulkModal')">✕</button>
       </div>
-      <p style="font-size:13px; color:var(--muted); margin:0 0 8px 0;">Pune câte un cuvânt sau o pereche (<i>cuvânt - traducere</i>) pe fiecare rând. Poți lipi și 1.000 de cuvinte odată!</p>
+      <p style="font-size:13px; color:var(--muted); margin:0 0 8px 0;">Pune câte un cuvânt sau o pereche (<i>cuvânt - traducere</i>) pe fiecare rând.</p>
       <button class="btn-sm btn-stats" style="margin-bottom:8px;" onclick="pasteFromClipboard()">📥 Lipește din Clipboard</button>
       <textarea id="bulkTextarea" rows="7" placeholder="Exemplu:
 window
@@ -293,7 +297,9 @@ car - mașină"></textarea>
 
   async function fetchDualPhonetic(en) {
     const words = en.trim().split(/\s+/);
-    const apiBase = 'https://' + 'api.dictionaryapi.dev/api/v2/entries/en/';
+    const d1 = 'api.dictionaryapi';
+    const d2 = '.dev/api/v2/entries/en/';
+    const apiBase = 'https://' + d1 + d2;
     if (words.length === 1) {
       try {
         const res = await fetch(apiBase + encodeURIComponent(words[0].toLowerCase()));
@@ -332,12 +338,28 @@ car - mașină"></textarea>
 
   async function translateWord(text, from, to) {
     try {
-      const trBase = 'https://' + 'https://googleapis.com';
-      const url = `${trBase}${from}&tl=${to}&dt=t&q=${encodeURIComponent(text)}`;
+      const g1 = 'translate.googleapis';
+      const g2 = '.com/translate_a/single?client=gtx&sl=';
+      const url = 'https://' + g1 + g2 + from + '&tl=' + to + '&dt=t&q=' + encodeURIComponent(text);
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        if (data && data[0]) return data[0].map(item => item[0]).join('').trim();
+        if (data && data[0]) {
+          const tr = data[0].map(item => item[0]).join('').trim();
+          if (tr && normStr(tr) !== normStr(text)) return tr;
+        }
+      }
+    } catch (e) {}
+    try {
+      const m1 = 'api.mymemory.translated';
+      const m2 = '.net/get?q=';
+      const url2 = 'https://' + m1 + m2 + encodeURIComponent(text) + '&langpair=' + from + '|' + to;
+      const res2 = await fetch(url2);
+      if (res2.ok) {
+        const d2 = await res2.json();
+        if (d2 && d2.responseData && d2.responseData.translatedText) {
+          return d2.responseData.translatedText.trim();
+        }
       }
     } catch (e) {}
     return text;
@@ -394,13 +416,9 @@ car - mașină"></textarea>
     }
     try { cards = raw ? JSON.parse(raw) : []; } catch (e) { cards = []; }
     cards.forEach(c => {
-      if (c.en && (!c.phon || !c.phon.includes('('))) {
-        c.phon = formatDualPhonetic(c.en, c.phon || '');
-      }
+      if (c.en && (!c.phon || !c.phon.includes('('))) c.phon = formatDualPhonetic(c.en, c.phon || '');
     });
-    saveData();
-    rebuildQueue(true);
-    updateStatsUI();
+    saveData(); rebuildQueue(); updateStatsUI();
   }
 
   function saveData() { localStorage.setItem(DB_KEY, JSON.stringify(cards)); }
@@ -419,8 +437,7 @@ car - mașină"></textarea>
   function recordStat(ok) {
     const st = getStats();
     if (ok) { st.dOk++; st.mOk++; st.yOk++; } else { st.dErr++; st.mErr++; st.yErr++; }
-    localStorage.setItem(STATS_KEY, JSON.stringify(st));
-    updateStatsUI();
+    localStorage.setItem(STATS_KEY, JSON.stringify(st)); updateStatsUI();
   }
 
   function updateStatsUI() {
@@ -441,7 +458,7 @@ car - mașină"></textarea>
     if (confirm('Resetezi toate statisticile?')) { localStorage.removeItem(STATS_KEY); updateStatsUI(); }
   }
 
-  function rebuildQueue(keepCurrent = false) {
+  function rebuildQueue() {
     const mode = document.getElementById('modeSelect').value;
     let pool = [...cards];
     if (hardMinErrors > 0) pool = pool.filter(c => (c.errors || 0) >= hardMinErrors);
@@ -451,8 +468,7 @@ car - mașină"></textarea>
       pool = pool.slice(0, limit);
     }
     queue = pool.map(c => c.id);
-    isFlipped = false;
-    renderCard();
+    isFlipped = false; renderCard();
   }
 
   function changeMode() { rebuildQueue(); }
@@ -502,8 +518,7 @@ car - mașină"></textarea>
 
   function flipCard() {
     if (queue.length === 0) return;
-    isFlipped = !isFlipped;
-    renderCard();
+    isFlipped = !isFlipped; renderCard();
     if (autoAudio) speakCurrent();
   }
 
@@ -530,33 +545,24 @@ car - mașină"></textarea>
     const speakEn = (fromLang === 'en' && !isFlipped) || (fromLang === 'ro' && isFlipped);
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(speakEn ? c.en : c.ro);
-    u.lang = speakEn ? 'en-US' : 'ro-RO';
-    u.rate = 0.92;
+    u.lang = speakEn ? 'en-US' : 'ro-RO'; u.rate = 0.92;
     window.speechSynthesis.speak(u);
   }
 
   function markCard(knewIt) {
     if (queue.length === 0) return;
-    const id = queue[0];
-    const c = cards.find(x => x.id === id);
+    const id = queue[0], c = cards.find(x => x.id === id);
     historyStack.push({ queue: [...queue], ok: sessionOk, err: sessionErr, id, prevErrors: c ? (c.errors || 0) : 0 });
     queue.shift();
-    if (knewIt) {
-      sessionOk++;
-      recordStat(true);
-    } else {
-      sessionErr++;
-      if (c) c.errors = (c.errors || 0) + 1;
-      recordStat(false);
-      const pos = Math.min(4, queue.length);
-      queue.splice(pos, 0, id);
+    if (knewIt) { sessionOk++; recordStat(true); }
+    else {
+      sessionErr++; if (c) c.errors = (c.errors || 0) + 1; recordStat(false);
+      queue.splice(Math.min(4, queue.length), 0, id);
     }
-    saveData();
-    updateStatsUI();
+    saveData(); updateStatsUI();
     document.getElementById('sessionOk').textContent = sessionOk;
     document.getElementById('sessionErr').textContent = sessionErr;
-    isFlipped = false;
-    renderCard();
+    isFlipped = false; renderCard();
     if (autoAudio && queue.length > 0) speakCurrent();
   }
 
@@ -619,16 +625,11 @@ car - mașină"></textarea>
       }
     }
     if (!en || !ro) return false;
-    phon = formatDualPhonetic(en, phon);
-    if (!phon.includes('/')) phon = await fetchDualPhonetic(en);
+    phon = phon ? formatDualPhonetic(en, phon) : await fetchDualPhonetic(en);
 
     const exists = cards.find(c => normStr(c.en) === normStr(en));
-    if (exists) {
-      exists.ro = ro;
-      exists.phon = phon;
-    } else {
-      cards.push({ id: Date.now() + Math.random(), en, ro, phon, errors: 0 });
-    }
+    if (exists) { exists.ro = ro; exists.phon = phon; }
+    else { cards.push({ id: Date.now() + Math.random(), en, ro, phon, errors: 0 }); }
     return true;
   }
 
@@ -640,12 +641,24 @@ car - mașină"></textarea>
     const st = document.getElementById('statusMsg');
     st.textContent = '⏳ Se traduce și se generează fonetica...';
     await processSingleLine(val);
-    if (cards.length > 0) {
-      const last = cards[cards.length - 1];
-      last.phon = await fetchDualPhonetic(last.en);
-    }
     saveData(); updateStatsUI(); rebuildQueue();
-    st.textContent = '✅ Adăugat cu ambele fonetici!';
+    st.textContent = '✅ Adăugat cu traducere și ambele fonetici!';
+  }
+
+  async function repairUntranslated() {
+    const st = document.getElementById('statusMsg');
+    const broken = cards.filter(c => !c.ro || normStr(c.en) === normStr(c.ro));
+    if (broken.length === 0) { st.textContent = '✅ Toate cuvintele sunt deja traduse!'; return; }
+    for (let i = 0; i < broken.length; i += 10) {
+      const slice = broken.slice(i, i + 10);
+      st.textContent = `⏳ Se repară ${Math.min(i + 10, broken.length)} / ${broken.length}...`;
+      await Promise.all(slice.map(async c => {
+        c.ro = await translateWord(c.en, 'en', 'ro');
+        c.phon = await fetchDualPhonetic(c.en);
+      }));
+    }
+    saveData(); renderCard(); handleSearch();
+    st.textContent = `✅ Reparate și traduse: ${broken.length} cuvinte!`;
   }
 
   function openBulkModal() { document.getElementById('bulkModal').style.display = 'flex'; }
@@ -663,22 +676,21 @@ car - mașină"></textarea>
     const valid = lines.map(l => l.trim()).filter(Boolean);
     if (valid.length === 0) return;
     let added = 0;
-    const chunkSize = 15;
+    const chunkSize = 10;
     for (let i = 0; i < valid.length; i += chunkSize) {
       const slice = valid.slice(i, i + chunkSize);
-      statusEl.textContent = `⏳ Se procesează ${Math.min(i + chunkSize, valid.length)} / ${valid.length}...`;
+      statusEl.textContent = `⏳ Se traduc ${Math.min(i + chunkSize, valid.length)} / ${valid.length}...`;
       const res = await Promise.all(slice.map(l => processSingleLine(l)));
       added += res.filter(Boolean).length;
     }
     saveData(); updateStatsUI(); rebuildQueue();
-    statusEl.textContent = `✅ Gata! Cuvinte adăugate/actualizate: ${added}`;
+    statusEl.textContent = `✅ Gata! Cuvinte traduse și adăugate: ${added}`;
   }
 
   async function processBulkText() {
     const ta = document.getElementById('bulkTextarea');
     const lines = ta.value.split(/\r?\n/);
-    closeModal('bulkModal');
-    ta.value = '';
+    closeModal('bulkModal'); ta.value = '';
     await importLinesBatch(lines, document.getElementById('statusMsg'));
   }
 
@@ -697,9 +709,7 @@ car - mașină"></textarea>
     const content = cards.map(c => `${c.en} ${c.phon || ''} - ${c.ro}`).join('\n');
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'flashcards_pro_export.txt';
-    a.click();
+    a.href = URL.createObjectURL(blob); a.download = 'flashcards_pro_export.txt'; a.click();
   }
 
   function clearAllDatabase() {
@@ -724,10 +734,7 @@ car - mașină"></textarea>
       </div>`).join('');
   }
 
-  function clearSearch() {
-    document.getElementById('searchInput').value = '';
-    handleSearch();
-  }
+  function clearSearch() { document.getElementById('searchInput').value = ''; handleSearch(); }
 
   function openEditModal(id) {
     const c = cards.find(x => x.id === id);
