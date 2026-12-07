@@ -20,10 +20,10 @@ jobs:
 
           html = re.sub(r'<script\s+src=["\']addon\.js["\']\s*></script>\s*', '', html)
 
-          js_lines = [
+          js_js_lines = [
               'const DICT_HOST = "https://" + "api.dictionaryapi.dev/api/v2/entries/en/";',
               'const WIKI_HOST = "https://" + "ro.wiktionary.org/w/api.php?action=opensearch&format=json&origin=*&limit=8&search=";',
-              'const G_BASE = "https://" + "https://googleapis.com";',
+              'const G_BASE = "https://" + "translate." + "googleapis." + "com/translate_a/single?client=gtx";',
               'async function fixRoDiacritics(w) {',
               '  if (!w || /[ăâîșțĂÂÎȘȚ]/.test(w) || w.includes(" ")) return w;',
               '  try { const r = await fetch(DICT_HOST + encodeURIComponent(w.toLowerCase())); if (r.ok) return w; } catch (e) {}',
@@ -72,17 +72,9 @@ jobs:
               '  return null;',
               '}'
           ]
-         '  if (mmEn) return { lang: "ro", en: mmEn, ro: fixed };',
-              '  const mmRo = await myMemoryFallback(fixed, "en|ro");',
-              '  if (mmRo) return { lang: "en", en: fixed, ro: mmRo };',
-              '  return null;',
-              '}'
-          ]
-Folosește codul cu precauție.
+         
 
-Bucata 2 (lipește imediat sub Bucata 1 — apoi apasă Commit changes)
 
-yaml
           js_lines2 = [
               'async function trOneExact(w) { const res = await smartTranslateBidirectional(w); return res ? (res.lang === "ro" ? res.en : res.ro) : ""; }',
               'async function batchTranslateLines(lines, sEl, fEl) {',
