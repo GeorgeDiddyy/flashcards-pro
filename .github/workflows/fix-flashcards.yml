@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Repara diacritice RO si adauga ambele fonetici
+      - name: Repara blocul JS si ambele fonetici
         run: |
           python3 - << 'EOF'
           import re
@@ -18,7 +18,7 @@ jobs:
           with open("www/index.html", "r", encoding="utf-8") as f:
               html = f.read()
 
-          new_fix = """function ipaToRoPron(ipa) {
+          clean_block = """function ipaToRoPron(ipa) {
             if (!ipa) return '';
             let s = ipa.replace(/[\\/\\[\\]()ˈˌː.]/g, '').toLowerCase();
             const map = [
@@ -48,42 +48,12 @@ jobs:
               }
             } catch (e) {}
             return w;
-          }"""
+          }
 
-          html, n1 = re.subn(r"async function fixRoDiacritics\(w\)[\s\S]*?return w;\s*\}", lambda _: new_fix, html, count=1)
-          assert n1 == 1, "Nu s-a gasit fixRoDiacritics"
+          function parseGData(d) {"""
 
-          new_phon = """async function fetchPhoneticAPI(enWord) {
-              const clean = enWord.split(/[,;\\/]/)[0].trim().toLowerCase();
-              if (!clean || clean.includes(' ')) return '';
-              const candidates = [clean];
-              if (clean.endsWith('ies') && clean.length > 4) candidates.push(clean.slice(0, -3) + 'y');
-              else if (clean.endsWith('es') && clean.length > 3) candidates.push(clean.slice(0, -2));
-              else if (clean.endsWith('s') && clean.length > 3) candidates.push(clean.slice(0, -1));
-              const dHost = "https://" + "api.dictionaryapi.dev/api/v2/entries/en/";
-              for (const cand of candidates) {
-                try {
-                  const res = await fetch(dHost + encodeURIComponent(cand));
-                  if (!res.ok) continue;
-                  const data = await res.json();
-                  if (Array.isArray(data) && data[0]) {
-                    let ipa = data[0].phonetic || '';
-                    if (!ipa && Array.isArray(data[0].phonetics)) {
-                      const found = data[0].phonetics.find(p => p.text);
-                      if (found) ipa = found.text;
-                    }
-                    if (ipa) {
-                      const roP = ipaToRoPron(ipa);
-                      return roP ? (ipa + ' • ' + roP) : ipa;
-                    }
-                  }
-                } catch (e) {}
-              }
-              return '';
-            }"""
-
-          html, n2 = re.subn(r"async function fetchPhoneticAPI\(enWord\)[\s\S]*?return '';\s*\}", lambda _: new_phon, html, count=1)
-          assert n2 == 1, "Nu s-a gasit fetchPhoneticAPI"
+          html, n1 = re.subn(r"(?:function ipaToRoPron[\s\S]*?)?async function fixRoDiacritics\(w\)[\s\S]*?function parseGData\(d\) \{", lambda _: clean_block, html, count=1)
+          assert n1 == 1, "Nu s-a gasit zona fixRoDiacritics -> parseGData"
 
           with open("www/index.html", "w", encoding="utf-8") as f:
               f.write(html)
@@ -95,5 +65,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add www/index.html index.html
-          git commit -m "Ambele fonetici IPA + RO si diacritice reparate"
+          git commit -m "Repara sintaxa JS, diacritice si ambele fonetici"
           git push
