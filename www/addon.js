@@ -201,4 +201,87 @@
     origSaveEdit();
     if (document.getElementById('fullListModal').style.display === 'flex') window.renderFullList();
   };
+    async function getJsonUniversal(url) {
+    try { const r = await fetch(url); if (r && r.ok) return await r.json(); } catch (e) {}
+    try {
+      const cap = window.Capacitor;
+      const http = cap && ((cap.Plugins && cap.Plugins.CapacitorHttp) || (cap.Plugins && cap.Plugins.Http));
+      if (http && typeof http.get === 'function') {
+        const resp = await http.get({ url: url });
+        if (resp && resp.data) return (typeof resp.data === 'string') ? JSON.parse(resp.data) : resp.data;
+      }
+    } catch (e) {}
+    return new Promise((resolve) => {
+      const cb = 'cb_' + Math.round(Math.random() * 1e6) + '_' + Date.now();
+      const s = document.createElement('script');
+      const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(null); }, 4000);
+      window[cb] = function(d) { clearTimeout(t); delete window[cb]; s.remove(); resolve(d); };
+      s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+      s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(null); };
+      document.head.appendChild(s);
+    });
+  }
+
+  window.myMemoryFallback = async function(word, pair) {
+    const data = await getJsonUniversal('https://mymemory.translated' + '.net/get?q=' + encodeURIComponent(word) + '&langpair=' + pair);
+    const tr = (data && data.responseData && data.responseData.translatedText && data.responseData.translatedText.trim()) || '';
+    return (tr && normStr(tr) !== normStr(word) && !tr.includes('MYMEMORY WARNING')) ? tr : '';
+  };
+
+  window.googleAutoTranslate = async function(word) {
+    const base = 'https://translate.googleapis' + '.com/translate_a/single?client=gtx';
+    const data = await getJsonUniversal(base + '&sl=auto&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(word));
+    if (data && data[0]) {
+      const detected = data[2] || 'en';
+      if (detected === 'ro') {
+        let p = data[0].map(x => x[0]).join('').trim() || '';
+        let ex = [];
+        if (Array.isArray(data[1])) for (let g of data[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0, 2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
+        const fullEn = ex.length ? p + ', ' + ex.slice(0, 2).join(', ') : p;
+        if (fullEn && normStr(fullEn) !== normStr(word)) return { lang: 'ro', en: fullEn, ro: word };
+      }
+    }
+    const dataRo = await getJsonUniversal(base + '&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(word));
+    if (dataRo && dataRo[0]) {
+      let pRo = dataRo[0].map(x => x[0]).join('').trim() || '';
+      let exRo = [];
+      if (Array.isArray(dataRo[1])) for (let g of dataRo[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0, 2)) if (normStr(t) !== normStr(pRo) && !exRo.includes(t)) exRo.push(t);
+      const fullRo = exRo.length ? pRo + ', ' + exRo.slice(0, 2).join(', ') : pRo;
+      if (fullRo && normStr(fullRo) !== normStr(word)) return { lang: 'en', en: word, ro: fullRo };
+    }
+    return null;
+  };
+
+  window.exportTxtFile = async function() {
+    if (!cards.length) { alert('Baza de cuvinte este goală.'); return; }
+    const lines = cards.map(c => `${c.ro} - ${c.en}${c.phon ? ' ' + (c.phon.startsWith('(') ? c.phon : '(' + c.phon + ')') : ''}`);
+    const content = lines.join('\n');
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const filename = `flashcard_backup_${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}_${pad(now.getHours())}-${pad(now.getMinutes())}.txt`;
+    const st = document.getElementById('lastAddedUnderGreen');
+    try {
+      const cap = window.Capacitor;
+      const fs = cap && cap.Plugins && cap.Plugins.Filesystem;
+      if (fs && typeof fs.writeFile === 'function') {
+        try {
+          await fs.writeFile({ path: 'Download/' + filename, data: content, directory: 'EXTERNAL_STORAGE', encoding: 'utf8', recursive: true });
+          if (st) st.textContent = '✅ Salvat în Download/' + filename;
+          return;
+        } catch (e1) {
+          await fs.writeFile({ path: filename, data: content, directory: 'DOCUMENTS', encoding: 'utf8' });
+          if (st) st.textContent = '✅ Salvat în Documents/' + filename;
+          return;
+        }
+      }
+    } catch (e) {}
+    const a = document.createElement('a');
+    a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(content);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (st) st.textContent = '✅ Descărcat: ' + filename;
+  };
+  
 })();
