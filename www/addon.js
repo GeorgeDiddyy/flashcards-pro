@@ -3,9 +3,14 @@
   style.textContent = `
     .btn-blue-full { width: 100%; background: var(--primary); color: white; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
     .btn-syn { background: #f3e8ff; color: #7c3aed; }
-    .file-row button:not(.btn-blue-full):not(.btn-green):not(.btn-danger-full) { display: none !important; }
   `;
   document.head.appendChild(style);
+
+  function isGarbageText(s) {
+    if (!s) return true;
+    if (s.includes('\uFFFD') || s.includes('QUERY LENGTH LIMIT') || s.length > 140) return true;
+    return /[\x00-\x08\x0E-\x1F]/.test(s);
+  }
 
   function ipaToRo(ipa) {
     if (!ipa) return '';
@@ -34,6 +39,7 @@
   };
 
   window.showLastAddedMsg = function(en, ro) {
+    if (isGarbageText(en) || isGarbageText(ro)) return;
     const txt = 'Adăugat: ' + en + ' - ' + ro;
     const s1 = document.getElementById('statusMsg');
     const s2 = document.getElementById('lastAddedUnderGreen');
@@ -42,8 +48,9 @@
   };
   const fileRow = document.querySelector('.file-row');
   const exportBtn = fileRow && fileRow.querySelector('.btn-green');
-  if (fileRow && exportBtn) {
+  if (fileRow && exportBtn && !document.getElementById('btnFullListBottom')) {
     const listBtn = document.createElement('button');
+    listBtn.id = 'btnFullListBottom';
     listBtn.className = 'btn-blue-full';
     listBtn.textContent = '📋 Toată lista (Caută / Editează)';
     listBtn.onclick = function() { window.openFullListModal(); };
@@ -51,26 +58,28 @@
 
     const lastDiv = document.createElement('div');
     lastDiv.id = 'lastAddedUnderGreen';
-    lastDiv.style.cssText = 'font-size:13px; color:var(--primary); font-weight:700; min-height:18px; text-align:center;';
+    lastDiv.style.cssText = 'font-size:13px; color:var(--primary); font-weight:700; min-height:18px; text-align:center; word-break:break-word;';
     exportBtn.insertAdjacentElement('afterend', lastDiv);
   }
 
-  const modalDiv = document.createElement('div');
-  modalDiv.id = 'fullListModal';
-  modalDiv.className = 'modal-backdrop';
-  modalDiv.innerHTML = `
-    <div class="modal-card" style="max-height:85vh; display:flex; flex-direction:column;">
-      <div class="modal-header">
-        <h3 style="margin:0;">📋 Toată lista (<span id="fullListTotal">0</span>)</h3>
-        <button class="modal-close" style="background:#fee2e2; color:#b91c1c;" onclick="closeModal('fullListModal')">Închide</button>
-      </div>
-      <div class="search-wrap" style="margin-bottom:8px;">
-        <input type="text" id="modalSearchInput" placeholder="Caută (RO / EN)..." oninput="renderFullList()">
-        <button id="btnClearModalSearch" class="btn-clear-search" onclick="document.getElementById('modalSearchInput').value=''; renderFullList();">✕</button>
-      </div>
-      <div id="fullListBody" style="overflow-y:auto; flex:1;"></div>
-    </div>`;
-  document.body.appendChild(modalDiv);
+  if (!document.getElementById('fullListModal')) {
+    const modalDiv = document.createElement('div');
+    modalDiv.id = 'fullListModal';
+    modalDiv.className = 'modal-backdrop';
+    modalDiv.innerHTML = `
+      <div class="modal-card" style="max-height:85vh; display:flex; flex-direction:column;">
+        <div class="modal-header">
+          <h3 style="margin:0;">📋 Toată lista (<span id="fullListTotal">0</span>)</h3>
+          <button class="modal-close" style="background:#fee2e2; color:#b91c1c;" onclick="closeModal('fullListModal')">Închide</button>
+        </div>
+        <div class="search-wrap" style="margin-bottom:8px;">
+          <input type="text" id="modalSearchInput" placeholder="Caută (RO / EN)..." oninput="renderFullList()">
+          <button id="btnClearModalSearch" class="btn-clear-search" onclick="document.getElementById('modalSearchInput').value=''; renderFullList();">✕</button>
+        </div>
+        <div id="fullListBody" style="overflow-y:auto; flex:1;"></div>
+      </div>`;
+    document.body.appendChild(modalDiv);
+  }
 
   window.openFullListModal = function() { window.renderFullList(); document.getElementById('fullListModal').style.display = 'flex'; };
   window.renderFullList = function() {
@@ -85,7 +94,9 @@
     const c = cards.find(x => x.id === id);
     if (!c) return;
     const b1 = document.getElementById('synFull_' + id);
+    const b2 = document.getElementById('synSearch_' + id);
     if (b1) b1.textContent = '⏳';
+    if (b2) b2.textContent = '⏳';
     const cleanEn = c.en.split(/[,;\/]/)[0].trim();
     try {
       const res = await fetch('https://translate.googleapis' + '.com/translate_a/single?client=gtx&sl=en&tl=ro&dt=t&dt=bd&q=' + encodeURIComponent(cleanEn));
@@ -113,16 +124,29 @@
     } catch (e) {}
   };
 
-  const origPush = cards.push.bind(cards);
+  window.handleSearch = function() {
+    const input = document.getElementById('searchInput');
+    const clearBtn = document.getElementById('btnClearSearch');
+    const q = normStr(input.value);
+    if (clearBtn) clearBtn.style.display = q ? 'flex' : 'none';
+    const box = document.getElementById('searchResults');
+    if (!q) { box.innerHTML = ''; return; }
+    const found = cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)).slice(0, 50);
+    box.innerHTML = found.map(c => `<div class="search-item"><div><strong>${escapeHtml(c.en)}</strong> ${c.phon ? `<span style="color:var(--muted); font-size:12px;">${escapeHtml(c.phon)}</span>` : ''}<div style="color:var(--primary); font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon btn-syn" id="synSearch_${c.id}" onclick="addSynonymsToCard(${c.id})" title="Adaugă sinonime">✨</button><button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id})">✕</button></div></div>`).join('');
+  };
+
   cards.push = function(...items) {
-    const res = cards.unshift(...items);
-    if (items.length) {
-      const last = items[items.length - 1];
-      if (last && last.en && last.ro) window.showLastAddedMsg(last.en, last.ro);
-    }
+    const valid = items.filter(it => it && !isGarbageText(it.en) && !isGarbageText(it.ro));
+    if (!valid.length) return cards.length;
+    const res = cards.unshift(...valid);
+    const last = valid[valid.length - 1];
+    if (last) window.showLastAddedMsg(last.en, last.ro);
     return res;
   };
-  queue.push = function(...items) { return queue.unshift(...items); };
+  queue.push = function(...items) {
+    const valid = items.filter(it => it && !isGarbageText(it.en) && !isGarbageText(it.ro));
+    return valid.length ? queue.unshift(...valid) : queue.length;
+  };
 
   const origAddSingle = window.addSingleWord;
   window.addSingleWord = async function() {
@@ -134,6 +158,7 @@
   const origGat = window.googleAutoTranslate;
   window.googleAutoTranslate = async function(word) {
     const cleanWord = word.trim();
+    if (isGarbageText(cleanWord)) return null;
     const hasRo = /[ăâîșțĂÂÎȘȚ]/.test(cleanWord);
     let inEn = false;
     if (!hasRo && !cleanWord.includes(' ')) {
@@ -161,11 +186,10 @@
     return window.formatDualPhonetic(enWord, raw);
   };
 
+  cards = cards.filter(c => c && !isGarbageText(c.en) && !isGarbageText(c.ro));
   cards.forEach(c => { if (c.en && (!c.phon || !c.phon.includes('('))) c.phon = window.formatDualPhonetic(c.en, c.phon || ''); });
-  saveDatabase(); renderCurrentCard();
-  setTimeout(() => {
-    document.querySelectorAll('button').forEach(b => {
-      if (b.textContent && (b.textContent.includes('Cauta / Editeaza') || (b.textContent.includes('Toată lista') && !b.classList.contains('btn-blue-full')))) b.remove();
-    });
-  }, 400);
+  saveDatabase(); rebuildQueue();
+  document.querySelectorAll('button').forEach(b => {
+    if (b.id !== 'btnFullListBottom' && b.textContent && (b.textContent.includes('Cauta / Editeaza') || b.textContent.includes('Toată lista'))) b.remove();
+  });
 })();
