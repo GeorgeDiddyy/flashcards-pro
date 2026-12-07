@@ -10,143 +10,56 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Patch Flashcards
+      - name: Adauga fallback traducere si fonetica la plural
         run: |
           python3 - << 'EOF'
-          import re
-
           with open("www/index.html", "r", encoding="utf-8") as f:
               html = f.read()
 
-          html = re.sub(r'<script\s+src=["\']addon\.js["\']\s*></script>\s*', '', html)
+          old_phon = """  async function fetchPhoneticAPI(enWord) {
+              const clean = enWord.split(/[,;\\/]/)[0].trim().toLowerCase();
+              if (!clean || clean.includes(' ')) return '';
+              try {
+                const res = await fetch(`https://dictionaryapi.dev{encodeURIComponent(clean)}`);
+                if (!res.ok) return '';
+                const data = await res.json();
+                if (Array.isArray(data) && data[0]) {
+                  if (data[0].phonetic) return data[0].phonetic;
+                  if (Array.isArray(data[0].phonetics)) {
+                    const found = data[0].phonetics.find(p => p.text);
+                    if (found) return found.text;
+                  }
+                }
+              } catch (e) {}
+              return '';
+            }"""
 
-          js_lines = [
-              'const DICT_HOST = "https://" + "api.dictionaryapi.dev/api/v2/entries/en/";',
-              'const WIKI_HOST = "https://" + "ro.wiktionary.org/w/api.php?action=opensearch&format=json&origin=*&limit=8&search=";',
-              'const G_BASE = "https://" + "translate." + "googleapis." + "com/translate_a/single?client=gtx";',
-              'async function fixRoDiacritics(w) {',
-              '  if (!w || /[ăâîșțĂÂÎȘȚ]/.test(w) || w.includes(" ")) return w;',
-              '  try { const r = await fetch(DICT_HOST + encodeURIComponent(w.toLowerCase())); if (r.ok) return w; } catch (e) {}',
-              '  try {',
-              '    const wk = await fetch(WIKI_HOST + encodeURIComponent(w.toLowerCase()));',
-              '    if (wk.ok) {',
-              '      const jd = await wk.json();',
-              '      const list = Array.isArray(jd[1]) ? jd[1] : [];',
-              '      const target = normStr(w);',
-              '      const found = list.find(c => normStr(c) === target && /[ăâîșțĂÂÎȘȚ]/.test(c));',
-              '      if (found) return found;',
-              '    }',
-              '  } catch (e) {}',
-              '  return w;',
-              '}',
-              'function parseGData(d) {',
-              '  let p = d?.[0]?.map(x => x[0]).join("").trim() || "";',
-              '  let ex = [];',
-              '  if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0, 2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);',
-              '  return ex.length ? p + ", " + ex.slice(0, 2).join(", ") : p;',
-              '}',
-              'async function smartTranslateBidirectional(rawWord) {',
-              '  const fixed = await fixRoDiacritics(rawWord.trim());',
-              '  const isRoForced = /[ăâîșțĂÂÎȘȚ]/.test(fixed) || detectRomanian(fixed);',
-              '  try {',
-              '    if (isRoForced) {',
-              '      const r = await fetch(G_BASE + "&sl=ro&tl=en&dt=t&dt=bd&q=" + encodeURIComponent(fixed));',
-              '      if (r.ok) { const fullEn = parseGData(await r.json()); if (fullEn && normStr(fullEn) !== normStr(fixed)) return { lang: "ro", en: fullEn, ro: fixed }; }',
-              '    }',
-              '    const rAuto = await fetch(G_BASE + "&sl=auto&tl=en&dt=t&dt=bd&q=" + encodeURIComponent(fixed));',
-              '    if (rAuto.ok) {',
-              '      const d = await rAuto.json();',
-              '      if ((d?.[2] || "en") === "ro") {',
-              '        const fullEn = parseGData(d);',
-              '        if (fullEn && normStr(fullEn) !== normStr(fixed)) return { lang: "ro", en: fullEn, ro: fixed };',
-              '      } else {',
-              '        const rRo = await fetch(G_BASE + "&sl=en&tl=ro&dt=t&dt=bd&q=" + encodeURIComponent(fixed));',
-              '        if (rRo.ok) { const fullRo = parseGData(await rRo.json()); if (fullRo && normStr(fullRo) !== normStr(fixed)) return { lang: "en", en: fixed, ro: fullRo }; }',
-              '      }',
-              '    }',
-              '  } catch (e) {}',
-              '  const mmEn = await myMemoryFallback(fixed, "ro|en");',
-              '  if (mmEn) return { lang: "ro", en: mmEn, ro: fixed };',
-              '  const mmRo = await myMemoryFallback(fixed, "en|ro");',
-              '  if (mmRo) return { lang: "en", en: fixed, ro: mmRo };',
-              '  return null;',
-              '}'
-          ]
-         
+          new_phon = """  async function fetchPhoneticAPI(enWord) {
+              const clean = enWord.split(/[,;\\/]/)[0].trim().toLowerCase();
+              if (!clean || clean.includes(' ')) return '';
+              const candidates = [clean];
+              if (clean.endsWith('ies') && clean.length > 4) candidates.push(clean.slice(0, -3) + 'y');
+              else if (clean.endsWith('es') && clean.length > 3) candidates.push(clean.slice(0, -2));
+              else if (clean.endsWith('s') && clean.length > 3) candidates.push(clean.slice(0, -1));
+              for (const cand of candidates) {
+                try {
+                  const res = await fetch(`https://dictionaryapi.dev{encodeURIComponent(cand)}`);
+                  if (!res.ok) continue;
+                  const data = await res.json();
+                  if (Array.isArray(data) && data[0]) {
+                    if (data[0].phonetic) return data[0].phonetic;
+                    if (Array.isArray(data[0].phonetics)) {
+                      const found = data[0].phonetics.find(p => p.text);
+                      if (found) return found.text;
+                    }
+                  }
+                } catch (e) {}
+              }
+              return '';
+            }"""
 
-
-          js_lines2 = [
-              'async function trOneExact(w) { const res = await smartTranslateBidirectional(w); return res ? (res.lang === "ro" ? res.en : res.ro) : ""; }',
-              'async function batchTranslateLines(lines, sEl, fEl) {',
-              '  const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro)));',
-              '  const exAny = new Set(); cards.forEach(c => { exAny.add(normStr(c.en)); exAny.add(normStr(c.ro)); });',
-              '  let add = 0; const todo = [];',
-              '  for (let i = 0; i < lines.length; i++) {',
-              '    const l = lines[i]; let s = l.indexOf(" - "); if (s === -1) s = l.indexOf(" – "); if (s === -1) s = l.indexOf("\\t");',
-              '    if (s !== -1) {',
-              '      const it = normalizePair(l.slice(0, s), l.slice(s + (l[s] === "\\t" ? 1 : 3)));',
-              '      if (it?.en && it?.ro && !ex.has(normStr(it.en) + "|" + normStr(it.ro))) {',
-              '        ex.add(normStr(it.en) + "|" + normStr(it.ro)); exAny.add(normStr(it.en)); exAny.add(normStr(it.ro));',
-              '        const nc = { id: Date.now() + i, en: it.en, ro: it.ro, phon: it.phon || "", wrongCount: 0 };',
-              '        cards.push(nc); queue.push(nc); add++;',
-              '      }',
-              '    } else if (!exAny.has(normStr(l))) { exAny.add(normStr(l)); todo.push(l); }',
-              '  }',
-              '  if (add > 0) { saveDatabase(); renderCurrentCard(); }',
-              '  if (!todo.length) { if (sEl) sEl.textContent = "Deja salvate! Verific fonetica..."; fillPhonBg(sEl); return; }',
-              '  for (let i = 0; i < todo.length; i += 8) {',
-              '    const sl = todo.slice(i, i + 8);',
-              '    const msg = "Traducere exactă: " + Math.min(i + 8, todo.length) + "/" + todo.length + " (Salvate: " + add + ")";',
-              '    if (sEl) sEl.textContent = msg; if (fEl) fEl.textContent = msg;',
-              '    await Promise.all(sl.map(async (origWord, j) => {',
-              '      const trObj = await smartTranslateBidirectional(origWord);',
-              '      if (trObj && trObj.en && trObj.ro && normStr(trObj.en) !== normStr(trObj.ro)) {',
-              '        const k = normStr(trObj.en) + "|" + normStr(trObj.ro);',
-              '        if (!ex.has(k)) { ex.add(k); const nc = { id: Date.now() + 10000 + i + j, en: trObj.en, ro: trObj.ro, phon: "", wrongCount: 0 }; cards.push(nc); queue.push(nc); add++; }',
-              '      }',
-              '    }));',
-              '    saveDatabase(); if (i === 0) renderCurrentCard();',
-              '    await new Promise(r => setTimeout(r, 120));',
-              '  }',
-              '  saveDatabase(); renderCurrentCard();',
-              '  if (sEl) sEl.textContent = "Traduse exact: " + add + "! Se ia fonetica pe fundal...";',
-              '  fillPhonBg(sEl);',
-              '}'
-          ]
-
-          new_block = "\n".join(js_lines + js_lines2)
-          old_block_pattern = r"async function trOneExact\(w\)[\s\S]*?fillPhonBg\(sEl\);\s*\}"
-          assert re.search(old_block_pattern, html), "Nu s-a gasit trOneExact"
-          html = re.sub(old_block_pattern, lambda _: new_block, html, count=1)
-          html = html.replace("let res = await googleAutoTranslate(cleanLine);", "let res = await smartTranslateBidirectional(cleanLine);", 1)
-
-          if "openAllWordsModal" not in html:
-              list_btn = '    </div>\n    <button onclick="openAllWordsModal()" style="width:100%;margin-top:8px;padding:11px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">📋 Toată lista de cuvinte</button>'
-              html = html.replace('      <button id="btnHard2Only" class="btn-hard2" onclick="toggleHardMode(2)">🔥 ≥2x (0)</button>\n    </div>',
-                                  '      <button id="btnHard2Only" class="btn-hard2" onclick="toggleHardMode(2)">🔥 ≥2x (0)</button>\n' + list_btn, 1)
-
-              modal_lines = [
-                  '<div id="allWordsModal" class="modal-backdrop">',
-                  '  <div class="modal-card" style="max-height:88vh;display:flex;flex-direction:column;">',
-                  '    <div class="modal-header"><h3 style="margin:0;">📋 Toată lista (<span id="allWordsCount">0</span>)</h3><button class="modal-close" onclick="closeModal(\'allWordsModal\')">✕</button></div>',
-                  '    <input type="text" id="allWordsFilter" placeholder="Caută în toată lista..." oninput="renderAllWordsList()" style="margin-bottom:8px;">',
-                  '    <div id="allWordsContainer" style="overflow-y:auto;flex:1;max-height:65vh;"></div>',
-                  '  </div>',
-                  '</div>',
-                  '<script>',
-                  'function openAllWordsModal() { document.getElementById("allWordsFilter").value = ""; renderAllWordsList(); document.getElementById("allWordsModal").style.display = "flex"; }',
-                  'function renderAllWordsList() {',
-                  '  const q = normStr(document.getElementById("allWordsFilter").value);',
-                  '  const list = q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards;',
-                  '  document.getElementById("allWordsCount").textContent = list.length;',
-                  '  const box = document.getElementById("allWordsContainer");',
-                  '  if (!list.length) { box.innerHTML = \'<div style="padding:10px;color:#64748b;">Niciun cuvânt.</div>\'; return; }',
-                  '  box.innerHTML = list.map((c, idx) => \'<div class="search-item"><div><strong>\' + (idx + 1) + \'. \' + escapeHtml(c.en) + \'</strong> \' + (c.phon ? \'<span style="color:#64748b;font-size:12px;">\' + escapeHtml(c.phon) + \'</span>\' : \'\') + \'<div style="color:#64748b;font-size:13px;">\' + escapeHtml(c.ro) + \'</div></div><div class="search-item-actions"><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText(\\\'\' + escapeHtml(c.en).replace(/\'/g, "\\\\\'") + \'\\\', \\\'en-US\\\')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal(\\\'allWordsModal\\\'); openEditModal(\' + c.id + \')">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(\' + c.id + \'); renderAllWordsList();">✕</button></div></div>\').join("");',
-                  '}',
-                  '</script>',
-                  '</body>'
-              ]
-              html = html.replace("</body>", "\n".join(modal_lines), 1)
+          if old_phon in html:
+              html = html.replace(old_phon, new_phon, 1)
 
           with open("www/index.html", "w", encoding="utf-8") as f:
               f.write(html)
@@ -158,5 +71,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add www/index.html index.html
-          git commit -m "Repara motor traducere RO-EN, diacritice si lista nelimitata"
+          git commit -m "Fonetica si pentru plural + sincronizare APK"
           git push
