@@ -1,9 +1,6 @@
 (function() {
   const style = document.createElement('style');
-  style.textContent = `
-    .btn-blue-full { width: 100%; background: var(--primary); color: white; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
-    .btn-syn { background: #f3e8ff; color: #7c3aed; }
-  `;
+  style.textContent = `.btn-syn { background: #f3e8ff; color: #7c3aed; }`;
   document.head.appendChild(style);
 
   function isGarbageText(s) {
@@ -48,54 +45,17 @@
   };
   const fileRow = document.querySelector('.file-row');
   const exportBtn = fileRow && fileRow.querySelector('.btn-green');
-  if (fileRow && exportBtn && !document.getElementById('btnFullListBottom')) {
-    const listBtn = document.createElement('button');
-    listBtn.id = 'btnFullListBottom';
-    listBtn.className = 'btn-blue-full';
-    listBtn.textContent = '📋 Toată lista (Caută / Editează)';
-    listBtn.onclick = function() { window.openFullListModal(); };
-    fileRow.insertBefore(listBtn, exportBtn);
-
+  if (fileRow && exportBtn && !document.getElementById('lastAddedUnderGreen')) {
     const lastDiv = document.createElement('div');
     lastDiv.id = 'lastAddedUnderGreen';
     lastDiv.style.cssText = 'font-size:13px; color:var(--primary); font-weight:700; min-height:18px; text-align:center; word-break:break-word;';
     exportBtn.insertAdjacentElement('afterend', lastDiv);
   }
 
-  if (!document.getElementById('fullListModal')) {
-    const modalDiv = document.createElement('div');
-    modalDiv.id = 'fullListModal';
-    modalDiv.className = 'modal-backdrop';
-    modalDiv.innerHTML = `
-      <div class="modal-card" style="max-height:85vh; display:flex; flex-direction:column;">
-        <div class="modal-header">
-          <h3 style="margin:0;">📋 Toată lista (<span id="fullListTotal">0</span>)</h3>
-          <button class="modal-close" style="background:#fee2e2; color:#b91c1c;" onclick="closeModal('fullListModal')">Închide</button>
-        </div>
-        <div class="search-wrap" style="margin-bottom:8px;">
-          <input type="text" id="modalSearchInput" placeholder="Caută (RO / EN)..." oninput="renderFullList()">
-          <button id="btnClearModalSearch" class="btn-clear-search" onclick="document.getElementById('modalSearchInput').value=''; renderFullList();">✕</button>
-        </div>
-        <div id="fullListBody" style="overflow-y:auto; flex:1;"></div>
-      </div>`;
-    document.body.appendChild(modalDiv);
-  }
-
-  window.openFullListModal = function() { window.renderFullList(); document.getElementById('fullListModal').style.display = 'flex'; };
-  window.renderFullList = function() {
-    document.getElementById('fullListTotal').textContent = cards.length;
-    const q = normStr(document.getElementById('modalSearchInput').value);
-    document.getElementById('btnClearModalSearch').style.display = q ? 'flex' : 'none';
-    const filtered = q ? cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)) : cards;
-    document.getElementById('fullListBody').innerHTML = filtered.map(c => `<div class="search-item"><div><strong>${escapeHtml(c.en)}</strong> ${c.phon ? `<span style="color:var(--muted); font-size:12px;">${escapeHtml(c.phon)}</span>` : ''}<div style="color:var(--primary); font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon btn-syn" id="synFull_${c.id}" onclick="addSynonymsToCard(${c.id})" title="Adaugă sinonime">✨</button><button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id})">✕</button></div></div>`).join('');
-  };
-
   window.addSynonymsToCard = async function(id) {
     const c = cards.find(x => x.id === id);
     if (!c) return;
-    const b1 = document.getElementById('synFull_' + id);
     const b2 = document.getElementById('synSearch_' + id);
-    if (b1) b1.textContent = '⏳';
     if (b2) b2.textContent = '⏳';
     const cleanEn = c.en.split(/[,;\/]/)[0].trim();
     try {
@@ -120,7 +80,6 @@
       }
       c.ro = existing.join(', ');
       saveDatabase(); renderCurrentCard(); handleSearch();
-      if (document.getElementById('fullListModal').style.display === 'flex') window.renderFullList();
     } catch (e) {}
   };
 
@@ -160,36 +119,49 @@
     const cleanWord = word.trim();
     if (isGarbageText(cleanWord)) return null;
     const hasRo = /[ăâîșțĂÂÎȘȚ]/.test(cleanWord);
-    let inEn = false;
-    if (!hasRo && !cleanWord.includes(' ')) {
-      try { const r = await fetch('https://api.dictionaryapi' + '.dev/api/v2/entries/en/' + encodeURIComponent(cleanWord.toLowerCase())); inEn = r.ok; } catch (e) {}
+    if (!hasRo) {
+      let inEn = false;
+      if (!cleanWord.includes(' ')) {
+        try {
+          const r = await fetch('https://api.dictionaryapi' + '.dev/api/v2/entries/en/' + encodeURIComponent(cleanWord.toLowerCase()));
+          inEn = !!(r && r.ok);
+        } catch (e) { inEn = false; }
+      }
+      if (!inEn) {
+        try {
+          const resRo = await fetch('https://translate.googleapis' + '.com/translate_a/single?client=gtx&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(cleanWord));
+          if (resRo && resRo.ok) {
+            const dataRo = await resRo.json();
+            let pEn = (dataRo && dataRo[0] && dataRo[0].map(x => x[0]).join('').trim()) || '';
+            let extras = [];
+            if (Array.isArray(dataRo && dataRo[1])) {
+              for (let group of dataRo[1]) {
+                if (Array.isArray(group[1])) {
+                  for (let term of group[1].slice(0, 2)) {
+                    if (normStr(term) !== normStr(pEn) && !extras.includes(term)) extras.push(term);
+                  }
+                }
+              }
+            }
+            const fullEn = extras.length > 0 ? pEn + ', ' + extras.slice(0, 2).join(', ') : pEn;
+            if (fullEn && normStr(fullEn) !== normStr(cleanWord)) return { lang: 'ro', en: fullEn, ro: cleanWord };
+          }
+        } catch (e) {}
+      }
     }
-    if (!inEn && !hasRo) {
-      try {
-        const ir = await fetch('https://inputtools.google' + '.com/request?text=' + encodeURIComponent(cleanWord) + '&itc=ro-t-i0-und&num=3&cp=0&cs=1&ie=utf-8&oe=utf-8');
-        const idata = await ir.json();
-        const diacWord = (Array.isArray(idata) && idata[0] === 'SUCCESS' && idata[1]?.[0]?.[1]?.find(c => /[ăâîșțĂÂÎȘȚ]/.test(c))) || '';
-        if (diacWord) {
-          const resRo = await fetch('https://translate.googleapis' + '.com/translate_a/single?client=gtx&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(diacWord));
-          const dataRo = await resRo.json();
-          let pEn = dataRo[0]?.map(x => x[0]).join('').trim() || '';
-          if (pEn && normStr(pEn) !== normStr(cleanWord)) return { lang: 'ro', en: pEn, ro: diacWord };
-        }
-      } catch (e) {}
-    }
-    return await origGat(cleanWord);
+    try { return await origGat(cleanWord); } catch (e) { return null; }
   };
 
   const origPhon = window.fetchPhoneticAPI;
   window.fetchPhoneticAPI = async function(enWord) {
-    const raw = await origPhon(enWord);
-    return window.formatDualPhonetic(enWord, raw);
+    try {
+      const raw = await origPhon(enWord);
+      return window.formatDualPhonetic(enWord, raw);
+    } catch (e) { return approxEnPhonetics(enWord); }
   };
 
   cards = cards.filter(c => c && !isGarbageText(c.en) && !isGarbageText(c.ro));
   cards.forEach(c => { if (c.en && (!c.phon || !c.phon.includes('('))) c.phon = window.formatDualPhonetic(c.en, c.phon || ''); });
   saveDatabase(); rebuildQueue();
-  document.querySelectorAll('button').forEach(b => {
-    if (b.id !== 'btnFullListBottom' && b.textContent && (b.textContent.includes('Cauta / Editeaza') || b.textContent.includes('Toată lista'))) b.remove();
-  });
 })();
+    
