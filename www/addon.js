@@ -202,21 +202,16 @@
     await origAddSingle();
     if (cards[0] && cards[0].id !== prevId) window.showLastAddedMsg(cards[0].en, cards[0].ro);
   };
-
-  function getRoDiacriticsJsonp(word) {
-    return new Promise((resolve) => {
-      const cb = 'itc_' + Math.round(Math.random() * 1e6) + '_' + Date.now();
-      const s = document.createElement('script');
-      const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(''); }, 3000);
-      window[cb] = function(data) {
-        clearTimeout(t); delete window[cb]; s.remove();
-        const cands = (Array.isArray(data) && data[0] === 'SUCCESS' && data[1]?.[0]?.[1]) || [];
-        resolve(cands.find(c => /[ăâîșțĂÂÎȘȚ]/.test(c)) || '');
-      };
-      s.src = 'https://inputtools.google' + '.com/request?text=' + encodeURIComponent(word) + '&itc=ro-t-i0-und&num=4&cp=0&cs=1&ie=utf-8&oe=utf-8&cb=' + cb;
-      s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(''); };
-      document.head.appendChild(s);
-    });
+  async function getRoDiacriticsWiktionary(word) {
+    try {
+      const url = 'https://ro.wiktionary' + '.org/w/api.php?action=opensearch&format=json&origin=*&limit=5&search=' + encodeURIComponent(word.toLowerCase());
+      const res = await fetch(url);
+      if (!res || !res.ok) return '';
+      const data = await res.json();
+      const titles = Array.isArray(data[1]) ? data[1] : [];
+      const exactMatch = titles.find(t => normStr(t) === normStr(word) && /[ăâîșțĂÂÎȘȚ]/.test(t));
+      return exactMatch || '';
+    } catch (e) { return ''; }
   }
 
   async function tryTranslateAsRo(wordToTranslate, displayRo) {
@@ -248,7 +243,7 @@
     if (hasRo) {
       try { const r = await tryTranslateAsRo(cleanWord, cleanWord); if (r) return r; } catch (e) {}
     } else {
-      const diacWord = await getRoDiacriticsJsonp(cleanWord);
+      const diacWord = await getRoDiacriticsWiktionary(cleanWord);
       if (diacWord) {
         try { const rDiac = await tryTranslateAsRo(diacWord, diacWord); if (rDiac) return rDiac; } catch (e) {}
       }
@@ -280,8 +275,38 @@
     if (document.getElementById('fullListModal').style.display === 'flex') window.renderFullList();
   };
 
+  window.exportTxtFile = async function() {
+    if (!cards.length) { alert('Lista este goală!'); return; }
+    const content = cards.map(c => `${c.en} ${c.phon || ''} - ${c.ro}`).join('\n');
+    const fileName = 'flashcards_pro_export.txt';
+    const st = document.getElementById('lastAddedUnderGreen');
+    try {
+      const cap = window.Capacitor;
+      const fs = cap && cap.Plugins && cap.Plugins.Filesystem;
+      if (fs && typeof fs.writeFile === 'function') {
+        await fs.writeFile({ path: fileName, data: content, directory: 'DOCUMENTS', encoding: 'utf8' });
+        if (st) st.textContent = '✅ Salvat în Documents/' + fileName;
+        const share = cap.Plugins.Share;
+        if (share && typeof share.share === 'function') {
+          const uriRes = await fs.getUri({ path: fileName, directory: 'DOCUMENTS' });
+          await share.share({ title: fileName, url: uriRes.uri });
+        }
+        return;
+      }
+    } catch (e) {}
+    try {
+      const a = document.createElement('a');
+      a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(content);
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      if (st) st.textContent = '✅ Descărcat: ' + fileName + ' (' + cards.length + ' cuvinte)';
+    } catch (e) { alert('Nu s-a putut descărca fișierul.'); }
+  };
+
   cards = cards.filter(c => c && !isGarbageText(c.en) && !isGarbageText(c.ro));
   cards.forEach(c => { if (c.en) c.phon = window.formatDualPhonetic(c.en, c.phon || ''); });
   saveDatabase(); rebuildQueue();
 })();
-                               
+        
