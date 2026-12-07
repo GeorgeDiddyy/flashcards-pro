@@ -20,7 +20,7 @@ jobs:
 
           html = re.sub(r'<script\s+src=["\']addon\.js["\']\s*></script>\s*', '', html)
 
-          js_js_lines = [
+          js_lines = [
               'const DICT_HOST = "https://" + "api.dictionaryapi.dev/api/v2/entries/en/";',
               'const WIKI_HOST = "https://" + "ro.wiktionary.org/w/api.php?action=opensearch&format=json&origin=*&limit=8&search=";',
               'const G_BASE = "https://" + "translate." + "googleapis." + "com/translate_a/single?client=gtx";',
