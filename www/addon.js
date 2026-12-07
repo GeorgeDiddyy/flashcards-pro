@@ -1,6 +1,7 @@
 (function() {
   const style = document.createElement('style');
   style.textContent = `
+    #editModal { z-index: 9999 !important; }
     .btn-blue-full { width: 100%; background: var(--primary); color: white; border: none; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; }
     .btn-repair-dark { background: #f59e0b; color: #fff; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
     .btn-act-syn { background: #ec4899; color: #fff; border: none; border-radius: 8px; width: 32px; height: 32px; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
@@ -202,6 +203,22 @@
     if (cards[0] && cards[0].id !== prevId) window.showLastAddedMsg(cards[0].en, cards[0].ro);
   };
 
+  function getRoDiacriticsJsonp(word) {
+    return new Promise((resolve) => {
+      const cb = 'itc_' + Math.round(Math.random() * 1e6) + '_' + Date.now();
+      const s = document.createElement('script');
+      const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(''); }, 3000);
+      window[cb] = function(data) {
+        clearTimeout(t); delete window[cb]; s.remove();
+        const cands = (Array.isArray(data) && data[0] === 'SUCCESS' && data[1]?.[0]?.[1]) || [];
+        resolve(cands.find(c => /[ăâîșțĂÂÎȘȚ]/.test(c)) || '');
+      };
+      s.src = 'https://inputtools.google' + '.com/request?text=' + encodeURIComponent(word) + '&itc=ro-t-i0-und&num=4&cp=0&cs=1&ie=utf-8&oe=utf-8&cb=' + cb;
+      s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(''); };
+      document.head.appendChild(s);
+    });
+  }
+
   async function tryTranslateAsRo(wordToTranslate, displayRo) {
     const resRo = await fetch('https://translate.googleapis' + '.com/translate_a/single?client=gtx&sl=ro&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(wordToTranslate));
     if (!resRo || !resRo.ok) return null;
@@ -226,22 +243,18 @@
   window.googleAutoTranslate = async function(word) {
     const cleanWord = word.trim();
     if (isGarbageText(cleanWord)) return null;
+    const fromLang = (document.getElementById('fromLang') && document.getElementById('fromLang').value) || 'en';
     const hasRo = /[ăâîșțĂÂÎȘȚ]/.test(cleanWord);
     if (hasRo) {
       try { const r = await tryTranslateAsRo(cleanWord, cleanWord); if (r) return r; } catch (e) {}
     } else {
-      try {
-        const ir = await fetch('https://inputtools.google' + '.com/request?text=' + encodeURIComponent(cleanWord) + '&itc=ro-t-i0-und&num=3&cp=0&cs=1&ie=utf-8&oe=utf-8');
-        if (ir && ir.ok) {
-          const idata = await ir.json();
-          const cands = (Array.isArray(idata) && idata[0] === 'SUCCESS' && idata[1] && idata[1][0] && idata[1][0][1]) || [];
-          const diacWord = cands.find(c => /[ăâîșțĂÂÎȘȚ]/.test(c)) || '';
-          if (diacWord) {
-            const rDiac = await tryTranslateAsRo(diacWord, diacWord);
-            if (rDiac) return rDiac;
-          }
-        }
-      } catch (e) {}
+      const diacWord = await getRoDiacriticsJsonp(cleanWord);
+      if (diacWord) {
+        try { const rDiac = await tryTranslateAsRo(diacWord, diacWord); if (rDiac) return rDiac; } catch (e) {}
+      }
+      if (fromLang === 'ro') {
+        try { const rFrom = await tryTranslateAsRo(cleanWord, cleanWord); if (rFrom) return rFrom; } catch (e) {}
+      }
       let inEn = false;
       if (!cleanWord.includes(' ')) {
         try {
@@ -261,7 +274,14 @@
     try { const raw = await origPhon(enWord); return window.formatDualPhonetic(enWord, raw); } catch (e) { return approxEnPhonetics(enWord); }
   };
 
+  const origSaveEdit = window.saveEditedWord;
+  window.saveEditedWord = function() {
+    origSaveEdit();
+    if (document.getElementById('fullListModal').style.display === 'flex') window.renderFullList();
+  };
+
   cards = cards.filter(c => c && !isGarbageText(c.en) && !isGarbageText(c.ro));
   cards.forEach(c => { if (c.en) c.phon = window.formatDualPhonetic(c.en, c.phon || ''); });
   saveDatabase(); rebuildQueue();
 })();
+                               
