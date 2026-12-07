@@ -10,13 +10,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Repara fonetica plural si traducere
+      - name: Repara diacritice RO si adauga ambele fonetici
         run: |
           python3 - << 'EOF'
           import re
 
           with open("www/index.html", "r", encoding="utf-8") as f:
               html = f.read()
+
+          new_fix = """function ipaToRoPron(ipa) {
+            if (!ipa) return '';
+            let s = ipa.replace(/[\\/\\[\\]()ˈˌː.]/g, '').toLowerCase();
+            const map = [
+              ['tʃ', 'ci'], ['dʒ', 'gi'], ['ʃ', 'ș'], ['ʒ', 'j'],
+              ['θ', 't'], ['ð', 'd'], ['ŋ', 'ng'], ['aɪ', 'ai'],
+              ['eɪ', 'ei'], ['ɔɪ', 'oi'], ['aʊ', 'au'], ['oʊ', 'ou'],
+              ['əʊ', 'ou'], ['ɪə', 'ia'], ['eə', 'ea'], ['ʊə', 'ua'],
+              ['i', 'i'], ['ɪ', 'i'], ['e', 'e'], ['ɛ', 'e'],
+              ['æ', 'e'], ['ɑ', 'a'], ['ɒ', 'o'], ['ɔ', 'o'],
+              ['ʊ', 'u'], ['u', 'u'], ['ʌ', 'a'], ['ə', 'ă'],
+              ['ɜ', 'ă'], ['j', 'i'], ['w', 'u'], ['ɹ', 'r']
+            ];
+            for (const [k, v] of map) s = s.split(k).join(v);
+            return s.replace(/[^a-zășțăîâ]/gi, '');
+          }
+
+          async function fixRoDiacritics(w) {
+            if (!w || /[ăâîșțĂÂÎȘȚ]/.test(w) || w.includes(" ")) return w;
+            try {
+              const wk = await fetch(WIKI_HOST + encodeURIComponent(w.toLowerCase()));
+              if (wk.ok) {
+                const jd = await wk.json();
+                const list = Array.isArray(jd[1]) ? jd[1] : [];
+                const target = normStr(w);
+                const found = list.find(c => normStr(c) === target && /[ăâîșțĂÂÎȘȚ]/.test(c));
+                if (found) return found;
+              }
+            } catch (e) {}
+            return w;
+          }"""
+
+          html, n1 = re.subn(r"async function fixRoDiacritics\(w\)[\s\S]*?return w;\s*\}", lambda _: new_fix, html, count=1)
+          assert n1 == 1, "Nu s-a gasit fixRoDiacritics"
 
           new_phon = """async function fetchPhoneticAPI(enWord) {
               const clean = enWord.split(/[,;\\/]/)[0].trim().toLowerCase();
@@ -32,10 +67,14 @@ jobs:
                   if (!res.ok) continue;
                   const data = await res.json();
                   if (Array.isArray(data) && data[0]) {
-                    if (data[0].phonetic) return data[0].phonetic;
-                    if (Array.isArray(data[0].phonetics)) {
+                    let ipa = data[0].phonetic || '';
+                    if (!ipa && Array.isArray(data[0].phonetics)) {
                       const found = data[0].phonetics.find(p => p.text);
-                      if (found) return found.text;
+                      if (found) ipa = found.text;
+                    }
+                    if (ipa) {
+                      const roP = ipaToRoPron(ipa);
+                      return roP ? (ipa + ' • ' + roP) : ipa;
                     }
                   }
                 } catch (e) {}
@@ -43,9 +82,8 @@ jobs:
               return '';
             }"""
 
-          pattern = r"async function fetchPhoneticAPI\(enWord\)[\s\S]*?return '';\s*\}"
-          html, n = re.subn(pattern, lambda _: new_phon, html, count=1)
-          assert n == 1, "Nu s-a gasit fetchPhoneticAPI"
+          html, n2 = re.subn(r"async function fetchPhoneticAPI\(enWord\)[\s\S]*?return '';\s*\}", lambda _: new_phon, html, count=1)
+          assert n2 == 1, "Nu s-a gasit fetchPhoneticAPI"
 
           with open("www/index.html", "w", encoding="utf-8") as f:
               f.write(html)
@@ -57,5 +95,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add www/index.html index.html
-          git commit -m "Fonetica plural si actualizare APK"
+          git commit -m "Ambele fonetici IPA + RO si diacritice reparate"
           git push
