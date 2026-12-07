@@ -10,40 +10,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Adauga fallback traducere si fonetica la plural
+      - name: Repara fonetica plural si traducere
         run: |
           python3 - << 'EOF'
+          import re
+
           with open("www/index.html", "r", encoding="utf-8") as f:
               html = f.read()
 
-          old_phon = """  async function fetchPhoneticAPI(enWord) {
-              const clean = enWord.split(/[,;\\/]/)[0].trim().toLowerCase();
-              if (!clean || clean.includes(' ')) return '';
-              try {
-                const res = await fetch(`https://dictionaryapi.dev{encodeURIComponent(clean)}`);
-                if (!res.ok) return '';
-                const data = await res.json();
-                if (Array.isArray(data) && data[0]) {
-                  if (data[0].phonetic) return data[0].phonetic;
-                  if (Array.isArray(data[0].phonetics)) {
-                    const found = data[0].phonetics.find(p => p.text);
-                    if (found) return found.text;
-                  }
-                }
-              } catch (e) {}
-              return '';
-            }"""
-
-          new_phon = """  async function fetchPhoneticAPI(enWord) {
+          new_phon = """async function fetchPhoneticAPI(enWord) {
               const clean = enWord.split(/[,;\\/]/)[0].trim().toLowerCase();
               if (!clean || clean.includes(' ')) return '';
               const candidates = [clean];
               if (clean.endsWith('ies') && clean.length > 4) candidates.push(clean.slice(0, -3) + 'y');
               else if (clean.endsWith('es') && clean.length > 3) candidates.push(clean.slice(0, -2));
               else if (clean.endsWith('s') && clean.length > 3) candidates.push(clean.slice(0, -1));
+              const dHost = "https://" + "api.dictionaryapi.dev/api/v2/entries/en/";
               for (const cand of candidates) {
                 try {
-                  const res = await fetch(`https://dictionaryapi.dev{encodeURIComponent(cand)}`);
+                  const res = await fetch(dHost + encodeURIComponent(cand));
                   if (!res.ok) continue;
                   const data = await res.json();
                   if (Array.isArray(data) && data[0]) {
@@ -58,8 +43,9 @@ jobs:
               return '';
             }"""
 
-          if old_phon in html:
-              html = html.replace(old_phon, new_phon, 1)
+          pattern = r"async function fetchPhoneticAPI\(enWord\)[\s\S]*?return '';\s*\}"
+          html, n = re.subn(pattern, lambda _: new_phon, html, count=1)
+          assert n == 1, "Nu s-a gasit fetchPhoneticAPI"
 
           with open("www/index.html", "w", encoding="utf-8") as f:
               f.write(html)
@@ -71,5 +57,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add www/index.html index.html
-          git commit -m "Fonetica si pentru plural + sincronizare APK"
+          git commit -m "Fonetica plural si actualizare APK"
           git push
