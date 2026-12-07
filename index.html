@@ -416,19 +416,8 @@ async function fixRoDiacritics(w) {
     }
   } catch (e) {}
   return w;
-} catch (e) {}
-  try {
-    const wk = await fetch(WIKI_HOST + encodeURIComponent(w.toLowerCase()));
-    if (wk.ok) {
-      const jd = await wk.json();
-      const list = Array.isArray(jd[1]) ? jd[1] : [];
-      const target = normStr(w);
-      const found = list.find(c => normStr(c) === target && /[ăâîșțĂÂÎȘȚ]/.test(c));
-      if (found) return found;
-    }
-  } catch (e) {}
-  return w;
 }
+
 function parseGData(d) {
   let p = d?.[0]?.map(x => x[0]).join("").trim() || "";
   let ex = [];
