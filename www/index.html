@@ -875,18 +875,25 @@ function loadDatabase() {
   async function fetchPhoneticAPI(enWord) {
     const clean = enWord.split(/[,;\/]/)[0].trim().toLowerCase();
     if (!clean || clean.includes(' ')) return '';
-    try {
-      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`);
-      if (!res.ok) return '';
-      const data = await res.json();
-      if (Array.isArray(data) && data[0]) {
-        if (data[0].phonetic) return data[0].phonetic;
-        if (Array.isArray(data[0].phonetics)) {
-          const found = data[0].phonetics.find(p => p.text);
-          if (found) return found.text;
+    const candidates = [clean];
+    if (clean.endsWith('ies') && clean.length > 4) candidates.push(clean.slice(0, -3) + 'y');
+    else if (clean.endsWith('es') && clean.length > 3) candidates.push(clean.slice(0, -2));
+    else if (clean.endsWith('s') && clean.length > 3) candidates.push(clean.slice(0, -1));
+    const dHost = "https://" + "api.dictionaryapi.dev/api/v2/entries/en/";
+    for (const cand of candidates) {
+      try {
+        const res = await fetch(dHost + encodeURIComponent(cand));
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (Array.isArray(data) && data[0]) {
+          if (data[0].phonetic) return data[0].phonetic;
+          if (Array.isArray(data[0].phonetics)) {
+            const found = data[0].phonetics.find(p => p.text);
+            if (found) return found.text;
+          }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
     return '';
   }
 
