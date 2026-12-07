@@ -386,9 +386,37 @@ apple - măr"></textarea>
 const DICT_HOST = "https://" + "api.dictionaryapi.dev/api/v2/entries/en/";
 const WIKI_HOST = "https://" + "ro.wiktionary.org/w/api.php?action=opensearch&format=json&origin=*&limit=8&search=";
 const G_BASE = "https://" + "translate." + "googleapis." + "com/translate_a/single?client=gtx";
+function ipaToRoPron(ipa) {
+  if (!ipa) return '';
+  let s = ipa.replace(/[\/\[\]()ˈˌː.]/g, '').toLowerCase();
+  const map = [
+    ['tʃ', 'ci'], ['dʒ', 'gi'], ['ʃ', 'ș'], ['ʒ', 'j'],
+    ['θ', 't'], ['ð', 'd'], ['ŋ', 'ng'], ['aɪ', 'ai'],
+    ['eɪ', 'ei'], ['ɔɪ', 'oi'], ['aʊ', 'au'], ['oʊ', 'ou'],
+    ['əʊ', 'ou'], ['ɪə', 'ia'], ['eə', 'ea'], ['ʊə', 'ua'],
+    ['i', 'i'], ['ɪ', 'i'], ['e', 'e'], ['ɛ', 'e'],
+    ['æ', 'e'], ['ɑ', 'a'], ['ɒ', 'o'], ['ɔ', 'o'],
+    ['ʊ', 'u'], ['u', 'u'], ['ʌ', 'a'], ['ə', 'ă'],
+    ['ɜ', 'ă'], ['j', 'i'], ['w', 'u'], ['ɹ', 'r']
+  ];
+  for (const [k, v] of map) s = s.split(k).join(v);
+  return s.replace(/[^a-zășțăîâ]/gi, '');
+}
+
 async function fixRoDiacritics(w) {
   if (!w || /[ăâîșțĂÂÎȘȚ]/.test(w) || w.includes(" ")) return w;
-  try { const r = await fetch(DICT_HOST + encodeURIComponent(w.toLowerCase())); if (r.ok) return w; } catch (e) {}
+  try {
+    const wk = await fetch(WIKI_HOST + encodeURIComponent(w.toLowerCase()));
+    if (wk.ok) {
+      const jd = await wk.json();
+      const list = Array.isArray(jd[1]) ? jd[1] : [];
+      const target = normStr(w);
+      const found = list.find(c => normStr(c) === target && /[ăâîșțĂÂÎȘȚ]/.test(c));
+      if (found) return found;
+    }
+  } catch (e) {}
+  return w;
+} catch (e) {}
   try {
     const wk = await fetch(WIKI_HOST + encodeURIComponent(w.toLowerCase()));
     if (wk.ok) {
@@ -886,10 +914,14 @@ function loadDatabase() {
         if (!res.ok) continue;
         const data = await res.json();
         if (Array.isArray(data) && data[0]) {
-          if (data[0].phonetic) return data[0].phonetic;
-          if (Array.isArray(data[0].phonetics)) {
+          let ipa = data[0].phonetic || '';
+          if (!ipa && Array.isArray(data[0].phonetics)) {
             const found = data[0].phonetics.find(p => p.text);
-            if (found) return found.text;
+            if (found) ipa = found.text;
+          }
+          if (ipa) {
+            const roP = ipaToRoPron(ipa);
+            return roP ? (ipa + ' • ' + roP) : ipa;
           }
         }
       } catch (e) {}
