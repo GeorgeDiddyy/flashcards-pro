@@ -403,10 +403,36 @@ function ipaToRoPron(ipa) {
   return s.replace(/[^a-zășțăîâ]/gi, '');
 }
 
+const RO_DIACRITIC_MAP = {
+  cada:'cadă', naut:'năut', subler:'șubler', pata:'pată', fata:'fată', masa:'masă',
+  par:'păr', mar:'măr', cos:'coș', dus:'duș', peste:'pește', patura:'pătură',
+  perna:'pernă', lingura:'lingură', furculita:'furculiță', cutit:'cuțit',
+  ceasca:'ceașcă', sticla:'sticlă', oglinda:'oglindă', sapun:'săpun',
+  periuta:'periuță', chiuveta:'chiuvetă', perdea:'perdea', scari:'scări',
+  acoperis:'acoperiș', gradina:'grădină', frunza:'frunză', radacina:'rădăcină',
+  samanta:'sămânță', grau:'grâu', ovaz:'ovăz', secara:'secară', mazare:'mazăre',
+  varza:'varză', ceapa:'ceapă', vanata:'vânătă', telina:'țelină', sfecla:'sfeclă',
+  ciuperca:'ciupercă', capsuna:'căpșună', zmeura:'zmeură', afina:'afină',
+  cireasa:'cireașă', visina:'vișină', piersica:'piersică', caisa:'caisă',
+  pruna:'prună', lamaie:'lămâie', portocala:'portocală', nuca:'nucă',
+  aluna:'alună', migdala:'migdală', scortisoara:'scorțișoară', mustar:'muștar',
+  otet:'oțet', faina:'făină', zahar:'zahăr', branza:'brânză', smantana:'smântână',
+  oua:'ouă', scoica:'scoică', surub:'șurub', piulita:'piuliță', saiba:'șaibă',
+  cleste:'clește', surubelnita:'șurubelniță', fierastrau:'fierăstrău',
+  smirghel:'șmirghel', ruleta:'ruletă', nivela:'nivelă', lacat:'lacăt',
+  zavor:'zăvor', priza:'priză', intrerupator:'întrerupător', teava:'țeavă',
+  galeata:'găleată', matura:'mătură', faras:'făraș', carpa:'cârpă',
+  foarfeca:'foarfecă', ata:'ață', maneca:'mânecă', incaltaminte:'încălțăminte',
+  sosete:'șosete', manusi:'mănuși', palarie:'pălărie', sapca:'șapcă',
+  esarfa:'eșarfă', umbrela:'umbrelă', bratara:'brățară'
+};
+
 async function fixRoDiacritics(w) {
   if (!w || /[ăâîșțĂÂÎȘȚ]/.test(w) || w.includes(" ")) return w;
+  const low = w.toLowerCase();
+  if (RO_DIACRITIC_MAP[low]) return RO_DIACRITIC_MAP[low];
   try {
-    const wk = await fetch(WIKI_HOST + encodeURIComponent(w.toLowerCase()));
+    const wk = await fetch(WIKI_HOST + encodeURIComponent(low));
     if (wk.ok) {
       const jd = await wk.json();
       const list = Array.isArray(jd[1]) ? jd[1] : [];
@@ -424,32 +450,43 @@ function parseGData(d) {
   if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0, 2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
   return ex.length ? p + ", " + ex.slice(0, 2).join(", ") : p;
 }
-async function smartTranslateBidirectional(rawWord) {
-  const fixed = await fixRoDiacritics(rawWord.trim());
-  const isRoForced = /[ăâîșțĂÂÎȘȚ]/.test(fixed) || detectRomanian(fixed);
+
+async function tryGooglePair(text, sl, tl) {
   try {
-    if (isRoForced) {
-      const r = await fetch(G_BASE + "&sl=ro&tl=en&dt=t&dt=bd&q=" + encodeURIComponent(fixed));
-      if (r.ok) { const fullEn = parseGData(await r.json()); if (fullEn && normStr(fullEn) !== normStr(fixed)) return { lang: "ro", en: fullEn, ro: fixed }; }
-    }
-    const rAuto = await fetch(G_BASE + "&sl=auto&tl=en&dt=t&dt=bd&q=" + encodeURIComponent(fixed));
-    if (rAuto.ok) {
-      const d = await rAuto.json();
-      if ((d?.[2] || "en") === "ro") {
-        const fullEn = parseGData(d);
-        if (fullEn && normStr(fullEn) !== normStr(fixed)) return { lang: "ro", en: fullEn, ro: fixed };
-      } else {
-        const rRo = await fetch(G_BASE + "&sl=en&tl=ro&dt=t&dt=bd&q=" + encodeURIComponent(fixed));
-        if (rRo.ok) { const fullRo = parseGData(await rRo.json()); if (fullRo && normStr(fullRo) !== normStr(fixed)) return { lang: "en", en: fixed, ro: fullRo }; }
-      }
+    const r = await fetch(G_BASE + "&sl=" + sl + "&tl=" + tl + "&dt=t&dt=bd&q=" + encodeURIComponent(text));
+    if (r.ok) {
+      const out = parseGData(await r.json());
+      if (out && normStr(out) !== normStr(text)) return out;
     }
   } catch (e) {}
-  const mmEn = await myMemoryFallback(fixed, "ro|en");
-  if (mmEn) return { lang: "ro", en: mmEn, ro: fixed };
-  const mmRo = await myMemoryFallback(fixed, "en|ro");
-  if (mmRo) return { lang: "en", en: fixed, ro: mmRo };
+  return "";
+}
+
+async function smartTranslateBidirectional(rawWord) {
+  const orig = rawWord.trim();
+  const fixed = await fixRoDiacritics(orig);
+  const hasRoChars = /[ăâîșțĂÂÎȘȚ]/.test(fixed) || detectRomanian(fixed);
+  const fromSelect = document.getElementById("fromLang")?.value || "en";
+
+  if (hasRoChars) {
+    const enOut = await tryGooglePair(fixed, "ro", "en") || await myMemoryFallback(fixed, "ro|en");
+    if (enOut) return { lang: "ro", en: enOut, ro: fixed };
+  }
+
+  if (fromSelect === "ro") {
+    const enOut = await tryGooglePair(fixed, "ro", "en") || await myMemoryFallback(fixed, "ro|en");
+    if (enOut) return { lang: "ro", en: enOut, ro: fixed };
+    const roOut = await tryGooglePair(orig, "en", "ro") || await myMemoryFallback(orig, "en|ro");
+    if (roOut) return { lang: "en", en: orig, ro: roOut };
+  } else {
+    const roOut = await tryGooglePair(orig, "en", "ro") || await myMemoryFallback(orig, "en|ro");
+    if (roOut) return { lang: "en", en: orig, ro: roOut };
+    const enOut = await tryGooglePair(fixed, "ro", "en") || await myMemoryFallback(fixed, "ro|en");
+    if (enOut) return { lang: "ro", en: enOut, ro: fixed };
+  }
   return null;
 }
+
 async function trOneExact(w) { const res = await smartTranslateBidirectional(w); return res ? (res.lang === "ro" ? res.en : res.ro) : ""; }
 async function batchTranslateLines(lines, sEl, fEl) {
   const ex = new Set(cards.map(c => normStr(c.en) + "|" + normStr(c.ro)));
