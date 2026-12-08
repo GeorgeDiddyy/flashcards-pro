@@ -1085,7 +1085,79 @@ function loadDatabase() {
     reader.readAsText(file);
   }
 
+    async function saveTextFileUniversal(filename, content, countLabel) {
+    if (window.NativeApp && window.NativeApp.saveToDownloads) {
+      alert(window.NativeApp.saveToDownloads(filename, content));
+      return;
+    }
+
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+      try {
+        const FS = window.Capacitor.Plugins.Filesystem;
+        await FS.writeFile({
+          path: filename,
+          data: content,
+          directory: 'DOCUMENTS',
+          encoding: 'utf8'
+        });
+        alert(`✅ Salvat în folderul Documents:\n${filename} (${countLabel})`);
+        return;
+      } catch (e) {}
+    }
+
+    if (navigator.share) {
+      try {
+        const file = new File([content], filename, { type: 'text/plain' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: filename, files: [file] });
+          return;
+        }
+        await navigator.share({ title: filename, text: content });
+        return;
+      } catch (e) {}
+    }
+
+    try {
+      await navigator.clipboard.writeText(content);
+      alert(`📋 Lista (${countLabel}) a fost copiată în Clipboard! O poți lipi acum în Notes / WhatsApp / Fișiere.`);
+    } catch (e) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  }
+
   function exportTxtFile() {
+    if (cards.length === 0) {
+      alert('Baza de cuvinte este goală.');
+      return;
+    }
+    const lines = cards.map(c => `${c.ro} - ${c.en}${c.phon ? ' ' + (c.phon.startsWith('(') ? c.phon : '(' + c.phon + ')') : ''}`);
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    saveTextFileUniversal(`flashcard_backup_${dd}-${mm}-${yyyy}.txt`, lines.join('\n'), `${cards.length} cuvinte`);
+  }
+
+  function exportFavoritesTxtFile() {
+    const favCards = cards.filter(c => c.fav);
+    if (favCards.length === 0) {
+      alert('Nu ai niciun cuvânt marcat la Favorite (⭐).');
+      return;
+    }
+    const lines = favCards.map(c => `${c.ro} - ${c.en}${c.phon ? ' ' + (c.phon.startsWith('(') ? c.phon : '(' + c.phon + ')') : ''}`);
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    saveTextFileUniversal(`flashcard_favorite_${dd}-${mm}-${yyyy}.txt`, lines.join('\n'), `${favCards.length} favorite`);
+  }
+
     if (cards.length === 0) {
       alert('Baza de cuvinte este goală.');
       return;
