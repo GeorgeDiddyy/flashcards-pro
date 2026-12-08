@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Repara blocul JS si ambele fonetici
+      - name: Repara traducere bidirectionala si diacritice RO
         run: |
           python3 - << 'EOF'
           import re
@@ -18,27 +18,36 @@ jobs:
           with open("www/index.html", "r", encoding="utf-8") as f:
               html = f.read()
 
-          clean_block = """function ipaToRoPron(ipa) {
-            if (!ipa) return '';
-            let s = ipa.replace(/[\\/\\[\\]()ˈˌː.]/g, '').toLowerCase();
-            const map = [
-              ['tʃ', 'ci'], ['dʒ', 'gi'], ['ʃ', 'ș'], ['ʒ', 'j'],
-              ['θ', 't'], ['ð', 'd'], ['ŋ', 'ng'], ['aɪ', 'ai'],
-              ['eɪ', 'ei'], ['ɔɪ', 'oi'], ['aʊ', 'au'], ['oʊ', 'ou'],
-              ['əʊ', 'ou'], ['ɪə', 'ia'], ['eə', 'ea'], ['ʊə', 'ua'],
-              ['i', 'i'], ['ɪ', 'i'], ['e', 'e'], ['ɛ', 'e'],
-              ['æ', 'e'], ['ɑ', 'a'], ['ɒ', 'o'], ['ɔ', 'o'],
-              ['ʊ', 'u'], ['u', 'u'], ['ʌ', 'a'], ['ə', 'ă'],
-              ['ɜ', 'ă'], ['j', 'i'], ['w', 'u'], ['ɹ', 'r']
-            ];
-            for (const [k, v] of map) s = s.split(k).join(v);
-            return s.replace(/[^a-zășțăîâ]/gi, '');
-          }
+          new_engine = """const RO_DIACRITIC_MAP = {
+            cada:'cadă', naut:'năut', subler:'șubler', pata:'pată', fata:'fată', masa:'masă',
+            par:'păr', mar:'măr', cos:'coș', dus:'duș', peste:'pește', patura:'pătură',
+            perna:'pernă', lingura:'lingură', furculita:'furculiță', cutit:'cuțit',
+            ceasca:'ceașcă', sticla:'sticlă', oglinda:'oglindă', sapun:'săpun',
+            periuta:'periuță', chiuveta:'chiuvetă', perdea:'perdea', scari:'scări',
+            acoperis:'acoperiș', gradina:'grădină', frunza:'frunză', radacina:'rădăcină',
+            samanta:'sămânță', grau:'grâu', ovaz:'ovăz', secara:'secară', mazare:'mazăre',
+            varza:'varză', ceapa:'ceapă', vanata:'vânătă', telina:'țelină', sfecla:'sfeclă',
+            ciuperca:'ciupercă', capsuna:'căpșună', zmeura:'zmeură', afina:'afină',
+            cireasa:'cireașă', visina:'vișină', piersica:'piersică', caisa:'caisă',
+            pruna:'prună', lamaie:'lămâie', portocala:'portocală', nuca:'nucă',
+            aluna:'alună', migdala:'migdală', scortisoara:'scorțișoară', mustar:'muștar',
+            otet:'oțet', faina:'făină', zahar:'zahăr', branza:'brânză', smantana:'smântână',
+            oua:'ouă', scoica:'scoică', surub:'șurub', piulita:'piuliță', saiba:'șaibă',
+            cleste:'clește', surubelnita:'șurubelniță', fierastrau:'fierăstrău',
+            smirghel:'șmirghel', ruleta:'ruletă', nivela:'nivelă', lacat:'lacăt',
+            zavor:'zăvor', priza:'priză', intrerupator:'întrerupător', teava:'țeavă',
+            galeata:'găleată', matura:'mătură', faras:'făraș', carpa:'cârpă',
+            foarfeca:'foarfecă', ata:'ață', maneca:'mânecă', incaltaminte:'încălțăminte',
+            sosete:'șosete', manusi:'mănuși', palarie:'pălărie', sapca:'șapcă',
+            esarfa:'eșarfă', umbrela:'umbrelă', bratara:'brățară'
+          };
 
           async function fixRoDiacritics(w) {
             if (!w || /[ăâîșțĂÂÎȘȚ]/.test(w) || w.includes(" ")) return w;
+            const low = w.toLowerCase();
+            if (RO_DIACRITIC_MAP[low]) return RO_DIACRITIC_MAP[low];
             try {
-              const wk = await fetch(WIKI_HOST + encodeURIComponent(w.toLowerCase()));
+              const wk = await fetch(WIKI_HOST + encodeURIComponent(low));
               if (wk.ok) {
                 const jd = await wk.json();
                 const list = Array.isArray(jd[1]) ? jd[1] : [];
@@ -50,10 +59,52 @@ jobs:
             return w;
           }
 
-          function parseGData(d) {"""
+          function parseGData(d) {
+            let p = d?.[0]?.map(x => x[0]).join("").trim() || "";
+            let ex = [];
+            if (Array.isArray(d?.[1])) for (let g of d[1]) if (Array.isArray(g[1])) for (let t of g[1].slice(0, 2)) if (normStr(t) !== normStr(p) && !ex.includes(t)) ex.push(t);
+            return ex.length ? p + ", " + ex.slice(0, 2).join(", ") : p;
+          }
 
-          html, n1 = re.subn(r"(?:function ipaToRoPron[\s\S]*?)?async function fixRoDiacritics\(w\)[\s\S]*?function parseGData\(d\) \{", lambda _: clean_block, html, count=1)
-          assert n1 == 1, "Nu s-a gasit zona fixRoDiacritics -> parseGData"
+          async function tryGooglePair(text, sl, tl) {
+            try {
+              const r = await fetch(G_BASE + "&sl=" + sl + "&tl=" + tl + "&dt=t&dt=bd&q=" + encodeURIComponent(text));
+              if (r.ok) {
+                const out = parseGData(await r.json());
+                if (out && normStr(out) !== normStr(text)) return out;
+              }
+            } catch (e) {}
+            return "";
+          }
+
+          async function smartTranslateBidirectional(rawWord) {
+            const orig = rawWord.trim();
+            const fixed = await fixRoDiacritics(orig);
+            const hasRoChars = /[ăâîșțĂÂÎȘȚ]/.test(fixed) || detectRomanian(fixed);
+            const fromSelect = document.getElementById("fromLang")?.value || "en";
+
+            if (hasRoChars) {
+              const enOut = await tryGooglePair(fixed, "ro", "en") || await myMemoryFallback(fixed, "ro|en");
+              if (enOut) return { lang: "ro", en: enOut, ro: fixed };
+            }
+
+            if (fromSelect === "ro") {
+              const enOut = await tryGooglePair(fixed, "ro", "en") || await myMemoryFallback(fixed, "ro|en");
+              if (enOut) return { lang: "ro", en: enOut, ro: fixed };
+              const roOut = await tryGooglePair(orig, "en", "ro") || await myMemoryFallback(orig, "en|ro");
+              if (roOut) return { lang: "en", en: orig, ro: roOut };
+            } else {
+              const roOut = await tryGooglePair(orig, "en", "ro") || await myMemoryFallback(orig, "en|ro");
+              if (roOut) return { lang: "en", en: orig, ro: roOut };
+              const enOut = await tryGooglePair(fixed, "ro", "en") || await myMemoryFallback(fixed, "ro|en");
+              if (enOut) return { lang: "ro", en: enOut, ro: fixed };
+            }
+            return null;
+          }"""
+
+          pattern = r"async function fixRoDiacritics\(w\)[\s\S]*?async function trOneExact\(w\)"
+          html, n = re.subn(pattern, lambda _: new_engine + "\n\nasync function trOneExact(w)", html, count=1)
+          assert n == 1, "Nu s-a gasit blocul fixRoDiacritics -> trOneExact"
 
           with open("www/index.html", "w", encoding="utf-8") as f:
               f.write(html)
@@ -65,5 +116,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add www/index.html index.html
-          git commit -m "Repara sintaxa JS, diacritice si ambele fonetici"
+          git commit -m "Repara traducere bidirectionala si dictionar diacritice RO"
           git push
