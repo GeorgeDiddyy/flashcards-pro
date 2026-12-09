@@ -130,9 +130,13 @@
     <div id="flashcard" class="flashcard" onclick="flipCard()">
       <div class="card-header">
         <span id="cardCounter" class="badge-count">0 / 0 (Total: 0)</span>
-        <button id="btnShowOrig" class="btn-eye" onclick="toggleShowOrig(event)">👁 Arată și Cuvântul</button>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;">
+          <button id="btnShowOrig" class="btn-eye" onclick="toggleShowOrig(event)">👁 Arată și Cuvântul</button>
+          <button id="btnWriteMode" class="btn-eye" onclick="toggleWriteMode(event)">⌨️ Scrie</button>
+        </div>
         <div style="display:flex;gap:6px;align-items:center;">
           <button id="btnFavCard" class="btn-fav-card" onclick="toggleCurrentFavorite(event)" title="Adaugă/Scoate din Favorite">☆</button>
+          <button id="btnExCard" class="btn-speak" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0;" onclick="toggleExample(event)" title="Exemplu în propoziție">💬</button>
           <button class="btn-speak" onclick="speakCurrent(event)" title="Ascultă pronunția">🔊</button>
         </div>
       </div>
@@ -140,20 +144,36 @@
         <div id="cardLangTag" class="card-lang-tag">ENGLEZĂ</div>
         <div id="mainWord" class="main-word">Adaugă cuvinte mai jos</div>
         <div id="phoneticText" class="phonetic-text"></div>
+
+        <div id="exampleBox" style="display:none;margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;text-align:left;" onclick="event.stopPropagation()">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div id="exEnText" style="font-size:14px;font-weight:700;color:#0f172a;"></div>
+            <button class="btn-speak" style="width:28px;height:28px;font-size:13px;flex-shrink:0;" onclick="speakExample(event)" title="Ascultă propoziția">🔊</button>
+          </div>
+          <div id="exRoText" style="font-size:13px;font-style:italic;color:#475569;margin-top:4px;"></div>
+        </div>
+
+        <div id="writeBox" style="display:none;margin-top:14px;" onclick="event.stopPropagation()">
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="writeAnswerIn" placeholder="Scrie traducerea..." onkeydown="if(event.key==='Enter') checkWrittenAnswer(event)">
+            <button class="btn-primary" style="padding:10px 14px;" onclick="checkWrittenAnswer(event)">Verifică</button>
+          </div>
+          <div id="writeFeedback" style="margin-top:8px;font-size:14px;font-weight:700;"></div>
+        </div>
+
         <div id="extraOrigBox" class="extra-orig-box" style="display:none;">
           <div class="extra-orig-label">Cuvânt original:</div>
           <div id="extraOrigWord" class="extra-orig-word"></div>
           <div id="extraOrigPhon" class="extra-orig-phon"></div>
         </div>
       </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <button class="btn-speak" style="width:32px;height:32px;font-size:15px;background:#f1f5f9;color:#0369a1;border-color:#cbd5e1;" onclick="editCurrentCard(event)" title="Editează acest cuvânt">✏️</button>
-        <div id="cardFooter" class="card-footer" style="flex:1;">Apasă pe card pentru traducere</div>
+        <div id="cardFooter" class="card-footer" style="flex:1;">← Greșit • Apasă pt traducere • Știut →</div>
         <div style="width:32px;"></div>
       </div>
-
     </div>
-
+    
     <div class="eval-row">
       <button id="btnUndo" class="btn-eval btn-undo" onclick="undoLastAction()" title="Înapoi la cardul anterior" disabled>↩</button>
       <button class="btn-eval btn-wrong" onclick="markCard(false)">✕ Am greșit (revine la 5)</button>
@@ -649,7 +669,11 @@ apple - măr"></textarea>
       favBtn.textContent = current.fav ? '⭐' : '☆';
       favBtn.classList.toggle('active', Boolean(current.fav));
     }
-
+    const exBox = document.getElementById('exampleBox'); if (exBox) exBox.style.display = 'none';
+    const wBox = document.getElementById('writeBox'); if (wBox) wBox.style.display = writeMode ? 'block' : 'none';
+    const wIn = document.getElementById('writeAnswerIn'); if (wIn && !isFlipped) wIn.value = '';
+    const wFb = document.getElementById('writeFeedback'); if (wFb && !isFlipped) wFb.textContent = '';
+    
     const fromLang = document.getElementById('fromLang').value;
     const frontText = fromLang === 'en' ? current.en : current.ro;
     const frontPhon = fromLang === 'en' ? current.phon : '';
@@ -1359,6 +1383,125 @@ apple - măr"></textarea>
   }
   
   
+  let writeMode = false;
+  let currentExEn = '';
+
+  function toggleWriteMode(e) {
+    if (e) e.stopPropagation();
+    writeMode = !writeMode;
+    const btn = document.getElementById('btnWriteMode');
+    if (btn) {
+      btn.style.background = writeMode ? '#2563eb' : '#f1f5f9';
+      btn.style.color = writeMode ? '#ffffff' : '#1e293b';
+      btn.style.borderColor = writeMode ? '#2563eb' : '#cbd5e1';
+    }
+    const wBox = document.getElementById('writeBox');
+    if (wBox) wBox.style.display = (writeMode && queue.length > 0) ? 'block' : 'none';
+    if (writeMode) {
+      const inp = document.getElementById('writeAnswerIn');
+      if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
+      const fb = document.getElementById('writeFeedback');
+      if (fb) fb.textContent = '';
+    }
+  }
+
+  function checkWrittenAnswer(e) {
+    if (e) e.stopPropagation();
+    if (!queue.length) return;
+    const current = queue[0];
+    const fromLang = document.getElementById('fromLang').value;
+    const expectedRaw = fromLang === 'en' ? current.ro : current.en;
+    const userVal = normStr(document.getElementById('writeAnswerIn').value);
+    const fb = document.getElementById('writeFeedback');
+    if (!userVal) return;
+
+    const variants = expectedRaw.split(/[,;\/]/).map(v => normStr(v)).filter(Boolean);
+    const isMatch = variants.includes(userVal) || normStr(expectedRaw) === userVal;
+    if (isMatch) {
+      fb.style.color = '#16a34a';
+      fb.textContent = `✅ Corect! (${expectedRaw})`;
+    } else {
+      fb.style.color = '#dc2626';
+      fb.textContent = `❌ Corect era: ${expectedRaw}`;
+    }
+    if (!isFlipped) {
+      isFlipped = true;
+      renderCurrentCard();
+      document.getElementById('writeBox').style.display = 'block';
+    }
+  }
+
+  async function toggleExample(e) {
+    if (e) e.stopPropagation();
+    if (!queue.length) return;
+    const box = document.getElementById('exampleBox');
+    if (box.style.display === 'block') { box.style.display = 'none'; return; }
+
+    const current = queue[0];
+    const enBox = document.getElementById('exEnText');
+    const roBox = document.getElementById('exRoText');
+    box.style.display = 'block';
+    enBox.textContent = '⏳ Se caută un exemplu...';
+    roBox.textContent = '';
+    currentExEn = '';
+
+    const cleanEn = current.en.split(/[,;\/]/)[0].trim().toLowerCase();
+    let foundEx = '';
+    try {
+      const res = await fetch(DICT_HOST + encodeURIComponent(cleanEn));
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          for (const entry of data) {
+            for (const m of (entry.meanings || [])) {
+              for (const d of (m.definitions || [])) {
+                if (d.example) { foundEx = d.example.trim(); break; }
+              }
+              if (foundEx) break;
+            }
+            if (foundEx) break;
+          }
+        }
+      }
+    } catch (err) {}
+
+    if (!foundEx) foundEx = `I use the word "${cleanEn}" every day.`;
+    currentExEn = foundEx;
+    enBox.textContent = `„${foundEx}”`;
+    const trRo = await tryGooglePair(foundEx, 'en', 'ro') || await myMemoryFallback(foundEx, 'en|ro');
+    roBox.textContent = trRo ? `„${trRo}”` : '';
+  }
+
+  function speakExample(e) {
+    if (e) e.stopPropagation();
+    if (currentExEn) speakText(currentExEn, 'en-US');
+  }
+
+  (function initCardSwipe() {
+    const cardEl = document.getElementById('flashcard');
+    if (!cardEl) return;
+    let startX = 0, startY = 0, tracking = false;
+    cardEl.addEventListener('touchstart', ev => {
+      if (ev.touches.length !== 1) return;
+      startX = ev.touches[0].clientX;
+      startY = ev.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+    cardEl.addEventListener('touchend', ev => {
+      if (!tracking || !ev.changedTouches.length) return;
+      tracking = false;
+      const dx = ev.changedTouches[0].clientX - startX;
+      const dy = ev.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.5 && queue.length > 0) {
+        cardEl.style.transition = 'transform 0.15s ease';
+        cardEl.style.transform = `translateX(${dx > 0 ? '40px' : '-40px'})`;
+        setTimeout(() => {
+          cardEl.style.transform = '';
+          markCard(dx > 0);
+        }, 120);
+      }
+    }, { passive: true });
+  })();
   
 
 
