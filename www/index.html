@@ -1313,7 +1313,7 @@ apple - măr"></textarea>
     }
   }
 
-      function cleanCorruptedCards() {
+        function cleanCorruptedCards() {
     let changed = false;
     cards.forEach(c => {
       if (c.phon) {
@@ -1323,28 +1323,26 @@ apple - măr"></textarea>
       if (c.en) {
         let origEn = c.en;
         c.en = c.en.replace(/\(\s*\)/g, '').trim();
-        const parenParts = [...c.en.matchAll(/\(([^()]+)\)/g)].map(m => m[1].trim());
-        if (parenParts.length > 0) {
-          let baseEn = c.en.replace(/\([^()]*\)/g, '').replace(/\s+/g, ' ').trim();
-          let extractedRo = [], extractedPhon = [];
-          parenParts.forEach(part => {
-            if (/[ˈˌɑɒɔəɛɜɪʊʌæʃʒθðŋ\/•·]/.test(part)) {
-              extractedPhon.push(part.replace(/^[•·\s]+/, '').trim());
-            } else if (part) {
-              extractedRo.push(part);
-            }
-          });
+        if (/\)/.test(c.en) && !/\(/.test(c.en)) {
+          const brokenM = c.en.match(/^([a-zA-Z\s'-]+?)[a-zāēīōūôo͞o]+\)\s*(.*)$/i);
+          if (brokenM && brokenM[1].trim().length >= 2) c.en = brokenM[1].trim();
+          else c.en = c.en.replace(/\)/g, '').trim();
+        }
+        const rawEn = c.en;
+        let firstParen = rawEn.indexOf('(');
+        if (firstParen > 0) {
+          let baseEn = rawEn.slice(0, firstParen).trim();
+          let rest = rawEn.slice(firstParen);
+          let inner = rest.replace(/[()]/g, ' ').replace(/^[•·\-\*\s]+/, '').replace(/\s+/g, ' ').trim();
           if (baseEn.length >= 1) {
             c.en = baseEn;
-            if (extractedPhon.length > 0) {
-              const newPh = extractedPhon.join('  ');
-              if (!c.phon) c.phon = newPh;
-              else if (!c.phon.includes(newPh)) c.phon = `${c.phon}  ${newPh}`;
-            }
-            if (extractedRo.length > 0) {
-              const roJoin = extractedRo.join(', ');
-              if (!c.ro || /\(\s*\)/.test(c.ro) || normStr(c.ro) === normStr(c.en)) {
-                c.ro = roJoin;
+            if (inner) {
+              const isRoWord = detectRomanian(inner) && !/[āēīōūôˈˌɑɒɔəɛɜɪʊʌæʃʒθðŋ•·\/]/.test(inner) && normStr(inner) !== normStr(baseEn);
+              if (isRoWord) {
+                if (!c.ro || /\(\s*\)/.test(c.ro) || normStr(c.ro) === normStr(baseEn)) c.ro = inner;
+              } else {
+                if (!c.phon) c.phon = inner;
+                else if (!c.phon.includes(inner)) c.phon = `${c.phon}  ${inner}`;
               }
             }
           }
@@ -1359,6 +1357,7 @@ apple - măr"></textarea>
     });
     if (changed) saveDatabase();
   }
+  
   
   
 
