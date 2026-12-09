@@ -58,7 +58,7 @@
   .card-lang-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 6px; }
   .main-word { font-size: 28px; font-weight: 800; line-height: 1.25; word-break: break-word; color: #0f172a; }
   .main-word.is-translation { color: var(--primary); }
-  .phonetic-text { font-size: 16px; font-style: italic; color: #475569; margin-top: 6px; font-weight: 500; }
+  .phonetic-text { font-size: 16px; font-style: italic; color: #475569; margin-top: 6px; font-weight: 500; white-space: pre-wrap;}
   .extra-orig-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
   .extra-orig-label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
   .extra-orig-word { font-size: 18px; font-weight: 600; color: #334155; margin-top: 2px; }
@@ -955,7 +955,7 @@ apple - măr"></textarea>
           }
           if (ipa) {
             const roP = ipaToRoPron(ipa);
-            return roP ? (ipa + ' • ' + roP) : ipa;
+            return roP ? (ipa + '  ' + roP) : ipa;
           }
         }
       } catch (e) {}
@@ -1313,44 +1313,54 @@ apple - măr"></textarea>
     }
   }
 
-    function cleanCorruptedCards() {
+      function cleanCorruptedCards() {
     let changed = false;
     cards.forEach(c => {
       if (c.phon) {
-        let p = c.phon.trim();
-        if (p === '()' || p === '( )') { c.phon = ''; changed = true; }
-        else if (p.startsWith('(') && p.endsWith(')')) { p = p.slice(1, -1).trim(); changed = true; }
-        if (p.includes(' • ')) { p = p.replace(/\s*•\s*/g, ' / '); changed = true; }
-        if (p.startsWith('/') && p.includes(' / ')) { p = p.replace(/^\/([^\/]+)\/\s*\/\s*/, '/$1 / '); changed = true; }
-        c.phon = p;
+        let p = c.phon.replace(/[()]/g, '').replace(/\s*[•·]\s*/g, '  ').replace(/ {3,}/g, '  ').trim();
+        if (p !== c.phon) { c.phon = p; changed = true; }
       }
       if (c.en) {
-        const bulletM = c.en.match(/^(.+?)\s*\(\s*•\s*([^)]+)\)\s*$/);
-        if (bulletM) {
-          c.en = bulletM[1].trim();
-          const roPron = bulletM[2].trim();
-          if (roPron && (!c.phon || !c.phon.includes(roPron))) {
-            c.phon = c.phon ? `${c.phon.replace(/\/$/, '')} / ${roPron}` : roPron;
+        let origEn = c.en;
+        c.en = c.en.replace(/\(\s*\)/g, '').trim();
+        const parenParts = [...c.en.matchAll(/\(([^()]+)\)/g)].map(m => m[1].trim());
+        if (parenParts.length > 0) {
+          let baseEn = c.en.replace(/\([^()]*\)/g, '').replace(/\s+/g, ' ').trim();
+          let extractedRo = [], extractedPhon = [];
+          parenParts.forEach(part => {
+            if (/[ˈˌɑɒɔəɛɜɪʊʌæʃʒθðŋ\/•·]/.test(part)) {
+              extractedPhon.push(part.replace(/^[•·\s]+/, '').trim());
+            } else if (part) {
+              extractedRo.push(part);
+            }
+          });
+          if (baseEn.length >= 1) {
+            c.en = baseEn;
+            if (extractedPhon.length > 0) {
+              const newPh = extractedPhon.join('  ');
+              if (!c.phon) c.phon = newPh;
+              else if (!c.phon.includes(newPh)) c.phon = `${c.phon}  ${newPh}`;
+            }
+            if (extractedRo.length > 0) {
+              const roJoin = extractedRo.join(', ');
+              if (!c.ro || /\(\s*\)/.test(c.ro) || normStr(c.ro) === normStr(c.en)) {
+                c.ro = roJoin;
+              }
+            }
           }
-          changed = true;
         }
-        const m = c.en.match(/^([^(]+?)\s*\(([^)]+)\)\s*(?:\(\s*\))?$/);
-        if (m && !/[ˈˌɑɒɔəɛɜɪʊʌæʃʒθðŋ\/•]/.test(m[2])) {
-          c.en = m[1].trim();
-          if (!c.ro || /\(\s*\)/.test(c.ro) || normStr(c.ro) === normStr(c.en)) c.ro = m[2].trim();
-          changed = true;
-        } else if (/\(\s*\)/.test(c.en)) {
-          c.en = c.en.replace(/\(\s*\)/g, '').trim();
-          changed = true;
-        }
+        if (c.en !== origEn) changed = true;
       }
-      if (c.ro && /\(\s*\)/.test(c.ro)) {
-        c.ro = c.ro.replace(/\(\s*\)/g, '').trim();
-        changed = true;
+      if (c.ro) {
+        let origRo = c.ro;
+        c.ro = c.ro.replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
+        if (c.ro !== origRo) changed = true;
       }
     });
     if (changed) saveDatabase();
   }
+  
+  
 
 
   loadDatabase();
