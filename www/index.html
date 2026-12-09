@@ -146,7 +146,12 @@
           <div id="extraOrigPhon" class="extra-orig-phon"></div>
         </div>
       </div>
-      <div id="cardFooter" class="card-footer">Apasă pe card pentru traducere</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <button class="btn-speak" style="width:32px;height:32px;font-size:15px;background:#f1f5f9;color:#0369a1;border-color:#cbd5e1;" onclick="editCurrentCard(event)" title="Editează acest cuvânt">✏️</button>
+        <div id="cardFooter" class="card-footer" style="flex:1;">Apasă pe card pentru traducere</div>
+        <div style="width:32px;"></div>
+      </div>
+
     </div>
 
     <div class="eval-row">
@@ -701,7 +706,12 @@ apple - măr"></textarea>
     }
     renderCurrentCard();
   }
-
+  function editCurrentCard(e) {
+    if (e) e.stopPropagation();
+    if (queue.length === 0) return;
+    openEditModal(queue[0].id);
+  }
+  
   function toggleFavoriteById(id) {
     const card = cards.find(c => c.id === id);
     if (!card) return;
