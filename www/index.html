@@ -1313,8 +1313,37 @@ apple - măr"></textarea>
     }
   }
 
+  function cleanCorruptedCards() {
+    let changed = false;
+    cards.forEach(c => {
+      if (c.en) {
+        const m = c.en.match(/^([^(]+?)\s*\(([^)]+)\)\s*(?:\(\s*\))?$/);
+        if (m && !/[ˈˌɑɒɔəɛɜɪʊʌæʃʒθðŋ\/]/.test(m[2])) {
+          c.en = m[1].trim();
+          if (!c.ro || /\(\s*\)/.test(c.ro) || normStr(c.ro) === normStr(c.en)) c.ro = m[2].trim();
+          changed = true;
+        } else if (/\(\s*\)/.test(c.en)) {
+          c.en = c.en.replace(/\(\s*\)/g, '').trim();
+          changed = true;
+        }
+      }
+      if (c.ro && /\(\s*\)/.test(c.ro)) {
+        c.ro = c.ro.replace(/\(\s*\)/g, '').trim();
+        changed = true;
+      }
+      if (c.phon) {
+        const p = c.phon.trim();
+        if (p === '()' || p === '( )') { c.phon = ''; changed = true; }
+        else if (/^\(\/.*\/\)$/.test(p)) { c.phon = p.slice(1, -1); changed = true; }
+      }
+    });
+    if (changed) saveDatabase();
+  }
+
   loadDatabase();
+  cleanCorruptedCards();
   rebuildQueue();
+  
 </script>
 
   <div id="allWordsModal" class="modal-backdrop">
