@@ -1633,7 +1633,7 @@ apple - măr"></textarea>
         box.innerHTML = '<div style="color:#dc2626;">Eroare la încărcarea dicționarului EN.</div>';
       }
     } else {
-      const dexUrl = P_HTTPS + 'dexonline' + '.ro/definitie/' + encodeURIComponent(word) + '/sinonime';
+      const dexUrl = P_HTTPS + 'dexonline' + '.ro/definitie-sinonime/' + encodeURIComponent(word) ;
       try {
         const wUrl = P_HTTPS + 'ro.wiktionary' + '.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=' + encodeURIComponent(word) + '&format=json&origin=*';
         const wRes = await fetch(wUrl).then(r => r.json());
