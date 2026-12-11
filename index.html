@@ -146,6 +146,8 @@
       <div class="card-header">
         <span id="cardCounter" class="badge-count">0 / 0 (Total: 0)</span>
         <button id="btnShowOrig" class="btn-eye" onclick="toggleShowOrig(event)">👁 Arată și Cuvântul</button>
+                <button class="btn-eye" onclick="openSynonymsModal(event)" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0;">📖 Sinonime</button>
+        
         <button class="btn-speak" onclick="speakCurrent(event)" title="Ascultă pronunția">🔊</button>
       </div>
 
@@ -1349,5 +1351,119 @@ function renderAllWordsList() {
   box.innerHTML = list.map((c, idx) => '<div class="search-item"><div><strong>' + (idx + 1) + '. ' + escapeHtml(c.en) + '</strong> ' + (c.phon ? '<span style="color:#64748b;font-size:12px;">' + escapeHtml(c.phon) + '</span>' : '') + '<div style="color:#64748b;font-size:13px;">' + escapeHtml(c.ro) + '</div></div><div class="search-item-actions"><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText(\'' + escapeHtml(c.en).replace(/'/g, "\\'") + '\', \'en-US\')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal(\'allWordsModal\'); openEditModal(' + c.id + ')">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(' + c.id + '); renderAllWordsList();">✕</button></div></div>').join("");
 }
 </script>
+    <div id="synonymsModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('synonymsModal')">
+    <div class="modal-card" style="max-height:82vh;display:flex;flex-direction:column;">
+      <div class="modal-header">
+        <h3 style="margin:0;">📖 Sinonime (<span id="synLangBadge">RO</span>)</h3>
+        <button class="modal-close" onclick="closeModal('synonymsModal')">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <input type="text" id="synInput" placeholder="Cuvânt..." onkeydown="if(event.key==='Enter') runSynonymLookup()" style="flex:1;">
+        <button id="synSwitchBtn" class="btn-sm btn-reset" onclick="switchSynLang()">RO ⇄ EN</button>
+        <button class="btn-primary" onclick="runSynonymLookup()" style="padding:8px 12px;">🔍</button>
+      </div>
+      <div id="synResultsBox" style="overflow-y:auto;flex:1;font-size:14px;line-height:1.5;color:#1e293b;"></div>
+    </div>
+  </div>
+
+<script>
+  let activeSynLang = 'ro';
+  const P_HTTPS = ['h','t','t','p','s',':','/','/'].join('');
+
+  function openSynonymsModal(e) {
+    if (e) e.stopPropagation();
+    let word = '';
+    const fromLang = document.getElementById('fromLang').value;
+    if (queue && queue.length > 0) {
+      const cur = queue[0];
+      if (!isFlipped) {
+        word = fromLang === 'en' ? cur.en : cur.ro;
+        activeSynLang = fromLang;
+      } else {
+        word = fromLang === 'en' ? cur.ro : cur.en;
+        activeSynLang = fromLang === 'en' ? 'ro' : 'en';
+      }
+    }
+    const clean = (word || '').split(/[,;\/(]/)[0].trim();
+    document.getElementById('synInput').value = clean;
+    document.getElementById('synLangBadge').textContent = activeSynLang.toUpperCase();
+    document.getElementById('synonymsModal').style.display = 'flex';
+    if (clean) runSynonymLookup();
+    else document.getElementById('synResultsBox').innerHTML = '<div style="color:#64748b;">Scrie un cuvânt și apasă 🔍.</div>';
+  }
+
+  function switchSynLang() {
+    activeSynLang = activeSynLang === 'ro' ? 'en' : 'ro';
+    document.getElementById('synLangBadge').textContent = activeSynLang.toUpperCase();
+    runSynonymLookup();
+  }
+
+  async function runSynonymLookup() {
+    const raw = document.getElementById('synInput').value.trim();
+    const box = document.getElementById('synResultsBox');
+    if (!raw) return;
+    const word = raw.split(/\s+/)[0].toLowerCase();
+    box.innerHTML = '<div style="color:#64748b;">Se caută sinonime pentru <b>' + escapeHtml(word) + '</b>...</div>';
+
+    if (activeSynLang === 'en') {
+      try {
+        const uDm = P_HTTPS + 'api.datamuse' + '.com/words?rel_syn=' + encodeURIComponent(word) + '&max=25';
+        const uDi = P_HTTPS + 'api.dictionaryapi' + '.dev/api/v2/entries/en/' + encodeURIComponent(word);
+        const [dm, dict] = await Promise.all([
+          fetch(uDm).then(r => r.json()).catch(() => []),
+          fetch(uDi).then(r => r.ok ? r.json() : []).catch(() => [])
+        ]);
+        const set = new Set();
+        (dm || []).forEach(x => { if (x.word) set.add(x.word); });
+        let defHtml = '';
+        if (Array.isArray(dict) && dict[0] && dict[0].meanings) {
+          dict[0].meanings.slice(0, 2).forEach(m => {
+            (m.synonyms || []).forEach(s => set.add(s));
+            if (m.definitions && m.definitions[0]) {
+              defHtml += '<div style="margin-top:8px;padding:8px;background:#f8fafc;border-radius:8px;font-size:13px;"><b>' + escapeHtml(m.partOfSpeech) + ':</b> ' + escapeHtml(m.definitions[0].definition) + '</div>';
+            }
+          });
+        }
+        const list = Array.from(set);
+        if (!list.length) {
+          box.innerHTML = '<div>Nu s-au găsit sinonime în engleză pentru <b>' + escapeHtml(word) + '</b>.</div>' + defHtml;
+          return;
+        }
+        box.innerHTML = '<div style="font-size:12px;color:#64748b;margin-bottom:6px;">Atinge un cuvânt pentru copiere:</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
+          list.map(s => '<button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + escapeHtml(s).replace(/'/g, "\\'") + '\');this.textContent=\'✓ ' + escapeHtml(s).replace(/'/g, "\\'") + '\'" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;">' + escapeHtml(s) + '</button>').join('') +
+          '</div>' + defHtml;
+      } catch (e) {
+        box.innerHTML = '<div style="color:#dc2626;">Eroare la încărcarea dicționarului EN.</div>';
+      }
+    } else {
+      const dexUrl = P_HTTPS + 'dexonline' + '.ro/definitie/' + encodeURIComponent(word) + '/sinonime';
+      try {
+        const wUrl = P_HTTPS + 'ro.wiktionary' + '.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=' + encodeURIComponent(word) + '&format=json&origin=*';
+        const wRes = await fetch(wUrl).then(r => r.json());
+        const pages = wRes?.query?.pages ? Object.values(wRes.query.pages) : [];
+        const ext = pages[0]?.extract || '';
+        const m = ext.match(/Sinonime\s*:?\s*([^\n]+)/i);
+        let chipsHtml = '';
+        if (m && m[1]) {
+          const items = m[1].split(/[,;]/).map(s => s.replace(/\[.*?\]/g, '').trim()).filter(Boolean);
+          if (items.length) {
+            chipsHtml = '<div style="font-size:12px;color:#64748b;margin-bottom:6px;">Sinonime găsite (atinge pentru copiere):</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
+              items.map(s => '<button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + escapeHtml(s).replace(/'/g, "\\'") + '\');this.textContent=\'✓ ' + escapeHtml(s).replace(/'/g, "\\'") + '\'" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;">' + escapeHtml(s) + '</button>').join('') +
+              '</div>';
+          }
+        }
+        const shortTxt = ext ? escapeHtml(ext.slice(0, 350)).replace(/\n+/g, '<br>') + (ext.length > 350 ? '...' : '') : 'Apasă butonul verde de mai jos pentru toate sinonimele din Dicționarul de Sinonime (dexonline.ro).';
+        box.innerHTML = chipsHtml +
+          '<div style="padding:8px;background:#f8fafc;border-radius:8px;font-size:13px;margin-bottom:10px;">' + shortTxt + '</div>' +
+          '<a href="' + dexUrl + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:11px;border-radius:10px;font-weight:700;">🌐 Vezi pe dexonline.ro (Sinonime)</a>';
+      } catch (e) {
+        box.innerHTML = '<a href="' + dexUrl + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:11px;border-radius:10px;font-weight:700;">🌐 Vezi pe dexonline.ro (Sinonime)</a>';
+      }
+    }
+  }
+</script>
+  
 </body>
 </html>
