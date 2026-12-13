@@ -1712,11 +1712,13 @@ apple - măr"></textarea>
   // 1. Stiluri pentru spațiul sub ceasul telefonului, bara de sus pe un rând, cardul ca în poza ta și scroll în Sinonime
   const customUiStyle = document.createElement('style');
   customUiStyle.textContent = `
-    body { padding-top: max(36px, env(safe-area-inset-top, 36px)) !important; }
-    .top-bar { flex-wrap: nowrap !important; gap: 4px !important; }
-    .scores { gap: 8px !important; font-size: 13px !important; white-space: nowrap !important; }
-    .top-actions { flex-wrap: nowrap !important; gap: 4px !important; }
+    html, body { overflow-x: hidden !important; width: 100% !important; padding-top: max(36px, env(safe-area-inset-top, 36px)) !important; }
+    .top-bar { display: flex !important; justify-content: space-between !important; align-items: flex-start !important; flex-wrap: nowrap !important; gap: 6px !important; }
+    .scores { gap: 8px !important; font-size: 13px !important; white-space: nowrap !important; padding-top: 4px !important; }
+    .top-actions { display: grid !important; grid-template-columns: repeat(3, auto) !important; justify-items: end !important; gap: 5px !important; }
     .top-actions .btn-sm { padding: 5px 7px !important; font-size: 11px !important; white-space: nowrap !important; }
+    .top-actions button[onclick*="fixAllParenthesesToPhon"] { grid-column: 3 !important; }
+
 
     /* Card header exact ca în poza ta */
     .card-header {
