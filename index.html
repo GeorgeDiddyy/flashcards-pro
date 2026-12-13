@@ -131,8 +131,8 @@
 
   <div class="box top-bar">
     <div class="scores">
-      <span class="score-ok">✓ Știute: <span id="sessionOk">0</span></span>
-      <span class="score-err">✕ Greșite: <span id="sessionErr">0</span></span>
+      <span class="score-err">✕ <span id="sessionErr">0</span></span>
+      <span class="score-ok">✓ <span id="sessionOk">0</span></span>
     </div>
     <div class="top-actions">
       <button id="btnAutoAudio" class="btn-sm btn-auto-off" onclick="toggleAutoAudio()">🔇 Auto OFF</button>
@@ -140,6 +140,7 @@
       <button class="btn-sm btn-reset" onclick="resetSessionScore()">Resetează</button>
     </div>
   </div>
+
 
   <div class="box">
     <div id="flashcard" class="flashcard" onclick="flipCard()">
@@ -167,10 +168,11 @@
 
     <div class="eval-row">
       <button id="btnUndo" class="btn-eval btn-undo" onclick="undoLastAction()" title="Înapoi la cardul anterior" disabled>↩</button>
-      <button class="btn-eval btn-wrong" onclick="markCard(false)">✕ Am greșit (revine la 5)</button>
-      <button class="btn-eval btn-right" onclick="markCard(true)">✓ Am știut</button>
+      <button class="btn-eval btn-wrong" onclick="markCard(false)" style="font-size:22px;">✕</button>
+      <button class="btn-eval btn-right" onclick="markCard(true)" style="font-size:22px;">✓</button>
       <button class="btn-eval btn-del-card" onclick="deleteCurrentCard()" title="Șterge definitiv din bază">✕</button>
     </div>
+
 
     <div class="mode-row">
       <select id="modeSelect" onchange="changeMode()">
@@ -268,17 +270,20 @@ apple - măr"></textarea>
       </div>
       <div class="stat-grid">
         <div class="stat-box">
-          <div class="stat-title">Azi</div>
+          <div class="stat-title">Ziua</div>
+          <input type="date" id="statDayPicker" onchange="renderSelectedStats()" style="width:100%;font-size:11px;padding:4px 2px;margin:4px 0 6px 0;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);">
           <div class="stat-ok">✓ <span id="statDayOk">0</span></div>
           <div class="stat-err">✕ <span id="statDayErr">0</span></div>
         </div>
         <div class="stat-box">
-          <div class="stat-title">Luna aceasta</div>
+          <div class="stat-title">Luna</div>
+          <select id="statMonthPicker" onchange="renderSelectedStats()" style="width:100%;min-width:0;font-size:11px;padding:4px 2px;margin:4px 0 6px 0;border:1px solid var(--border);border-radius:6px;"></select>
           <div class="stat-ok">✓ <span id="statMonthOk">0</span></div>
           <div class="stat-err">✕ <span id="statMonthErr">0</span></div>
         </div>
         <div class="stat-box">
-          <div class="stat-title">Anul acesta</div>
+          <div class="stat-title">Anul</div>
+          <select id="statYearPicker" onchange="renderSelectedStats()" style="width:100%;min-width:0;font-size:11px;padding:4px 2px;margin:4px 0 6px 0;border:1px solid var(--border);border-radius:6px;"></select>
           <div class="stat-ok">✓ <span id="statYearOk">0</span></div>
           <div class="stat-err">✕ <span id="statYearErr">0</span></div>
         </div>
@@ -286,6 +291,7 @@ apple - măr"></textarea>
       <button class="btn-danger-full" onclick="resetAllStats()">🗑 Resetează toate statisticile</button>
     </div>
   </div>
+  
 
   <div id="editModal" class="modal-backdrop">
     <div class="modal-card">
@@ -1302,15 +1308,65 @@ function loadDatabase() {
   function openStatsModal() {
     const stats = loadStats();
     const now = new Date();
-    const yyyy = String(now.getFullYear());
-    const ym = `${yyyy}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const ymd = `${ym}-${String(now.getDate()).padStart(2, '0')}`;
+    const curY = String(now.getFullYear());
+    const curM = String(now.getMonth() + 1).padStart(2, '0');
+    const curD = String(now.getDate()).padStart(2, '0');
+    const todayStr = `${curY}-${curM}-${curD}`;
+
+    const dayInp = document.getElementById('statDayPicker');
+    if (dayInp && !dayInp.value) dayInp.value = todayStr;
+
+    const monthsRo = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie'];
+    const mSel = document.getElementById('statMonthPicker');
+    if (mSel && mSel.options.length === 0) {
+      monthsRo.forEach((name, idx) => {
+        const val = String(idx + 1).padStart(2, '0');
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = name;
+        if (val === curM) opt.selected = true;
+        mSel.appendChild(opt);
+      });
+    }
+
+    const yearsSet = new Set([curY]);
+    for (let k in stats) {
+      if (k && k.length >= 4) yearsSet.add(k.slice(0, 4));
+    }
+    const ySel = document.getElementById('statYearPicker');
+    if (ySel) {
+      const prevY = ySel.value || curY;
+      ySel.innerHTML = '';
+      Array.from(yearsSet).sort().reverse().forEach(yr => {
+        const opt = document.createElement('option');
+        opt.value = yr;
+        opt.textContent = yr;
+        if (yr === prevY) opt.selected = true;
+        ySel.appendChild(opt);
+      });
+    }
+
+    renderSelectedStats();
+    document.getElementById('statsModal').style.display = 'flex';
+  }
+
+  function renderSelectedStats() {
+    const stats = loadStats();
+    const now = new Date();
+    const curY = String(now.getFullYear());
+    const curM = String(now.getMonth() + 1).padStart(2, '0');
+    const curD = String(now.getDate()).padStart(2, '0');
+
+    const selDay = (document.getElementById('statDayPicker') || {}).value || `${curY}-${curM}-${curD}`;
+    const selMonth = (document.getElementById('statMonthPicker') || {}).value || curM;
+    const selYear = (document.getElementById('statYearPicker') || {}).value || curY;
+    const ymPrefix = `${selYear}-${selMonth}`;
 
     let dOk = 0, dErr = 0, mOk = 0, mErr = 0, yOk = 0, yErr = 0;
     for (let k in stats) {
-      if (k === ymd) { dOk += stats[k].ok; dErr += stats[k].err; }
-      if (k.startsWith(ym)) { mOk += stats[k].ok; mErr += stats[k].err; }
-      if (k.startsWith(yyyy)) { yOk += stats[k].ok; yErr += stats[k].err; }
+      if (k === selDay) { dOk += stats[k].ok || 0; dErr += stats[k].err || 0; }
+      if (k.startsWith(ymPrefix)) { mOk += stats[k].ok || 0; mErr += stats[k].err || 0; }
+      if (k.startsWith(selYear)) { yOk += stats[k].ok || 0; yErr += stats[k].err || 0; }
     }
 
     document.getElementById('statDayOk').textContent = dOk;
@@ -1319,7 +1375,6 @@ function loadDatabase() {
     document.getElementById('statMonthErr').textContent = mErr;
     document.getElementById('statYearOk').textContent = yOk;
     document.getElementById('statYearErr').textContent = yErr;
-    document.getElementById('statsModal').style.display = 'flex';
   }
 
   function resetAllStats() {
@@ -1328,7 +1383,7 @@ function loadDatabase() {
       openStatsModal();
     }
   }
-
+  
   // Init
   loadDatabase();
   rebuildQueue();
