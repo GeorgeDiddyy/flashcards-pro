@@ -1707,6 +1707,202 @@ apple - măr"></textarea>
   
   
 </script>
+ <script>
+(function(){
+  // 1. Stiluri pentru spațiul sub ceasul telefonului, bara de sus pe un rând, cardul ca în poza ta și scroll în Sinonime
+  const customUiStyle = document.createElement('style');
+  customUiStyle.textContent = `
+    body { padding-top: max(36px, env(safe-area-inset-top, 36px)) !important; }
+    .top-bar { flex-wrap: nowrap !important; gap: 4px !important; }
+    .scores { gap: 8px !important; font-size: 13px !important; white-space: nowrap !important; }
+    .top-actions { flex-wrap: nowrap !important; gap: 4px !important; }
+    .top-actions .btn-sm { padding: 5px 7px !important; font-size: 11px !important; white-space: nowrap !important; }
+
+    /* Card header exact ca în poza ta */
+    .card-header {
+      display: grid !important;
+      grid-template-columns: auto 1fr auto !important;
+      align-items: start !important;
+      gap: 6px !important;
+    }
+    .card-header-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .card-header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .card-header-icons {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    #btnShowOrig {
+      font-size: 11px !important;
+      padding: 4px 9px !important;
+      white-space: nowrap !important;
+    }
+    #synResultsBox {
+      overflow-y: auto !important;
+      max-height: 58vh !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    .syn-article-scroll {
+      max-height: 220px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+  `;
+  document.head.appendChild(customUiStyle);
+
+  // 2. Rearanjează elementele din header-ul cardului exact ca în poza editată de tine
+  const header = document.querySelector('.card-header');
+  if (header) {
+    const counter = document.getElementById('cardCounter');
+    const btnShowOrig = document.getElementById('btnShowOrig');
+    const btnWrite = document.getElementById('btnWriteMode');
+    const btnSyn = header.querySelector('button[onclick*="openSynonymsModal"]');
+    const btnFav = document.getElementById('btnFavCard');
+    const btnEx = document.getElementById('btnExCard');
+    const btnSpeak = header.querySelector('button[onclick*="speakCurrent"]');
+
+    const centerCol = document.createElement('div');
+    centerCol.className = 'card-header-center';
+    if (btnWrite) centerCol.appendChild(btnWrite);
+    if (btnSyn) centerCol.appendChild(btnSyn);
+
+    const rightCol = document.createElement('div');
+    rightCol.className = 'card-header-right';
+    const iconsRow = document.createElement('div');
+    iconsRow.className = 'card-header-icons';
+    if (btnFav) iconsRow.appendChild(btnFav);
+    if (btnEx) iconsRow.appendChild(btnEx);
+    if (btnSpeak) iconsRow.appendChild(btnSpeak);
+    rightCol.appendChild(iconsRow);
+    if (btnShowOrig) rightCol.appendChild(btnShowOrig);
+
+    header.innerHTML = '';
+    if (counter) header.appendChild(counter);
+    header.appendChild(centerCol);
+    header.appendChild(rightCol);
+  }
+
+  // 3. Afișează contorul scurt "9138/9138" exact ca în poza ta
+  const _origRenderCard = renderCurrentCard;
+  renderCurrentCard = function() {
+    _origRenderCard();
+    const counterEl = document.getElementById('cardCounter');
+    if (counterEl && typeof getFilteredPool === 'function') {
+      const totalBase = getFilteredPool().length;
+      counterEl.textContent = `${queue.length}/${totalBase}`;
+    }
+  };
+  renderCurrentCard();
+
+  // 4. Scroll complet în Sinonime + butonul dex.ro cu iconița roșie din poza ta
+  const dexRoIconSvg = `
+    <svg width="24" height="24" viewBox="0 0 100 100" style="flex-shrink:0;">
+      <circle cx="50" cy="50" r="46" fill="#d91e2a"/>
+      <path d="M 73 73 A 33 33 0 1 1 78 65" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+      <line x1="68" y1="68" x2="84" y2="84" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+      <text x="48" y="57" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="25">DEX</text>
+    </svg>
+  `;
+
+  runSynonymLookup = async function(autoDetect) {
+    const raw = document.getElementById('synInput').value.trim();
+    const box = document.getElementById('synResultsBox');
+    if (!raw) return;
+    const word = raw.split(/\s+/)[0].toLowerCase();
+    if (autoDetect) {
+      if ((typeof detectRomanian === 'function' && detectRomanian(word)) || /(?:[ăâîșț]|ru$|lu$|tu$|că$|re$|le$|ul$|ea$|esc$|ează$|ăsc$|abil$|ibil$)/i.test(word)) {
+        activeSynLang = 'ro';
+      } else if (cards && cards.some(c => c.ro && c.ro.toLowerCase().split(/[,;\/(]/)[0].trim() === word)) {
+        activeSynLang = 'ro';
+      } else if (cards && cards.some(c => c.en && c.en.toLowerCase().split(/[,;\/(]/)[0].trim() === word)) {
+        activeSynLang = 'en';
+      }
+      document.getElementById('synLangBadge').textContent = activeSynLang.toUpperCase();
+    }
+
+    box.innerHTML = '<div style="color:#64748b;">Se caută sinonime pentru <b>' + escapeHtml(word) + '</b>...</div>';
+
+    if (activeSynLang === 'en') {
+      try {
+        const uDm = P_HTTPS + 'api.datamuse' + '.com/words?rel_syn=' + encodeURIComponent(word) + '&max=25';
+        const uDi = P_HTTPS + 'api.dictionaryapi' + '.dev/api/v2/entries/en/' + encodeURIComponent(word);
+        const [dm, dict] = await Promise.all([
+          fetch(uDm).then(r => r.json()).catch(() => []),
+          fetch(uDi).then(r => r.ok ? r.json() : []).catch(() => [])
+        ]);
+        const set = new Set();
+        (dm || []).forEach(x => { if (x.word) set.add(x.word); });
+        let defHtml = '';
+        if (Array.isArray(dict) && dict[0] && dict[0].meanings) {
+          dict[0].meanings.forEach(m => {
+            (m.synonyms || []).forEach(s => set.add(s));
+            if (m.definitions && m.definitions[0]) {
+              defHtml += '<div style="margin-top:8px;padding:8px;background:#f8fafc;border-radius:8px;font-size:13px;"><b>' + escapeHtml(m.partOfSpeech) + ':</b> ' + escapeHtml(m.definitions[0].definition) + '</div>';
+            }
+          });
+        }
+        const list = Array.from(set);
+        if (!list.length) {
+          box.innerHTML = '<div>Nu s-au găsit sinonime în engleză pentru <b>' + escapeHtml(word) + '</b>.</div>' + defHtml;
+          return;
+        }
+        box.innerHTML = '<div style="font-size:12px;color:#64748b;margin-bottom:6px;">Atinge un cuvânt pentru copiere:</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
+          list.map(s => '<button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + escapeHtml(s).replace(/'/g, "\\'") + '\');this.textContent=\'✓ ' + escapeHtml(s).replace(/'/g, "\\'") + '\'" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;">' + escapeHtml(s) + '</button>').join('') +
+          '</div>' + defHtml;
+      } catch (e) {
+        box.innerHTML = '<div style="color:#dc2626;">Eroare la încărcarea dicționarului EN.</div>';
+      }
+    } else {
+      const dexOnlineUrl = P_HTTPS + 'dexonline' + '.ro/definitie-sinonime/' + encodeURIComponent(word);
+      const dexRoUrl = P_HTTPS + 'dex' + '.ro/' + encodeURIComponent(word);
+      const dexRoBtnHtml = '<a href="' + dexRoUrl + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#ffffff;color:#b91c1c;border:2px solid #dc2626;text-decoration:none;padding:9px;border-radius:10px;font-weight:800;margin-bottom:8px;">' + dexRoIconSvg + '<span>Vezi pe dex.ro</span></a>';
+      const dexOnlineBtnHtml = '<a href="' + dexOnlineUrl + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:11px;border-radius:10px;font-weight:700;">🌐 Vezi pe dexonline.ro (Sinonime)</a>';
+
+      try {
+        const wUrl = P_HTTPS + 'ro.wiktionary' + '.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=' + encodeURIComponent(word) + '&format=json&origin=*';
+        const wRes = await fetch(wUrl).then(r => r.json());
+        const pages = wRes?.query?.pages ? Object.values(wRes.query.pages) : [];
+        const ext = pages[0]?.extract || '';
+        const m = ext.match(/Sinonime\s*:?\s*([^\n]+)/i);
+        let chipsHtml = '';
+        if (m && m[1]) {
+          const items = m[1].split(/[,;]/).map(s => s.replace(/\[.*?\]/g, '').trim()).filter(Boolean);
+          if (items.length) {
+            chipsHtml = '<div style="font-size:12px;color:#64748b;margin-bottom:6px;">Sinonime găsite (atinge pentru copiere):</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
+              items.map(s => '<button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + escapeHtml(s).replace(/'/g, "\\'") + '\');this.textContent=\'✓ ' + escapeHtml(s).replace(/'/g, "\\'") + '\'" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;">' + escapeHtml(s) + '</button>').join('') +
+              '</div>';
+          }
+        }
+        const fullTxt = ext ? escapeHtml(ext).replace(/\n+/g, '<br>') : 'Apasă butoanele de mai jos pentru definiții și sinonime.';
+        box.innerHTML = chipsHtml +
+          '<div class="syn-article-scroll">' + fullTxt + '</div>' +
+          dexRoBtnHtml + dexOnlineBtnHtml;
+      } catch (e) {
+        box.innerHTML = dexRoBtnHtml + dexOnlineBtnHtml;
+      }
+    }
+  };
+})();
+ </script>
   
 </body>
 </html>
