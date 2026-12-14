@@ -2274,6 +2274,18 @@ apple - măr"></textarea>
       }
     } catch(e) { const ph = document.getElementById('dictOnlinePlaceholder'); if (ph) ph.textContent = ''; }
   };
+    window.receiveSelectedWord = function(txt) {
+    const clean = String(txt || '').trim();
+    if (!clean) return;
+    const inp = document.getElementById('dictModuleInput');
+    const box = document.getElementById('dictModuleBox');
+    if (inp) {
+      inp.value = clean;
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      runFullDictSearch();
+    }
+  };
+  
 })();
 </script>
 
