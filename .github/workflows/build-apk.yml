@@ -52,6 +52,52 @@ jobs:
           idx = s.rfind("}")
           open(p, "w").write(s[:idx] + hook + "\n}")
           ' "$M"
+      - name: Build Full Offline Dictionary
+        run: |
+          B="https://raw.""githubusercontent.com"
+          curl -sL "$B/Vuizur/Wiktionary-Dictionaries/master/Romanian-English%20Wiktionary%20dictionary.tsv" -o /tmp/wikt.tsv || true
+          curl -sL "$B/open-dsl-dict/wikidict-dsl-en/master/data/ro-en_wikidict.dsl" -o /tmp/wikidict.dsl || true
+          curl -sL "$B/open-dsl-dict/wiktionary-dict/master/dsl/oneway/en-ro_wiktionary.dsl" -o /tmp/enro.dsl || true
+
+          python3 -c '
+          import json, re, os
+          entries = {}
+          def add(w, d):
+              w = re.sub(r"\s+", " ", w).strip()
+              d = re.sub(r"<[^>]+>", " ", d)
+              d = re.sub(r"\[/?[^\]]+\]", " ", d)
+              d = re.sub(r"\s+", " ", d).strip()
+              if len(w) < 2 or len(d) < 2 or len(w) > 80: return
+              k = w.lower()
+              if k not in entries:
+                  entries[k] = [w, d[:260]]
+              elif d.lower() not in entries[k][1].lower() and len(entries[k][1]) < 220:
+                  entries[k][1] += "; " + d[:120]
+
+          if os.path.exists("/tmp/wikt.tsv"):
+              with open("/tmp/wikt.tsv", encoding="utf-8", errors="ignore") as f:
+                  for line in f:
+                      parts = line.rstrip("\r\n").split("\t")
+                      if len(parts) >= 2:
+                          add(parts[0], parts[1].replace("\\n", " • "))
+
+          for fn in ["/tmp/enro.dsl", "/tmp/wikidict.dsl"]:
+              if os.path.exists(fn):
+                  cur_w = None
+                  with open(fn, encoding="utf-8", errors="ignore") as f:
+                      for line in f:
+                          s = line.rstrip("\r\n")
+                          if not s or s.startswith("#"): continue
+                          if not s[0].isspace():
+                              cur_w = s
+                          elif cur_w:
+                              add(cur_w, s)
+
+          out = list(entries.values())
+          with open("www/dictionar_complet.js", "w", encoding="utf-8") as out_f:
+              out_f.write("window.BUILTIN_FULL_DICT = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
+          print("Built dictionary entries:", len(out))
+          '
           
       - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
