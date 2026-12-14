@@ -2181,6 +2181,102 @@ apple - măr"></textarea>
   };
 })();
 </script>
+ <div class="box" id="dictModuleBox">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <h3 style="margin:0;">📚 Dicționar Offline & Online (<span id="dictCountBadge">0</span>)</h3>
+    <button class="btn-sm btn-reset" onclick="toggleDictImportPanel()">📥 Import Dicționar</button>
+  </div>
+  <div id="dictImportPanel" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px;">
+    <div style="font-size:12px;color:#475569;margin-bottom:6px;">Încarcă un fișier <b>.txt / .csv / .json</b> (format: <i>cuvânt - definiție/traducere</i>). Nu aglomerează cardurile!</div>
+    <input type="file" id="dictFileInput" accept=".txt,.csv,.json" onchange="importExternalDictFile(event)" style="margin-bottom:6px;">
+    <button class="btn-sm btn-danger-full" style="margin:0;" onclick="clearExternalDict()">🗑 Golește dicționarul importat</button>
+  </div>
+  <div class="search-wrap" style="margin-bottom:8px;">
+    <input type="text" id="dictModuleInput" placeholder="Caută în dicționar (RO / EN)..." onkeydown="if(event.key==='Enter') runFullDictSearch()">
+    <button class="btn-primary" style="margin-left:6px;padding:10px 14px;" onclick="runFullDictSearch()">🔍</button>
+  </div>
+  <div id="dictModuleResults" style="max-height:280px;overflow-y:auto;"></div>
+ </div>
+  <script>
+(function(){
+  const DICT_STORE_KEY = 'flashcards_pro_dict_v1';
+  let extDict = [];
+  try { extDict = JSON.parse(localStorage.getItem(DICT_STORE_KEY) || '[]'); } catch(e) { extDict = []; }
+  function updateDictBadge() { const b = document.getElementById('dictCountBadge'); if (b) b.textContent = extDict.length; }
+  updateDictBadge();
+  window.toggleDictImportPanel = function() { const p = document.getElementById('dictImportPanel'); if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
+  window.clearExternalDict = function() {
+    if (!extDict.length) { alert('Dicționarul separat este deja gol.'); return; }
+    if (confirm('Golești cele ' + extDict.length + ' intrări din dicționarul separat?')) {
+      extDict = []; localStorage.removeItem(DICT_STORE_KEY); updateDictBadge(); document.getElementById('dictModuleResults').innerHTML = '';
+    }
+  };
+  window.importExternalDictFile = function(ev) {
+    const file = ev.target.files && ev.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const txt = String(e.target.result || '').replace(/^\uFEFF/, '');
+      let added = 0; const existingSet = new Set(extDict.map(x => normStr(x.w) + '|' + normStr(x.d)));
+      if (file.name.toLowerCase().endsWith('.json')) {
+        try {
+          const obj = JSON.parse(txt);
+          if (Array.isArray(obj)) obj.forEach(it => { const w = String(it.word||it.en||it.term||'').trim(), d = String(it.def||it.ro||it.meaning||it.translation||'').trim(); if (w && d && !existingSet.has(normStr(w)+'|'+normStr(d))) { existingSet.add(normStr(w)+'|'+normStr(d)); extDict.push({w,d}); added++; } });
+          else if (obj && typeof obj === 'object') Object.keys(obj).forEach(k => { const w = k.trim(), d = String(obj[k]||'').trim(); if (w && d && !existingSet.has(normStr(w)+'|'+normStr(d))) { existingSet.add(normStr(w)+'|'+normStr(d)); extDict.push({w,d}); added++; } });
+        } catch(err) { alert('Fișier JSON invalid.'); return; }
+      } else {
+        txt.split(/\r?\n/).forEach(line => {
+          const l = line.trim(); if (!l) return;
+          let sep = l.indexOf(' - '); if (sep === -1) sep = l.indexOf(' – '); if (sep === -1) sep = l.indexOf('\t'); if (sep === -1) sep = l.indexOf(';'); if (sep === -1) sep = l.indexOf('=');
+          if (sep !== -1) { const w = l.slice(0, sep).trim(), d = l.slice(sep + (l[sep] === ' ' ? 3 : 1)).trim(); if (w && d && !existingSet.has(normStr(w)+'|'+normStr(d))) { existingSet.add(normStr(w)+'|'+normStr(d)); extDict.push({w,d}); added++; } }
+        });
+      }
+      try { localStorage.setItem(DICT_STORE_KEY, JSON.stringify(extDict)); updateDictBadge(); alert('✅ Importate ' + added + ' cuvinte! Total: ' + extDict.length); } catch(err) { alert('Spațiu local plin.'); }
+      ev.target.value = '';
+    };
+    reader.readAsText(file);
+  };
+
+    window.sendDictEntryToFlashcards = async function(word, def, btnEl) {
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳...'; }
+    const pair = normalizePair(word, def);
+    let enClean = (pair.en || '').split(/[,;\/]/)[0].trim();
+    let roFull = (pair.ro || '').trim();
+    if (!enClean || !roFull) { if (btnEl) { btnEl.disabled = false; btnEl.textContent = '➕ Învață'; } return; }
+    if (cardExists(enClean, roFull)) { if (btnEl) { btnEl.textContent = '✓ Există deja'; btnEl.style.background = '#e2e8f0'; btnEl.style.color = '#334155'; } return; }
+    if (!roFull.includes(',')) { const richRo = await tryGooglePair(enClean, 'en', 'ro'); if (richRo && richRo.includes(',')) roFull = richRo; }
+    const phon = await fetchPhoneticAPI(enClean) || pair.phon || '';
+    const nc = { id: Date.now(), en: enClean, ro: roFull, phon: phon, wrongCount: 0, fav: false, hardPerm: false };
+    cards.unshift(nc); if (!favOnlyMode) queue.unshift(nc);
+    saveDatabase(); renderCurrentCard();
+    if (btnEl) { btnEl.textContent = '✓ Adăugat'; btnEl.style.background = '#16a34a'; btnEl.style.color = '#fff'; }
+  };
+  window.runFullDictSearch = async function() {
+    const raw = document.getElementById('dictModuleInput').value.trim();
+    const box = document.getElementById('dictModuleResults');
+    if (!raw) { box.innerHTML = ''; return; }
+    const q = normStr(raw); let html = '';
+    extDict.filter(x => normStr(x.w).includes(q) || normStr(x.d).includes(q)).slice(0, 20).forEach(m => {
+      const al = cardExists(m.w, m.d);
+      html += '<div class="search-item" style="background:#f8fafc;border-radius:8px;margin-bottom:6px;padding:8px;"><div style="flex:1;"><b>' + escapeHtml(m.w) + '</b> <span style="font-size:11px;background:#e0e7ff;color:#3730a3;padding:2px 6px;border-radius:6px;">Offline</span><div style="font-size:13px;color:#334155;margin-top:2px;">' + escapeHtml(m.d) + '</div></div>' + (al ? '<span style="font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 8px;border-radius:8px;">✓ În Flashcards</span>' : '<button class="btn-sm" style="background:#2563eb;color:#fff;white-space:nowrap;" onclick="sendDictEntryToFlashcards(\'' + escapeHtml(m.w).replace(/'/g, "\\'") + '\', \'' + escapeHtml(m.d).replace(/'/g, "\\'") + '\', this)">➕ Învață</button>') + '</div>';
+    });
+    cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)).slice(0, 10).forEach(c => {
+      html += '<div class="search-item" style="background:#f0fdf4;border-radius:8px;margin-bottom:6px;padding:8px;"><div style="flex:1;"><b>' + escapeHtml(c.en) + '</b> ' + (c.phon ? '<span style="color:#64748b;font-size:12px;">(' + escapeHtml(c.phon) + ')</span>' : '') + ' <span style="font-size:11px;background:#dcfce7;color:#166534;padding:2px 6px;border-radius:6px;">Deja în Flashcards</span><div style="font-size:13px;color:#334155;margin-top:2px;">' + escapeHtml(c.ro) + '</div></div><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText(\'' + escapeHtml(c.en).replace(/'/g, "\\'") + '\', \'en-US\')">🔊</button></div>';
+    });
+    box.innerHTML = html + '<div id="dictOnlinePlaceholder" style="font-size:13px;color:#64748b;padding:6px;">⏳ Se caută online...</div>';
+    try {
+      const tr = await smartTranslateBidirectional(raw);
+      const ph = document.getElementById('dictOnlinePlaceholder');
+      if (ph) {
+        if (tr && tr.en && tr.ro) {
+          const al = cardExists(tr.en, tr.ro), wS = tr.lang === 'ro' ? tr.ro : tr.en, dS = tr.lang === 'ro' ? tr.en : tr.ro;
+          ph.outerHTML = '<div class="search-item" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;margin-top:4px;padding:8px;"><div style="flex:1;"><b>' + escapeHtml(wS) + '</b> <span style="font-size:11px;background:#dbeafe;color:#1e40af;padding:2px 6px;border-radius:6px;">Online</span><div style="font-size:13px;color:#0f172a;margin-top:2px;">' + escapeHtml(dS) + '</div></div>' + (al ? '<span style="font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 8px;border-radius:8px;">✓ În Flashcards</span>' : '<button class="btn-sm" style="background:#2563eb;color:#fff;white-space:nowrap;" onclick="sendDictEntryToFlashcards(\'' + escapeHtml(wS).replace(/'/g, "\\'") + '\', \'' + escapeHtml(dS).replace(/'/g, "\\'") + '\', this)">➕ Învață</button>') + '</div>';
+        } else ph.textContent = '';
+      }
+    } catch(e) { const ph = document.getElementById('dictOnlinePlaceholder'); if (ph) ph.textContent = ''; }
+  };
+})();
+</script>
+
   
 </body>
 </html>
