@@ -2181,13 +2181,19 @@ apple - măr"></textarea>
   };
 })();
 </script>
-
+<script src="dictionar_complet.js"></script>
+  
   <script>
 (function(){
   const DICT_STORE_KEY = 'flashcards_pro_dict_v1';
   let extDict = [];
   try { extDict = JSON.parse(localStorage.getItem(DICT_STORE_KEY) || '[]'); } catch(e) { extDict = []; }
   function updateDictBadge() { const b = document.getElementById('dictCountBadge'); if (b) b.textContent = extDict.length; }
+    if (Array.isArray(window.BUILTIN_FULL_DICT)) {
+    window.BUILTIN_FULL_DICT.forEach(pair => { if (pair && pair[0] && pair[1]) extDict.push({ w: pair[0], d: pair[1], builtin: true }); });
+    updateDictBadge();
+    }
+  
   updateDictBadge();
   window.toggleDictImportPanel = function() { const p = document.getElementById('dictImportPanel'); if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
   window.clearExternalDict = function() {
