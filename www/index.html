@@ -2188,7 +2188,8 @@ apple - măr"></textarea>
   const DICT_STORE_KEY = 'flashcards_pro_dict_v1';
   let extDict = [];
   try { extDict = JSON.parse(localStorage.getItem(DICT_STORE_KEY) || '[]'); } catch(e) { extDict = []; }
-  function updateDictBadge() { const b = document.getElementById('dictCountBadge'); if (b) b.textContent = extDict.length; }
+  function updateDictBadge() { const b = document.getElementById('dictCountBadge'); if (b) b.textContent = extDict.length.toLocaleString('ro-RO'); }
+
     if (Array.isArray(window.BUILTIN_FULL_DICT)) {
     window.BUILTIN_FULL_DICT.forEach(pair => { if (pair && pair[0] && pair[1]) extDict.push({ w: pair[0], d: pair[1], builtin: true }); });
     updateDictBadge();
@@ -2245,26 +2246,49 @@ apple - măr"></textarea>
     const raw = document.getElementById('dictModuleInput').value.trim();
     const box = document.getElementById('dictModuleResults');
     if (!raw) { box.innerHTML = ''; return; }
-    const q = normStr(raw); let html = '';
-    extDict.filter(x => normStr(x.w).includes(q) || normStr(x.d).includes(q)).slice(0, 20).forEach(m => {
-      const al = cardExists(m.w, m.d);
-      html += '<div class="search-item" style="background:#f8fafc;border-radius:8px;margin-bottom:6px;padding:8px;"><div style="flex:1;"><b>' + escapeHtml(m.w) + '</b> <span style="font-size:11px;background:#e0e7ff;color:#3730a3;padding:2px 6px;border-radius:6px;">Offline</span><div style="font-size:13px;color:#334155;margin-top:2px;">' + escapeHtml(m.d) + '</div></div>' + (al ? '<span style="font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 8px;border-radius:8px;">✓ În Flashcards</span>' : '<button class="btn-sm" style="background:#2563eb;color:#fff;white-space:nowrap;" onclick="sendDictEntryToFlashcards(\'' + escapeHtml(m.w).replace(/'/g, "\\'") + '\', \'' + escapeHtml(m.d).replace(/'/g, "\\'") + '\', this)">➕ Învață</button>') + '</div>';
-    });
-    cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)).slice(0, 10).forEach(c => {
+    const q = normStr(raw);
+    const cleanW = s => String(s || '').split('|')[0].trim();
+
+    const exact = [], starts = [], inWord = [], inDef = [];
+    for (let i = 0; i < extDict.length; i++) {
+      const x = extDict[i];
+      const w0 = cleanW(x.w), nw = normStr(w0), nd = normStr(x.d);
+      if (nw === q) { exact.push({ w: w0, d: x.d }); if (exact.length >= 5) break; }
+      else if (nw.startsWith(q)) { if (starts.length < 8) starts.push({ w: w0, d: x.d }); }
+      else if (nw.includes(q)) { if (inWord.length < 6) inWord.push({ w: w0, d: x.d }); }
+      else if (nd.includes(q)) { if (inDef.length < 6) inDef.push({ w: w0, d: x.d }); }
+    }
+    const dictMatches = exact.concat(starts, inWord, inDef).slice(0, 15);
+
+    const renderRow = (w, d, badge, bg, bBg, bCol) => {
+      const al = cardExists(w, d);
+      const safeW = escapeHtml(w).replace(/'/g, "\\'"), safeD = escapeHtml(d).replace(/'/g, "\\'");
+      return '<div class="search-item" style="background:' + bg + ';border-radius:8px;margin-bottom:6px;padding:8px;">' +
+        '<div style="flex:1;"><b>' + escapeHtml(w) + '</b> <span style="font-size:11px;background:' + bBg + ';color:' + bCol + ';padding:2px 6px;border-radius:6px;">' + badge + '</span>' +
+        '<div style="font-size:13px;color:#334155;margin-top:2px;">' + escapeHtml(d) + '</div></div>' +
+        '<button class="btn-icon" style="background:#eff6ff;color:#2563eb;margin-right:4px;" onclick="speakText(\'' + safeW + '\', \'en-US\')">🔊</button>' +
+        (al ? '<span style="font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 8px;border-radius:8px;">✓ În Flashcards</span>'
+            : '<button class="btn-sm" style="background:#2563eb;color:#fff;white-space:nowrap;" onclick="sendDictEntryToFlashcards(\'' + safeW + '\', \'' + safeD + '\', this)">➕ Învață</button>') +
+      '</div>';
+    };
+
+    let html = '<div id="dictOnlineTop"></div>';
+    dictMatches.forEach(m => { html += renderRow(m.w, m.d, 'Offline', '#f8fafc', '#e0e7ff', '#3730a3'); });
+    cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)).slice(0, 6).forEach(c => {
       html += '<div class="search-item" style="background:#f0fdf4;border-radius:8px;margin-bottom:6px;padding:8px;"><div style="flex:1;"><b>' + escapeHtml(c.en) + '</b> ' + (c.phon ? '<span style="color:#64748b;font-size:12px;">(' + escapeHtml(c.phon) + ')</span>' : '') + ' <span style="font-size:11px;background:#dcfce7;color:#166534;padding:2px 6px;border-radius:6px;">Deja în Flashcards</span><div style="font-size:13px;color:#334155;margin-top:2px;">' + escapeHtml(c.ro) + '</div></div><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText(\'' + escapeHtml(c.en).replace(/'/g, "\\'") + '\', \'en-US\')">🔊</button></div>';
     });
-    box.innerHTML = html + '<div id="dictOnlinePlaceholder" style="font-size:13px;color:#64748b;padding:6px;">⏳ Se caută online...</div>';
+    box.innerHTML = html;
+
     try {
       const tr = await smartTranslateBidirectional(raw);
-      const ph = document.getElementById('dictOnlinePlaceholder');
-      if (ph) {
-        if (tr && tr.en && tr.ro) {
-          const al = cardExists(tr.en, tr.ro), wS = tr.lang === 'ro' ? tr.ro : tr.en, dS = tr.lang === 'ro' ? tr.en : tr.ro;
-          ph.outerHTML = '<div class="search-item" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;margin-top:4px;padding:8px;"><div style="flex:1;"><b>' + escapeHtml(wS) + '</b> <span style="font-size:11px;background:#dbeafe;color:#1e40af;padding:2px 6px;border-radius:6px;">Online</span><div style="font-size:13px;color:#0f172a;margin-top:2px;">' + escapeHtml(dS) + '</div></div>' + (al ? '<span style="font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 8px;border-radius:8px;">✓ În Flashcards</span>' : '<button class="btn-sm" style="background:#2563eb;color:#fff;white-space:nowrap;" onclick="sendDictEntryToFlashcards(\'' + escapeHtml(wS).replace(/'/g, "\\'") + '\', \'' + escapeHtml(dS).replace(/'/g, "\\'") + '\', this)">➕ Învață</button>') + '</div>';
-        } else ph.textContent = '';
+      const top = document.getElementById('dictOnlineTop');
+      if (top && tr && tr.en && tr.ro) {
+        const wS = tr.lang === 'ro' ? tr.ro : tr.en, dS = tr.lang === 'ro' ? tr.en : tr.ro;
+        top.innerHTML = renderRow(wS, dS, 'Principal • Online', '#eff6ff', '#dbeafe', '#1e40af');
       }
-    } catch(e) { const ph = document.getElementById('dictOnlinePlaceholder'); if (ph) ph.textContent = ''; }
+    } catch(e) {}
   };
+                                                                                                  
     window.receiveSelectedWord = function(txt) {
     const clean = String(txt || '').trim();
     if (!clean) return;
