@@ -20,6 +20,39 @@ jobs:
         run: |
           M=$(find android/app/src/main/java -name "MainActivity.java")
           printf '%s\nimport android.content.ContentValues;\nimport android.net.Uri;\nimport android.os.*;\nimport android.provider.MediaStore;\nimport android.webkit.JavascriptInterface;\nimport com.getcapacitor.BridgeActivity;\nimport java.io.*;\nimport java.nio.charset.StandardCharsets;\npublic class MainActivity extends BridgeActivity {\n @Override public void onCreate(Bundle b) {\n  super.onCreate(b);\n  getBridge().getWebView().addJavascriptInterface(new Object() {\n   @JavascriptInterface public String saveToDownloads(String n, String c) {\n    try {\n     if (Build.VERSION.SDK_INT >= 29) {\n      ContentValues v = new ContentValues();\n      v.put(MediaStore.Downloads.DISPLAY_NAME, n);\n      v.put(MediaStore.Downloads.MIME_TYPE, "text/plain");\n      v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);\n      Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);\n      if (u != null) { try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(c.getBytes(StandardCharsets.UTF_8)); } return "Salvat în Downloads: " + n; }\n     }\n     File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), n);\n     try (FileOutputStream o = new FileOutputStream(f)) { o.write(c.getBytes(StandardCharsets.UTF_8)); }\n     return "Salvat în Downloads: " + n;\n    } catch (Exception e) { return "Eroare: " + e.getMessage(); }\n   }\n  }, "NativeDownloader");\n }\n}\n' "$(head -n 1 "$M")" > "$M"
+                - name: Text Selection Menu
+        run: |
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          tag = "<intent-filter><action android:name=\"android.intent.action.PROCESS_TEXT\"/><category android:name=\"android.intent.category.DEFAULT\"/><data android:mimeType=\"text/plain\"/></intent-filter></activity>"
+          open(p, "w").write(s.replace("</activity>", tag, 1))
+          '
+          M=$(find android/app/src/main/java -name "MainActivity.java")
+          python3 -c '
+          import sys
+          p = sys.argv[1]
+          s = open(p).read()
+          s = s.replace("import android.os.*;", "import android.os.*;\nimport android.content.Intent;")
+          hook = """
+            @Override public void onResume() {
+              super.onResume();
+              Intent it = getIntent();
+              if (it != null && Intent.ACTION_PROCESS_TEXT.equals(it.getAction())) {
+                CharSequence cs = it.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
+                if (cs != null) {
+                  String txt = cs.toString().trim().replace("\\\\", "\\\\\\\\").replace("\x27", "\\\\\x27").replace("\\n", " ");
+                  it.setAction(Intent.ACTION_MAIN);
+                  getBridge().getWebView().postDelayed(() -> getBridge().getWebView().evaluateJavascript("if(window.receiveSelectedWord)window.receiveSelectedWord(\x27" + txt + "\x27);", null), 700);
+                }
+              }
+            }
+            @Override public void onNewIntent(Intent it) { super.onNewIntent(it); setIntent(it); }
+          """
+          idx = s.rfind("}")
+          open(p, "w").write(s[:idx] + hook + "\n}")
+          ' "$M"
+          
       - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: FlashcardsPro-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
