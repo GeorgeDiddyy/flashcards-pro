@@ -1955,7 +1955,7 @@ apple - măr"></textarea>
       const dexOnlineBtnHtml = '<a href="' + dexOnlineUrl + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:11px;border-radius:10px;font-weight:700;">🌐 Vezi pe dexonline.ro (Sinonime)</a>';
             const customTpl = localStorage.getItem('fp_custom_dict_url') || 'https://reverso.net{q}';
       const customLabel = localStorage.getItem('fp_custom_dict_name') || '🔍 Site Personalizat';
-      const customUrl = customTpl.includes('{q}') ? customTpl.replace(/\{q\}/g, encWord) : (customTpl + encWord);
+      const customUrl = customTpl.includes('{q}') ? customTpl.replace(/\{q\}/g, encodeURIComponent(word)) : (customTpl + encodeURIComponent(word));
       const customBtnHtml = '<div style="display:flex;gap:6px;margin-top:8px;">' +
         '<a href="' + customUrl + '" target="_blank" rel="noopener noreferrer" ' +
         'style="flex:1;display:block;text-align:center;background:#0f766e;color:#fff;padding:10px 12px;border-radius:10px;text-decoration:none;font-weight:700;font-size:13px;">' +
