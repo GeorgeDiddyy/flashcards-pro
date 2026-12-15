@@ -1030,11 +1030,17 @@ apple - măr"></textarea>
     }
   }
 
-  function cardExists(en, ro) {
-    const eLow = normStr(en);
-    const rLow = normStr(ro);
-    return cards.some(c => normStr(c.en) === eLow || normStr(c.ro) === rLow);
+    function cardExists(en, ro) {
+    const splitTerms = s => String(s || '').split(/[,;\/]/).map(x => normStr(x)).filter(Boolean);
+    const enTerms = splitTerms(en);
+    const roTerms = splitTerms(ro);
+    return cards.some(c => {
+      const cEn = splitTerms(c.en);
+      const cRo = splitTerms(c.ro);
+      return enTerms.some(t => cEn.includes(t)) || roTerms.some(t => cRo.includes(t));
+    });
   }
+
 
   async function processLineItem(line, skipNet) {
     const cleanLine = line.trim();
