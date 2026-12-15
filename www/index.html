@@ -2792,6 +2792,24 @@ apple - măr"></textarea>
   };
 })();
   </script>
+ <script>
+(function(){
+  window.sendDictEntryToFlashcards = async function(word, def, btnEl) {
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳...'; }
+    const pair = normalizePair(word, def);
+    let enFull = (pair.en || '').trim();
+    let roFull = (pair.ro || '').trim();
+    if (!enFull || !roFull) { if (btnEl) { btnEl.disabled = false; btnEl.textContent = '➕ Învață'; } return; }
+    if (cardExists(enFull, roFull)) { if (btnEl) { btnEl.textContent = '✓ Există deja'; btnEl.style.background = '#e2e8f0'; btnEl.style.color = '#334155'; } return; }
+    const firstWord = enFull.split(/[,;\/]/)[0].trim();
+    const phon = await fetchPhoneticAPI(firstWord) || pair.phon || '';
+    const nc = { id: Date.now(), en: enFull, ro: roFull, phon: phon, wrongCount: 0, fav: false, hardPerm: false };
+    cards.unshift(nc); if (!favOnlyMode) queue.unshift(nc);
+    saveDatabase(); renderCurrentCard();
+    if (btnEl) { btnEl.textContent = '✓ Adăugat'; btnEl.style.background = '#16a34a'; btnEl.style.color = '#fff'; }
+  };
+})();
+ </script>
   
 </body>
 </html>
