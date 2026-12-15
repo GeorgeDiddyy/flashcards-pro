@@ -2403,6 +2403,59 @@ apple - măr"></textarea>
   syncWebBtnLabel();
 })();
  </script>
+ <script>
+(function(){
+  const normEn = s => normStr(String(s || '').replace(/\([^)]*\)/g, '').trim());
+
+  // 1. Orice cuvânt englezesc identic este considerat duplicat, indiferent de traducerea în română
+  window.cardExists = function(en, ro) {
+    const splitTerms = s => String(s || '').replace(/\([^)]*\)/g, '').split(/[,;\/]/).map(x => normStr(x)).filter(Boolean);
+    const enTerms = splitTerms(en);
+    if (!enTerms.length) return false;
+    return cards.some(c => {
+      const cEn = splitTerms(c.en);
+      return enTerms.some(t => cEn.includes(t));
+    });
+  };
+
+  // 2. Curăță dublurile deja existente (păstrează un singur card per cuvânt EN și unește traducerile RO)
+  function deduplicateByEnglish() {
+    if (typeof cards === 'undefined' || !Array.isArray(cards) || !cards.length) return;
+    const seen = new Map();
+    const unique = [];
+    let changed = false;
+
+    cards.forEach(c => {
+      const key = normEn(c.en);
+      if (!key) { unique.push(c); return; }
+      if (!seen.has(key)) {
+        seen.set(key, c);
+        unique.push(c);
+      } else {
+        changed = true;
+        const orig = seen.get(key);
+        const rOrig = normStr(orig.ro);
+        const rNew = String(c.ro || '').trim();
+        if (rNew && !rOrig.includes(normStr(rNew))) {
+          orig.ro = orig.ro ? (orig.ro + ', ' + rNew) : rNew;
+        }
+        if (!orig.phon && c.phon) orig.phon = c.phon;
+      }
+    });
+
+    if (changed) {
+      cards.length = 0;
+      unique.forEach(u => cards.push(u));
+      if (typeof saveDatabase === 'function') saveDatabase();
+      if (typeof buildQueue === 'function') buildQueue();
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }
+  }
+
+  deduplicateByEnglish();
+  setTimeout(deduplicateByEnglish, 1500);
+})();
+ </script>
   
 </body>
 </html>
