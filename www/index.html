@@ -365,11 +365,13 @@ apple - măr"></textarea>
       phon = slashMatch[1];
       text = text.replace(slashMatch[1], '').trim();
     } else {
-      const parenMatch = text.match(/(\([^)]*[ˈˌɑɒɔəɛɜɪʊʌæʃʒθðŋ][^)]*\))/);
+      const parenMatch = text.match(/\s*(\(([^)]*)\))/);
       if (parenMatch) {
-        phon = parenMatch[1];
+        const inner = (parenMatch[2] || '').trim();
+        if (inner) phon = '(' + inner + ')';
         text = text.replace(parenMatch[1], '').trim();
       }
+
     }
     return { clean: text, phon: phon };
   }
