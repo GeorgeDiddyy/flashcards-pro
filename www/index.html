@@ -2731,6 +2731,67 @@ apple - măr"></textarea>
   clearBtn.parentElement.insertBefore(expBtn, clearBtn);
 })();
   </script>
+  <script>
+(function(){
+  // 1. Verifică expresia completă (nu mai încurcă "drone" cu "Drone, fiddle-faddle")
+  const cleanFull = s => normStr(String(s || '').replace(/\([^)]*\)/g, '').trim());
+  window.cardExists = function(en, ro) {
+    const targetEn = cleanFull(en);
+    if (!targetEn) return false;
+    return cards.some(c => cleanFull(c.en) === targetEn);
+  };
+
+  // 2. Șterge DOAR cuvintele tale extra la "Golește dicționarul importat" (păstrează baza de 221.272 intactă)
+  window.clearExternalDict = function() {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem('flashcards_pro_dict_v1') || '[]'); } catch(e) { list = []; }
+    const extraCount = list.filter(x => x && !x.builtin).length;
+    if (!extraCount) {
+      alert('Nu ai cuvinte adăugate/importate de tine în dicționar.');
+      return;
+    }
+    if (confirm('Golești doar cele ' + extraCount + ' cuvinte adăugate/importate de tine? (Cele 221.272 de bază rămân intacte)')) {
+      localStorage.removeItem('flashcards_pro_dict_v1');
+      const badge = document.getElementById('dictCountBadge');
+      const baseLen = Array.isArray(window.BUILTIN_FULL_DICT) ? window.BUILTIN_FULL_DICT.length : 0;
+      if (badge) badge.textContent = baseLen.toLocaleString('ro-RO');
+      const resBox = document.getElementById('dictModuleResults');
+      if (resBox) resBox.innerHTML = '';
+      const msg = document.getElementById('dictQuickAddMsg');
+      if (msg) { msg.style.color = '#16a34a'; msg.textContent = '✅ Cuvintele tale extra au fost șterse. Baza de ' + baseLen.toLocaleString('ro-RO') + ' rămâne intactă!'; }
+    }
+  };
+
+  // 3. Caută instantaneu și în cuvintele tale extra (Offline direct, fără redeschidere)
+  const _prevDictSearch = window.runFullDictSearch;
+  window.runFullDictSearch = async function() {
+    if (typeof _prevDictSearch === 'function') await _prevDictSearch();
+    const raw = (document.getElementById('dictModuleInput') || {}).value || '';
+    const box = document.getElementById('dictModuleResults');
+    if (!raw.trim() || !box) return;
+    const q = normStr(raw);
+    let userList = [];
+    try { userList = JSON.parse(localStorage.getItem('flashcards_pro_dict_v1') || '[]'); } catch(e) { userList = []; }
+    const userMatches = userList.filter(x => x && !x.builtin && (normStr(x.w).includes(q) || normStr(x.d).includes(q))).slice(0, 10);
+    if (!userMatches.length) return;
+
+    let extraHtml = '';
+    userMatches.forEach(m => {
+      if (box.innerHTML.includes(escapeHtml(m.w)) && box.innerHTML.includes('Offline')) return;
+      const al = cardExists(m.w, m.d);
+      const safeW = escapeHtml(m.w).replace(/'/g, "\\'"), safeD = escapeHtml(m.d).replace(/'/g, "\\'");
+      extraHtml += '<div class="search-item" style="background:#fefce8;border:1px solid #fde047;border-radius:8px;margin-bottom:6px;padding:8px;">' +
+        '<div style="flex:1;"><b>' + escapeHtml(m.w) + '</b> <span style="font-size:11px;background:#fef08a;color:#854d0e;padding:2px 6px;border-radius:6px;">Adăugat de tine • Offline</span>' +
+        '<div style="font-size:13px;color:#334155;margin-top:2px;">' + escapeHtml(m.d) + '</div></div>' +
+        '<button class="btn-icon" style="background:#eff6ff;color:#2563eb;margin-right:4px;" onclick="speakText(\'' + safeW + '\', \'en-US\')">🔊</button>' +
+        (al ? '<span style="font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:5px 8px;border-radius:8px;">✓ În Flashcards</span>'
+            : '<button class="btn-sm" style="background:#2563eb;color:#fff;white-space:nowrap;" onclick="sendDictEntryToFlashcards(\'' + safeW + '\', \'' + safeD + '\', this)">➕ Învață</button>') +
+      '</div>';
+    });
+    if (extraHtml) box.insertAdjacentHTML('afterbegin', extraHtml);
+  };
+})();
+  </script>
   
 </body>
 </html>
