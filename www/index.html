@@ -360,6 +360,8 @@ apple - măr"></textarea>
   function extractPhonetic(raw) {
     let text = raw.trim();
     let phon = '';
+        text = text.replace(/\s*\(\s*\)/g, '').trim();
+    
     const slashMatch = text.match(/(\/[^\/]+\/)/);
     if (slashMatch) {
       phon = slashMatch[1];
