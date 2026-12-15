@@ -3013,16 +3013,22 @@ window.receiveSelectedWord = function(txt) {
   }, true);
 })();
  </script>
- <script>
+<script>
 (function(){
-  function makeSynWordsClickable() {
-    const synBox = document.getElementById('synModalBody') || document.querySelector('#synModal .modal-box div[style*="overflow"]');
-    if (!synBox || synBox.dataset.wordsWrapped === '1') return;
-    const walker = document.createTreeWalker(synBox, NodeFilter.SHOW_TEXT, null, false);
+  function wrapAllSynWords() {
+    const dexLink = Array.from(document.querySelectorAll('a, button')).find(el => /dex\.ro/i.test(el.textContent || ''));
+    if (!dexLink || !dexLink.parentElement) return;
+    const modalCard = dexLink.parentElement;
+    if (modalCard.offsetParent === null) return;
+
+    const walker = document.createTreeWalker(modalCard, NodeFilter.SHOW_TEXT, null, false);
     const nodes = [];
     let n;
     while ((n = walker.nextNode())) {
-      if (n.parentElement && !n.parentElement.closest('button, a, input')) nodes.push(n);
+      const p = n.parentElement;
+      if (p && !p.closest('button, a, input, select, textarea') && !p.dataset.fpWord) {
+        nodes.push(n);
+      }
     }
     nodes.forEach(textNode => {
       const val = textNode.nodeValue;
@@ -3032,7 +3038,8 @@ window.receiveSelectedWord = function(txt) {
         if (/^[a-zA-ZăâîșțĂÂÎȘȚ'-]{2,}$/.test(part)) {
           const sp = document.createElement('span');
           sp.textContent = part;
-          sp.style.cssText = 'cursor:pointer;border-bottom:1px dotted #94a3b8;';
+          sp.dataset.fpWord = '1';
+          sp.style.cssText = 'cursor:pointer;border-bottom:1.5px dotted #2563eb;padding:0 1px;';
           sp.onclick = function(ev) {
             ev.stopPropagation();
             if (typeof window.quickSendWordToFlashcards === 'function') {
@@ -3046,21 +3053,12 @@ window.receiveSelectedWord = function(txt) {
       });
       textNode.parentNode.replaceChild(frag, textNode);
     });
-    synBox.dataset.wordsWrapped = '1';
   }
 
-  const synModal = document.getElementById('synModal') || document.body;
-  if (window.MutationObserver) {
-    new MutationObserver(() => {
-      const synBox = document.getElementById('synModalBody') || document.querySelector('#synModal .modal-box div[style*="overflow"]');
-      if (synBox && !synBox.querySelector('span[style*="dotted"]')) {
-        synBox.dataset.wordsWrapped = '0';
-        makeSynWordsClickable();
-      }
-    }).observe(synModal, { childList: true, subtree: true });
-  }
+  setInterval(wrapAllSynWords, 600);
 })();
- </script>
+</script>
+  
   
 </body>
 </html>
