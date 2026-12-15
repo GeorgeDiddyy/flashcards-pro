@@ -1047,9 +1047,10 @@ apple - măr"></textarea>
 
 
   async function processLineItem(line, skipNet) {
-    const cleanLine = line.trim();
+    const cleanLine = line.replace(/\s*\(\s*\)/g, '').trim();
+
     if (!cleanLine) return null;
-    const strippedLine = cleanLine.replace(/\s*\(\s*\)/g, '');
+
     
     let sepIdx = cleanLine.indexOf(' - ');
     if (sepIdx === -1) sepIdx = cleanLine.indexOf(' – ');
