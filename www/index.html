@@ -2508,6 +2508,197 @@ apple - măr"></textarea>
   syncWriteBoxDirection();
 })();
  </script>
+ <script>
+(function(){
+  const scoresDiv = document.querySelector('.top-bar .scores');
+  if (!scoresDiv) return;
+
+  scoresDiv.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-weight:700;font-size:13px;padding-top:2px;';
+
+  const row1 = document.createElement('div');
+  row1.style.cssText = 'display:flex;align-items:center;gap:8px;white-space:nowrap;';
+  while (scoresDiv.firstChild) row1.appendChild(scoresDiv.firstChild);
+
+  const totSpan = document.createElement('span');
+  totSpan.style.color = '#334155';
+  totSpan.title = 'Total parcurse (greșite + știute)';
+  totSpan.innerHTML = '∑ <span id="sessionTotal">0</span>';
+  row1.appendChild(totSpan);
+
+  const row2 = document.createElement('div');
+  row2.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap;';
+  row2.innerHTML =
+    '<span title="Acuratețe sesiune" style="color:#2563eb;">🎯 <span id="sessionPct">0</span>%</span>' +
+    '<span title="Știute la rând (Streak)" style="color:#ea580c;">🔥 <span id="sessionStreak">0</span></span>';
+
+  scoresDiv.appendChild(row1);
+  scoresDiv.appendChild(row2);
+
+  let streak = 0;
+  let prevStreakStack = [];
+
+  function refreshAllTopStats() {
+    const ok = Number((document.getElementById('sessionOk') || {}).textContent || 0);
+    const err = Number((document.getElementById('sessionErr') || {}).textContent || 0);
+    const tot = ok + err;
+    const pct = tot > 0 ? Math.round((ok / tot) * 100) : 0;
+    const tEl = document.getElementById('sessionTotal');
+    const pEl = document.getElementById('sessionPct');
+    const sEl = document.getElementById('sessionStreak');
+    if (tEl) tEl.textContent = tot;
+    if (pEl) pEl.textContent = pct;
+    if (sEl) sEl.textContent = streak;
+  }
+
+  if (typeof markCard === 'function') {
+    const _origMark = markCard;
+    markCard = function(knewIt) {
+      prevStreakStack.push(streak);
+      streak = knewIt ? (streak + 1) : 0;
+      _origMark(knewIt);
+      refreshAllTopStats();
+    };
+  }
+
+  if (typeof undoLastAction === 'function') {
+    const _origUndo = undoLastAction;
+    undoLastAction = function() {
+      if (prevStreakStack.length) streak = prevStreakStack.pop();
+      _origUndo();
+      refreshAllTopStats();
+    };
+  }
+
+  if (typeof resetSessionScore === 'function') {
+    const _origReset = resetSessionScore;
+    resetSessionScore = function() {
+      streak = 0;
+      prevStreakStack = [];
+      _origReset();
+      refreshAllTopStats();
+    };
+  }
+
+  refreshAllTopStats();
+})();
+ </script>
+  <script>
+(function(){
+  const panel = document.getElementById('dictImportPanel');
+  if (!panel) return;
+
+  // 1. Adaugă căsuța rapidă de adăugare automată (RO sau EN) exact ca în Flashcards
+  const quickRow = document.createElement('div');
+  quickRow.style.cssText = 'display:flex;gap:6px;margin-bottom:8px;';
+  quickRow.innerHTML =
+    '<input type="text" id="dictQuickAddInput" placeholder="Adaugă cuvânt/expresie (RO sau EN)..." onkeydown="if(event.key===\'Enter\') addQuickWordToDict()" style="flex:1;padding:9px 10px;font-size:14px;">' +
+    '<button type="button" class="btn-primary" style="padding:9px 12px;font-size:13px;" onclick="addQuickWordToDict()">➕ În Dicționar</button>';
+  panel.insertBefore(quickRow, panel.firstChild);
+
+  const quickMsg = document.createElement('div');
+  quickMsg.id = 'dictQuickAddMsg';
+  quickMsg.style.cssText = 'font-size:12px;font-weight:600;color:#2563eb;margin-bottom:8px;min-height:16px;';
+  panel.insertBefore(quickMsg, quickRow.nextSibling);
+
+  const DICT_KEY = 'flashcards_pro_dict_v1';
+
+  function getUserDictList() {
+    try { return JSON.parse(localStorage.getItem(DICT_KEY) || '[]'); } catch(e) { return []; }
+  }
+
+  function saveUserDictList(userList) {
+    localStorage.setItem(DICT_KEY, JSON.stringify(userList));
+    const badge = document.getElementById('dictCountBadge');
+    const baseLen = Array.isArray(window.BUILTIN_FULL_DICT) ? window.BUILTIN_FULL_DICT.length : 0;
+    if (badge) badge.textContent = (baseLen + userList.length).toLocaleString('ro-RO');
+  }
+
+  window.addQuickWordToDict = async function() {
+    const inp = document.getElementById('dictQuickAddInput');
+    const msg = document.getElementById('dictQuickAddMsg');
+    const val = (inp ? inp.value : '').trim();
+    if (!val) return;
+
+    msg.style.color = '#2563eb';
+    msg.textContent = 'Se traduce automat...';
+
+    const tr = await smartTranslateBidirectional(val);
+    if (!tr || !tr.en || !tr.ro || normStr(tr.en) === normStr(tr.ro)) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Nu s-a putut traduce. Verifică internetul sau scrie sub forma: cuvânt - traducere';
+      return;
+    }
+
+    const userList = getUserDictList();
+    const existsInUser = userList.some(x => normStr(x.w) === normStr(tr.en) && normStr(x.d) === normStr(tr.ro));
+    const existsInBuiltin = Array.isArray(window.BUILTIN_FULL_DICT) && window.BUILTIN_FULL_DICT.some(p => p && normStr(p[0]) === normStr(tr.en) && normStr(p[1]) === normStr(tr.ro));
+
+    if (existsInUser || existsInBuiltin) {
+      msg.style.color = '#d97706';
+      msg.textContent = 'Există deja în dicționar: ' + tr.en + ' - ' + tr.ro;
+      inp.value = '';
+      return;
+    }
+
+    userList.unshift({ w: tr.en, d: tr.ro });
+    saveUserDictList(userList);
+    inp.value = '';
+    msg.style.color = '#16a34a';
+    msg.textContent = '✅ Adăugat în dicționar: ' + tr.en + ' - ' + tr.ro;
+
+    const searchInp = document.getElementById('dictModuleInput');
+    if (searchInp) {
+      searchInp.value = tr.en;
+      if (typeof runFullDictSearch === 'function') runFullDictSearch();
+    }
+  };
+
+  // 2. Repară și importul de fișier .txt/.csv/.json să salveze doar cuvintele tale extra (fără limita de 5MB)
+  window.importExternalDictFile = function(ev) {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const msg = document.getElementById('dictQuickAddMsg');
+    if (msg) { msg.style.color = '#2563eb'; msg.textContent = 'Se importă fișierul...'; }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const txt = String(e.target.result || '').replace(/^\uFEFF/, '');
+      const userList = getUserDictList();
+      const seen = new Set(userList.map(x => normStr(x.w) + '|' + normStr(x.d)));
+      let added = 0;
+
+      txt.split(/\r?\n/).forEach(line => {
+        const l = line.trim();
+        if (!l) return;
+        let sep = l.indexOf(' - ');
+        if (sep === -1) sep = l.indexOf(' – ');
+        if (sep === -1) sep = l.indexOf('\t');
+        if (sep === -1) sep = l.indexOf(';');
+        if (sep === -1) sep = l.indexOf('=');
+        if (sep !== -1) {
+          const w = l.slice(0, sep).trim();
+          const d = l.slice(sep + (l[sep] === ' ' ? 3 : 1)).trim();
+          const k = normStr(w) + '|' + normStr(d);
+          if (w && d && !seen.has(k)) {
+            seen.add(k);
+            userList.push({ w, d });
+            added++;
+          }
+        }
+      });
+
+      try {
+        saveUserDictList(userList);
+        if (msg) { msg.style.color = '#16a34a'; msg.textContent = '✅ Importate ' + added + ' intrări în dicționar!'; }
+      } catch(err) {
+        if (msg) { msg.style.color = '#dc2626'; msg.textContent = 'Fișier prea mare pentru memoria locală.'; }
+      }
+      ev.target.value = '';
+    };
+    reader.readAsText(file);
+  };
+})();
+</script>
+
   
 </body>
 </html>
