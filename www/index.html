@@ -2334,6 +2334,75 @@ apple - măr"></textarea>
   }
 })();
 </script>
+ <script>
+(function(){
+  const header = document.querySelector('.card-header');
+  const counter = document.getElementById('cardCounter');
+  if (!header || !counter) return;
+
+  const leftCol = document.createElement('div');
+  leftCol.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;gap:6px;';
+  header.insertBefore(leftCol, counter);
+  leftCol.appendChild(counter);
+
+  const webRow = document.createElement('div');
+  webRow.style.cssText = 'display:flex;align-items:center;gap:4px;';
+  webRow.innerHTML =
+    '<button type="button" id="btnCardCustomWeb" title="Caută cuvântul pe site-ul configurat" style="background:#0f766e;color:#fff;border:none;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;">🌐 Web</button>' +
+    '<button type="button" id="btnCardCustomCfg" title="Configurează site-ul pentru această față" style="background:#1e293b;color:#fff;border:none;border-radius:50%;width:24px;height:24px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">⚙️</button>';
+  leftCol.appendChild(webRow);
+
+  function sideKey() { return (typeof isFlipped !== 'undefined' && isFlipped) ? 'back' : 'front'; }
+
+  function syncWebBtnLabel() {
+    const s = sideKey();
+    const defName = s === 'front' ? '🌐 Față' : '🌐 Verso';
+    const saved = localStorage.getItem('fp_card_web_name_' + s);
+    document.getElementById('btnCardCustomWeb').textContent = saved || defName;
+  }
+
+  function getActiveCardWord() {
+    if (typeof queue === 'undefined' || !queue.length) return '';
+    const cur = queue[0];
+    const fromLang = (document.getElementById('fromLang') || {}).value || 'en';
+    const raw = !isFlipped ? (fromLang === 'en' ? cur.en : cur.ro) : (fromLang === 'en' ? cur.ro : cur.en);
+    return String(raw || '').split(/[,;\/(]/)[0].trim();
+  }
+
+  document.getElementById('btnCardCustomWeb').onclick = function(e) {
+    e.stopPropagation();
+    const w = getActiveCardWord();
+    if (!w) return;
+    const s = sideKey();
+    const tpl = localStorage.getItem('fp_card_web_url_' + s) || 'https://google.com{q}';
+    const url = tpl.includes('{q}') ? tpl.replace(/\{q\}/g, encodeURIComponent(w)) : (tpl + encodeURIComponent(w));
+    window.open(url, '_blank', 'noopener');
+  };
+
+  document.getElementById('btnCardCustomCfg').onclick = function(e) {
+    e.stopPropagation();
+    const s = sideKey();
+    const labelSide = s === 'front' ? 'FAȚA cardului' : 'VERSO cardului';
+    const curUrl = localStorage.getItem('fp_card_web_url_' + s) || 'https://google.com{q}';
+    const curName = localStorage.getItem('fp_card_web_name_' + s) || (s === 'front' ? '🌐 Față' : '🌐 Verso');
+    const nextUrl = prompt('Adresa URL pentru ' + labelSide + ' (pune {q} în locul cuvântului):', curUrl);
+    if (nextUrl === null) return;
+    if (nextUrl.trim()) localStorage.setItem('fp_card_web_url_' + s, nextUrl.trim());
+    const nextName = prompt('Numele butonului pentru ' + labelSide + ':', curName);
+    if (nextName !== null && nextName.trim()) localStorage.setItem('fp_card_web_name_' + s, nextName.trim());
+    syncWebBtnLabel();
+  };
+
+  if (typeof renderCurrentCard === 'function') {
+    const _prevRender = renderCurrentCard;
+    renderCurrentCard = function() {
+      _prevRender();
+      syncWebBtnLabel();
+    };
+  }
+  syncWebBtnLabel();
+})();
+ </script>
   
 </body>
 </html>
