@@ -2316,6 +2316,22 @@ apple - măr"></textarea>
 })();
 </script>
 
+<script>
+(function(){
+  if (typeof cards !== 'undefined' && Array.isArray(cards)) {
+    let fixed = false;
+    cards.forEach(c => {
+      const e2 = String(c.en || '').replace(/\s*\(\s*\)/g, '').trim();
+      const r2 = String(c.ro || '').replace(/\s*\(\s*\)/g, '').trim();
+      if (e2 !== c.en || r2 !== c.ro) { c.en = e2; c.ro = r2; fixed = true; }
+    });
+    if (fixed) {
+      if (typeof saveDatabase === 'function') saveDatabase();
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }
+  }
+})();
+</script>
   
 </body>
 </html>
