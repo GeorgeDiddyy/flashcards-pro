@@ -2810,6 +2810,52 @@ apple - măr"></textarea>
   };
 })();
  </script>
+ <script>
+(function(){
+  const _origQuickAdd = window.addQuickWordToDict;
+  window.addQuickWordToDict = async function() {
+    const inp = document.getElementById('dictQuickAddInput');
+    const msg = document.getElementById('dictQuickAddMsg');
+    const val = (inp ? inp.value : '').trim();
+    if (!val) return;
+
+    let sep = val.indexOf(' - ');
+    if (sep === -1) sep = val.indexOf(' – ');
+    if (sep === -1) sep = val.indexOf('=');
+    if (sep === -1) {
+      if (typeof _origQuickAdd === 'function') return _origQuickAdd();
+      return;
+    }
+
+    const left = val.slice(0, sep).trim();
+    const right = val.slice(sep + (val[sep] === '=' ? 1 : 3)).trim();
+    if (!left || !right) return;
+
+    const pair = normalizePair(left, right);
+    const wFinal = pair.en || left;
+    const dFinal = pair.ro || right;
+
+    let userList = [];
+    try { userList = JSON.parse(localStorage.getItem('flashcards_pro_dict_v1') || '[]'); } catch(e) { userList = []; }
+    if (userList.some(x => normStr(x.w) === normStr(wFinal) && normStr(x.d) === normStr(dFinal))) {
+      if (msg) { msg.style.color = '#d97706'; msg.textContent = 'Există deja în dicționar: ' + wFinal + ' - ' + dFinal; }
+      inp.value = '';
+      return;
+    }
+
+    userList.unshift({ w: wFinal, d: dFinal });
+    localStorage.setItem('flashcards_pro_dict_v1', JSON.stringify(userList));
+    const badge = document.getElementById('dictCountBadge');
+    const baseLen = Array.isArray(window.BUILTIN_FULL_DICT) ? window.BUILTIN_FULL_DICT.length : 0;
+    if (badge) badge.textContent = (baseLen + userList.length).toLocaleString('ro-RO');
+
+    inp.value = '';
+    if (msg) { msg.style.color = '#16a34a'; msg.textContent = '✅ Adăugat manual în dicționar: ' + wFinal + ' - ' + dFinal; }
+    const searchInp = document.getElementById('dictModuleInput');
+    if (searchInp) { searchInp.value = wFinal; if (typeof runFullDictSearch === 'function') runFullDictSearch(); }
+  };
+})();
+ </script>
   
 </body>
 </html>
