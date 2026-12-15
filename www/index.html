@@ -3013,6 +3013,54 @@ window.receiveSelectedWord = function(txt) {
   }, true);
 })();
  </script>
+ <script>
+(function(){
+  function makeSynWordsClickable() {
+    const synBox = document.getElementById('synModalBody') || document.querySelector('#synModal .modal-box div[style*="overflow"]');
+    if (!synBox || synBox.dataset.wordsWrapped === '1') return;
+    const walker = document.createTreeWalker(synBox, NodeFilter.SHOW_TEXT, null, false);
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (n.parentElement && !n.parentElement.closest('button, a, input')) nodes.push(n);
+    }
+    nodes.forEach(textNode => {
+      const val = textNode.nodeValue;
+      if (!val || !/[a-zA-ZăâîșțĂÂÎȘȚ]{2,}/.test(val)) return;
+      const frag = document.createDocumentFragment();
+      val.split(/([a-zA-ZăâîșțĂÂÎȘȚ'-]{2,})/).forEach(part => {
+        if (/^[a-zA-ZăâîșțĂÂÎȘȚ'-]{2,}$/.test(part)) {
+          const sp = document.createElement('span');
+          sp.textContent = part;
+          sp.style.cssText = 'cursor:pointer;border-bottom:1px dotted #94a3b8;';
+          sp.onclick = function(ev) {
+            ev.stopPropagation();
+            if (typeof window.quickSendWordToFlashcards === 'function') {
+              window.quickSendWordToFlashcards(part);
+            }
+          };
+          frag.appendChild(sp);
+        } else {
+          frag.appendChild(document.createTextNode(part));
+        }
+      });
+      textNode.parentNode.replaceChild(frag, textNode);
+    });
+    synBox.dataset.wordsWrapped = '1';
+  }
+
+  const synModal = document.getElementById('synModal') || document.body;
+  if (window.MutationObserver) {
+    new MutationObserver(() => {
+      const synBox = document.getElementById('synModalBody') || document.querySelector('#synModal .modal-box div[style*="overflow"]');
+      if (synBox && !synBox.querySelector('span[style*="dotted"]')) {
+        synBox.dataset.wordsWrapped = '0';
+        makeSynWordsClickable();
+      }
+    }).observe(synModal, { childList: true, subtree: true });
+  }
+})();
+ </script>
   
 </body>
 </html>
