@@ -2937,6 +2937,13 @@ apple - măr"></textarea>
   handleIncomingShareUrl();
 })();
     </script>
+ <script>
+window.receiveSelectedWord = function(txt) {
+  if (txt && typeof window.quickSendWordToFlashcards === 'function') {
+    window.quickSendWordToFlashcards(txt);
+  }
+};
+ </script>
   
 </body>
 </html>
