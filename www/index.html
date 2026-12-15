@@ -2856,6 +2856,87 @@ apple - măr"></textarea>
   };
 })();
  </script>
+  <script>
+(function(){
+  // Notificare plutitoare discretă jos pe ecran
+  function showQuickToast(text, bg) {
+    let t = document.getElementById('fpQuickToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'fpQuickToast';
+      t.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;z-index:99999;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:90%;text-align:center;transition:opacity .25s;';
+      document.body.appendChild(t);
+    }
+    t.style.background = bg || '#16a34a';
+    t.textContent = text;
+    t.style.opacity = '1';
+    clearTimeout(window._fpToastTimer);
+    window._fpToastTimer = setTimeout(() => { t.style.opacity = '0'; }, 2800);
+  }
+
+  // Adaugă automat un cuvânt (EN sau RO) direct în Flashcards
+  window.quickSendWordToFlashcards = async function(rawWord) {
+    const clean = String(rawWord || '').replace(/^[^a-zA-ZăâîșțĂÂÎȘȚ'-]+|[^a-zA-ZăâîșțĂÂÎȘȚ'-]+$/g, '').trim();
+    if (!clean || clean.length < 2) return;
+    if (cardExists(clean, clean)) {
+      showQuickToast('✓ Există deja în Flashcards: ' + clean, '#334155');
+      return;
+    }
+    showQuickToast('⏳ Se adaugă: ' + clean + '...', '#2563eb');
+    const tr = await smartTranslateBidirectional(clean);
+    if (!tr || !tr.en || !tr.ro || normStr(tr.en) === normStr(tr.ro)) {
+      showQuickToast('⚠️ Nu s-a putut traduce: ' + clean, '#dc2626');
+      return;
+    }
+    if (cardExists(tr.en, tr.ro)) {
+      showQuickToast('✓ Există deja: ' + tr.en + ' - ' + tr.ro, '#334155');
+      return;
+    }
+    const phon = await fetchPhoneticAPI(tr.en) || '';
+    const nc = { id: Date.now(), en: tr.en, ro: tr.ro, phon: phon, wrongCount: 0, fav: false, hardPerm: false };
+    cards.unshift(nc);
+    if (!favOnlyMode) queue.unshift(nc);
+    saveDatabase();
+    renderCurrentCard();
+    showQuickToast('✅ Adăugat: ' + tr.en + ' — ' + tr.ro, '#16a34a');
+  };
+
+  // 1. Atingere directă (tap) pe orice cuvânt din Dicționar sau Sinonime/Definiții
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('button, a, input, select, textarea')) return;
+    const zone = e.target.closest('#dictModuleResults, #synonymModalBody');
+    if (!zone) return;
+
+    let clickedWord = '';
+    if (document.caretRangeFromPoint) {
+      const range = document.caretRangeFromPoint(e.clientX, e.clientY);
+      if (range && range.startContainer && range.startContainer.nodeType === 3) {
+        const txt = range.startContainer.textContent || '';
+        let s = range.startOffset, end = range.startOffset;
+        while (s > 0 && /[a-zA-ZăâîșțĂÂÎȘȚ'-]/.test(txt[s - 1])) s--;
+        while (end < txt.length && /[a-zA-ZăâîșțĂÂÎȘȚ'-]/.test(txt[end])) end++;
+        clickedWord = txt.slice(s, end);
+      }
+    }
+    if (clickedWord && clickedWord.length >= 2) {
+      quickSendWordToFlashcards(clickedWord);
+    }
+  });
+
+  // 2. Primește textul trimis prin Share din orice aplicație de pe telefon (Chrome, Google, WhatsApp etc.)
+  function handleIncomingShareUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const shared = params.get('shared_text') || params.get('text') || params.get('q');
+      if (shared && shared.trim()) {
+        window.history.replaceState({}, '', window.location.pathname);
+        setTimeout(() => quickSendWordToFlashcards(shared.trim()), 700);
+      }
+    } catch (err) {}
+  }
+  handleIncomingShareUrl();
+})();
+    </script>
   
 </body>
 </html>
