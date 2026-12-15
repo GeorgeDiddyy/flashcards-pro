@@ -535,6 +535,8 @@ apple - măr"></textarea>
       } else if (!exAny.has(normStr(l))) { exAny.add(normStr(l)); todo.push(l); }
     }
     if (add > 0) { saveDatabase(); renderCurrentCard(); }
+        cleanCorruptedCards(); renderCurrentCard();
+    
     if (!todo.length) { if (sEl) sEl.textContent = "Deja salvate! Verific fonetica..."; fillPhonBg(sEl); return; }
     for (let i = 0; i < todo.length; i += 8) {
       const sl = todo.slice(i, i + 8);
