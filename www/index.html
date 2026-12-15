@@ -2456,6 +2456,58 @@ apple - măr"></textarea>
   setTimeout(deduplicateByEnglish, 1500);
 })();
  </script>
+ <script>
+(function(){
+  function getTargetLangForWrite() {
+    const fromLang = (document.getElementById('fromLang') || {}).value || 'en';
+    const flipped = Boolean(typeof isFlipped !== 'undefined' && isFlipped);
+    return !flipped ? (fromLang === 'en' ? 'ro' : 'en') : fromLang;
+  }
+
+  function syncWriteBoxDirection() {
+    const inp = document.getElementById('writeAnswerIn');
+    const fb = document.getElementById('writeFeedback');
+    if (!inp) return;
+    const target = getTargetLangForWrite();
+    inp.placeholder = target === 'en' ? 'Scrie cuvântul în engleză...' : 'Scrie traducerea în română...';
+    inp.value = '';
+    if (fb) fb.textContent = '';
+  }
+
+  window.checkWrittenAnswer = function(e) {
+    if (e) e.stopPropagation();
+    if (typeof queue === 'undefined' || !queue.length) return;
+    const current = queue[0];
+    const target = getTargetLangForWrite();
+    const expectedRaw = target === 'en' ? current.en : current.ro;
+    const inp = document.getElementById('writeAnswerIn');
+    const fb = document.getElementById('writeFeedback');
+    const userVal = normStr(inp ? inp.value : '');
+    if (!userVal || !fb) return;
+
+    const cleanExpected = String(expectedRaw || '').replace(/\([^)]*\)/g, '').trim();
+    const variants = cleanExpected.split(/[,;\/]/).map(v => normStr(v)).filter(Boolean);
+    const isMatch = variants.includes(userVal) || normStr(cleanExpected) === userVal;
+
+    if (isMatch) {
+      fb.style.color = '#16a34a';
+      fb.textContent = '✅ Corect! (' + cleanExpected + ')';
+    } else {
+      fb.style.color = '#dc2626';
+      fb.textContent = '❌ Corect era: ' + cleanExpected;
+    }
+  };
+
+  if (typeof renderCurrentCard === 'function') {
+    const _prevRenderWrite = renderCurrentCard;
+    renderCurrentCard = function() {
+      _prevRenderWrite();
+      syncWriteBoxDirection();
+    };
+  }
+  syncWriteBoxDirection();
+})();
+ </script>
   
 </body>
 </html>
