@@ -2944,6 +2944,40 @@ window.receiveSelectedWord = function(txt) {
   }
 };
  </script>
+ <script>
+(function(){
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('button, a, input, select, textarea')) return;
+    const zone = e.target.closest('#dictModuleResults, #synModalBody');
+    if (!zone) return;
+
+    let txt = '', offset = 0;
+    if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+      if (pos && pos.offsetNode && pos.offsetNode.nodeType === 3) {
+        txt = pos.offsetNode.textContent || '';
+        offset = pos.offset;
+      }
+    } else if (document.caretRangeFromPoint) {
+      const range = document.caretRangeFromPoint(e.clientX, e.clientY);
+      if (range && range.startContainer && range.startContainer.nodeType === 3) {
+        txt = range.startContainer.textContent || '';
+        offset = range.startOffset;
+      }
+    }
+
+    if (!txt) return;
+    let s = offset, end = offset;
+    while (s > 0 && /[a-zA-ZăâîșțĂÂÎȘȚ'-]/.test(txt[s - 1])) s--;
+    while (end < txt.length && /[a-zA-ZăâîșțĂÂÎȘȚ'-]/.test(txt[end])) end++;
+    const clickedWord = txt.slice(s, end);
+
+    if (clickedWord && clickedWord.length >= 2 && typeof window.quickSendWordToFlashcards === 'function') {
+      window.quickSendWordToFlashcards(clickedWord);
+    }
+  });
+})();
+ </script>
   
 </body>
 </html>
