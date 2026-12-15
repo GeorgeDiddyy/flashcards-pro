@@ -2699,6 +2699,38 @@ apple - măr"></textarea>
 })();
 </script>
 
+  <script>
+(function(){
+  const clearBtn = document.querySelector('#dictImportPanel button[onclick*="clearExternalDict"]');
+  if (!clearBtn || !clearBtn.parentElement) return;
+
+  const expBtn = document.createElement('button');
+  expBtn.type = 'button';
+  expBtn.className = 'btn-sm btn-green';
+  expBtn.style.cssText = 'margin:0;flex:1;justify-content:center;';
+  expBtn.textContent = '⬇ Exportă cuvintele mele (.txt)';
+  expBtn.onclick = function() {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem('flashcards_pro_dict_v1') || '[]'); } catch(e) { list = []; }
+    const extra = list.filter(x => x && !x.builtin && x.w && x.d);
+    if (!extra.length) {
+      alert('Nu ai încă cuvinte adăugate manual în dicționar.');
+      return;
+    }
+    const lines = extra.map(x => `${x.w} - ${x.d}`);
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    if (typeof saveTextFileUniversal === 'function') {
+      saveTextFileUniversal(`dictionar_extra_${dd}-${mm}-${yyyy}.txt`, lines.join('\n'), `${extra.length} cuvinte`);
+    }
+  };
+
+  clearBtn.style.flex = '1';
+  clearBtn.parentElement.insertBefore(expBtn, clearBtn);
+})();
+  </script>
   
 </body>
 </html>
