@@ -1755,11 +1755,19 @@ apple - măr"></textarea>
               '</div>';
           }
         }
-        const shortTxt = ext ? escapeHtml(ext.slice(0, 350)).replace(/\n+/g, '<br>') + (ext.length > 350 ? '...' : '') : 'Apasă butonul verde de mai jos pentru toate sinonimele din Dicționarul de Sinonime (dexonline.ro).';
+               let cleanExt = (ext || '')
+          .replace(/===\s*(Etimologie|Pronunție|Declinare|Conjugare|Referințe|Traduceri|Vezi și)\s*===[\s\S]*?(?====|$)/gi, '')
+          .replace(/==\s*Română\s*==/gi, '')
+          .replace(/===\s*([^=]+?)\s*===/g, '\n<b>$1:</b> ')
+          .replace(/==\s*([^=]+?)\s*==/g, '\n<b>$1:</b> ')
+          .replace(/\n{2,}/g, '\n')
+          .trim();
+        const shortTxt = cleanExt ? escapeHTML(cleanExt).replace(/&lt;b&gt;(.*?)&lt;\/b&gt;/g, '<strong style="color:#1e293b;">$1</strong>').replace(/\n/g, '<br>') : 'Nu am găsit definiție directă.';
         box.innerHTML = chipsHtml +
-          '<div style="padding:8px;background:#f8fafc;border-radius:8px;font-size:13px;margin-bottom:10px;">' + shortTxt + '</div>' +
-          '<a href="' + dexUrl + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:11px;border-radius:10px;font-weight:700;">🌐 Vezi pe dexonline.ro (Sinonime)</a>';
-      } catch (e) {
+          '<div style="padding:10px 12px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:8px;line-height:1.55;font-size:13.5px;color:#334155;">' + shortTxt + '</div>' +
+          '<a href="' + dexUrl + '" target="_blank" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#2563eb;text-decoration:none;">🔗 Deschide definiția completă pe dexonline.ro ↗</a>';
+        
+} catch (e) {
         box.innerHTML = '<a href="' + dexUrl + '" target="_blank" rel="noopener" style="display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;padding:11px;border-radius:10px;font-weight:700;">🌐 Vezi pe dexonline.ro (Sinonime)</a>';
       }
     }
