@@ -2418,27 +2418,44 @@ apple - măr"></textarea>
     });
   };
 
-  // 2. Curăță dublurile deja existente (păstrează un singur card per cuvânt EN și unește traducerile RO)
+  // 2. Curăță dublurile deja existente (păstrează un singur card per cuvânt EN și îmbină traducerile RO fără dubluri)
   function deduplicateByEnglish() {
     if (typeof cards === 'undefined' || !Array.isArray(cards) || !cards.length) return;
     const seen = new Map();
     const unique = [];
     let changed = false;
 
+    const mergeUniqueRo = (ro1, ro2) => {
+      const seenNorm = new Set();
+      const result = [];
+      `${ro1 || ''},${ro2 || ''}`.split(/[,;]/).forEach(part => {
+        const clean = part.trim();
+        const key = normStr(clean);
+        if (clean && key && !seenNorm.has(key)) {
+          seenNorm.add(key);
+          result.push(clean);
+        }
+      });
+      return result.join(', ');
+    };
+
     cards.forEach(c => {
       const key = normEn(c.en);
       if (!key) { unique.push(c); return; }
+
+      const selfCleanedRo = mergeUniqueRo(c.ro, '');
+      if (selfCleanedRo !== c.ro) {
+        c.ro = selfCleanedRo;
+        changed = true;
+      }
+
       if (!seen.has(key)) {
         seen.set(key, c);
         unique.push(c);
       } else {
         changed = true;
         const orig = seen.get(key);
-        const rOrig = normStr(orig.ro);
-        const rNew = String(c.ro || '').trim();
-        if (rNew && !rOrig.includes(normStr(rNew))) {
-          orig.ro = orig.ro ? (orig.ro + ', ' + rNew) : rNew;
-        }
+        orig.ro = mergeUniqueRo(orig.ro, c.ro);
         if (!orig.phon && c.phon) orig.phon = c.phon;
       }
     });
@@ -2447,10 +2464,11 @@ apple - măr"></textarea>
       cards.length = 0;
       unique.forEach(u => cards.push(u));
       if (typeof saveDatabase === 'function') saveDatabase();
-      if (typeof buildQueue === 'function') buildQueue();
+      if (typeof rebuildQueue === 'function') rebuildQueue();
       if (typeof renderCurrentCard === 'function') renderCurrentCard();
     }
   }
+  
 
   deduplicateByEnglish();
   setTimeout(deduplicateByEnglish, 1500);
