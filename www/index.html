@@ -3101,13 +3101,12 @@ window.receiveSelectedWord = function(txt) {
 
 
 
- <script>
+<script>
 (function(){
-  // Viteze disponibile: Normal (1x), Mai repede (1.5x), Mai încet (0.7x)
   const SPEEDS = [
-    { label: '1x', frontMs: 2500, backMs: 2800, title: 'Viteză Normală' },
-    { label: '1.5x', frontMs: 1500, backMs: 1700, title: 'Mai repede' },
-    { label: '0.7x', frontMs: 4000, backMs: 4300, title: 'Mai încet' }
+    { label: '1x', frontMs: 2500, backMs: 2800 },
+    { label: '1.5x', frontMs: 1500, backMs: 1700 },
+    { label: '0.7x', frontMs: 4000, backMs: 4300 }
   ];
   let speedIdx = 0;
 
@@ -3124,21 +3123,18 @@ window.receiveSelectedWord = function(txt) {
     btnPlay.id = 'btnAutoPlayTop';
     btnPlay.type = 'button';
     btnPlay.innerHTML = '▶';
-    btnPlay.title = 'Redare automată (Autoplay)';
     btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
 
     const btnSpeed = document.createElement('button');
     btnSpeed.id = 'btnAutoSpeedTop';
     btnSpeed.type = 'button';
     btnSpeed.textContent = SPEEDS[speedIdx].label;
-    btnSpeed.title = 'Schimbă viteza (1x / 1.5x / 0.7x)';
     btnSpeed.style.cssText = 'background:#475569; color:#fff; border:none; border-radius:8px; padding:4px 7px; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15); min-width:34px;';
 
     const btnImg = document.createElement('button');
     btnImg.id = 'btnCardPhotoTop';
     btnImg.type = 'button';
     btnImg.innerHTML = '🖼️';
-    btnImg.title = 'Vezi poza cuvântului';
     btnImg.style.cssText = 'background:#0f172a; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
 
     wrap.appendChild(btnPlay);
@@ -3150,36 +3146,47 @@ window.receiveSelectedWord = function(txt) {
     }
   }
 
-  function getRealDisplayedWord() {
-    const counterEl = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^\d+\s*\/\s*\d+$/.test((el.textContent || '').trim()));
-    if (counterEl && typeof cards !== 'undefined' && Array.isArray(cards)) {
-      const m = counterEl.textContent.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
-      if (m) {
-        const curNum = parseInt(m[1], 10);
-        const totNum = parseInt(m[2], 10);
-        if (totNum === cards.length && curNum >= 1 && curNum <= cards.length) {
-          return cards[curNum - 1];
-        }
-      }
+  // Citește CUVÂNTUL REAL afișat acum în centrul cardului (indiferent dacă e Față sau Verso)
+  function getExactCardFromScreen() {
+    // Găsim eticheta "TRADUCERE (ROMÂNĂ)" sau "CUVÂNT (ENGLEZĂ)" și luăm textul mare de sub ea
+    const labelEl = Array.from(document.querySelectorAll('div, span')).find(el =>
+      el.children.length === 0 && /^(TRADUCERE|CUVÂNT|ENGLISH|ROMÂNĂ)/i.test((el.textContent || '').trim())
+    );
+    let visibleText = '';
+    if (labelEl && labelEl.nextElementSibling) {
+      visibleText = (labelEl.nextElementSibling.textContent || '').trim();
     }
-    const bigText = document.getElementById('cardMainWord') || document.getElementById('mainWord') || document.querySelector('#cardArea h1, #cardArea h2, .card-text, [style*="font-size: 2"], [style*="font-size:2"]');
-    const txt = bigText ? bigText.textContent.trim() : '';
-    if (txt && typeof cards !== 'undefined' && Array.isArray(cards)) {
-      const clean = txt.split(/[,;/(\[]/)[0].trim().toLowerCase();
-      const found = cards.find(c => (c.en && c.en.toLowerCase().includes(clean)) || (c.ro && c.ro.toLowerCase().includes(clean)));
-      if (found) return found;
+    if (!visibleText) {
+      // Fallback pe orice element cu font mare din card
+      const big = Array.from(document.querySelectorAll('div, h1, h2')).find(el => {
+        const fs = parseFloat(window.getComputedStyle(el).fontSize || '0');
+        return fs >= 22 && el.textContent.trim().length > 1 && !el.closest('#cardPhotoOverlay');
+      });
+      if (big) visibleText = big.textContent.trim();
     }
-    return txt ? { en: txt, ro: txt } : null;
+
+    if (visibleText && typeof cards !== 'undefined' && Array.isArray(cards)) {
+      const firstPart = visibleText.split(/[,;/(\[]/)[0].trim().toLowerCase();
+      const match = cards.find(c =>
+        (c.en && c.en.trim().toLowerCase() === firstPart) ||
+        (c.ro && c.ro.trim().toLowerCase().startsWith(firstPart)) ||
+        (c.en && c.en.toLowerCase().includes(firstPart)) ||
+        (c.ro && c.ro.toLowerCase().includes(firstPart))
+      );
+      if (match) return match;
+    }
+    return visibleText ? { en: visibleText, ro: visibleText } : null;
   }
 
-  // 2. Fereastra de poză suprapusă peste card
+  // 2. Fereastra de poză cu căutare precisă (Wikimedia Commons + Wikipedia)
   const photoOverlay = document.createElement('div');
   photoOverlay.id = 'cardPhotoOverlay';
   photoOverlay.style.cssText = 'display:none; position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px);';
   photoOverlay.innerHTML = `
     <div id="cardPhotoBox" style="width:100%; max-width:420px; background:#ffffff; border-radius:18px; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.45); text-align:center; padding:14px; cursor:pointer;">
-      <div id="cardPhotoStatus" style="font-size:14px; font-weight:700; color:#334155; padding:24px 10px;">⏳ Caut imaginea...</div>
-      <img id="cardPhotoImg" src="" alt="" style="display:none; width:100%; max-height:300px; object-fit:cover; border-radius:12px; margin-bottom:10px;">
+      <div id="cardPhotoWordTitle" style="font-size:16px; font-weight:800; color:#0f172a; margin-bottom:8px;"></div>
+      <div id="cardPhotoStatus" style="font-size:14px; font-weight:600; color:#334155; padding:20px 10px;">⏳ Caut imaginea...</div>
+      <img id="cardPhotoImg" src="" alt="" style="display:none; width:100%; max-height:290px; object-fit:contain; background:#f8fafc; border-radius:12px; margin-bottom:10px;">
       <div id="cardPhotoCaption" style="font-size:13px; color:#475569; line-height:1.4;"></div>
       <div style="margin-top:8px; font-size:11px; color:#94a3b8;">Atinge oriunde pe imagine pentru a închide</div>
     </div>
@@ -3187,24 +3194,56 @@ window.receiveSelectedWord = function(txt) {
   document.body.appendChild(photoOverlay);
   photoOverlay.addEventListener('click', () => { photoOverlay.style.display = 'none'; });
 
-  async function fetchWikiPhoto(word, lang) {
-    const clean = String(word || '').split(/[,;/(\[]/)[0].trim();
-    if (!clean) return null;
-    try {
-      const sUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=4&prop=pageimages|extracts&exintro=1&explaintext=1&exsentences=1&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
-      const sRes = await fetch(sUrl);
-      if (sRes.ok) {
-        const sData = await sRes.json();
-        const pages = sData && sData.query && sData.query.pages ? Object.values(sData.query.pages) : [];
-        const withImg = pages.find(p => p.thumbnail && p.thumbnail.source);
-        if (withImg) return { src: withImg.thumbnail.source, desc: withImg.extract || '' };
-      }
-    } catch (e) {}
+  async function searchPreciseImage(englishTerm, romanianTerm) {
+    const cleanEn = String(englishTerm || '').split(/[,;/(\[]/)[0].trim();
+    const cleanRo = String(romanianTerm || '').split(/[,;/(\[]/)[0].trim();
+
+    // 1. Încercăm articolul exact pe Wikipedia EN (cel mai precis pentru substantive/concepte)
+    if (cleanEn) {
+      try {
+        const res = await fetch(`https://wikipedia.org{encodeURIComponent(cleanEn)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.type === 'standard' && data.thumbnail && data.thumbnail.source) {
+            return { src: data.thumbnail.source.replace(/\/\d+px-/, '/600px-'), desc: data.description || data.extract || '' };
+          }
+        }
+      } catch (e) {}
+
+      // 2. Căutăm fotografii reale pe Wikimedia Commons după cuvântul în engleză
+      try {
+        const cUrl = `https://wikimedia.org{encodeURIComponent(cleanEn)}&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*`;
+        const cRes = await fetch(cUrl);
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          const pages = cData && cData.query && cData.query.pages ? Object.values(cData.query.pages) : [];
+          // Evităm iconițe SVG/logo-uri/steaguri
+          const good = pages.find(p => p.imageinfo && p.imageinfo[0] && p.imageinfo[0].thumburl && !/flag|icon|logo|map|coat_of_arms/i.test(p.title || ''));
+          if (good) {
+            return { src: good.imageinfo[0].thumburl, desc: '' };
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Fallback pe Wikipedia RO după traducerea în română
+    if (cleanRo) {
+      try {
+        const rRes = await fetch(`https://wikipedia.org{encodeURIComponent(cleanRo)}`);
+        if (rRes.ok) {
+          const rData = await rRes.json();
+          if (rData && rData.type === 'standard' && rData.thumbnail && rData.thumbnail.source) {
+            return { src: rData.thumbnail.source.replace(/\/\d+px-/, '/600px-'), desc: rData.description || rData.extract || '' };
+          }
+        }
+      } catch (e) {}
+    }
     return null;
   }
 
   async function showCurrentCardPhoto() {
-    const card = getRealDisplayedWord();
+    const card = getExactCardFromScreen();
+    const titleEl = document.getElementById('cardPhotoWordTitle');
     const statusEl = document.getElementById('cardPhotoStatus');
     const imgEl = document.getElementById('cardPhotoImg');
     const capEl = document.getElementById('cardPhotoCaption');
@@ -3215,55 +3254,52 @@ window.receiveSelectedWord = function(txt) {
     photoOverlay.style.display = 'flex';
 
     if (!card || (!card.en && !card.ro)) {
+      titleEl.textContent = '';
       statusEl.textContent = '⚠️ Nu există niciun cuvânt pe card.';
       return;
     }
 
-    statusEl.textContent = '⏳ Caut imagine pentru „' + (card.en || card.ro) + '”...';
-    let found = await fetchWikiPhoto(card.en, 'en');
-    if (!found && card.ro) found = await fetchWikiPhoto(card.ro, 'ro');
+    titleEl.textContent = (card.en || '') + (card.ro && card.ro !== card.en ? ' — ' + card.ro : '');
+    statusEl.textContent = '⏳ Caut imagine precisă...';
 
+    const found = await searchPreciseImage(card.en, card.ro);
     if (found) {
       statusEl.style.display = 'none';
       imgEl.src = found.src;
       imgEl.style.display = 'block';
-      capEl.textContent = found.desc.slice(0, 140) + (found.desc.length > 140 ? '...' : '');
+      capEl.textContent = found.desc ? (found.desc.slice(0, 140) + (found.desc.length > 140 ? '...' : '')) : '';
     } else {
-      statusEl.textContent = '😕 Nu am găsit o poză pentru „' + (card.en || card.ro) + '”.';
+      statusEl.textContent = '😕 Nu există o fotografie reprezentativă pentru acest termen.';
     }
   }
-    // 3. Autoplay cu 3 viteze + declanșare sigură a pronunției
+    // 3. Autoplay cu 3 viteze + pronunție fără să atingă butonul Auto ON/OFF
   let autoPlayActive = false;
   let autoPlayTimer = null;
 
   function isAutoVoiceAllowed() {
-    const autoBtn = document.getElementById('btnAutoSpeak') || Array.from(document.querySelectorAll('button')).find(b => /auto\s*(on|off)/i.test(b.textContent || ''));
-    if (autoBtn) return /auto\s*on/i.test(autoBtn.textContent || '');
-    return false;
+    const autoBtn = Array.from(document.querySelectorAll('button')).find(b => /auto\s*(on|off)/i.test(b.textContent || ''));
+    return autoBtn ? /auto\s*on/i.test(autoBtn.textContent || '') : false;
   }
 
-  function triggerCardVoice() {
+  function triggerCardVoiceSafely() {
     if (!isAutoVoiceAllowed()) return;
-    // 1. Căutăm butonul de pronunție al cardului după ID, title sau iconiță SVG/difuzor
-    const spkBtn = document.getElementById('btnSpeak') ||
-      document.getElementById('speakBtn') ||
-      document.getElementById('btnPronounce') ||
-      Array.from(document.querySelectorAll('button')).find(b => {
-        const id = (b.id || '').toLowerCase();
-        const title = (b.title || b.getAttribute('aria-label') || '').toLowerCase();
-        const txt = (b.textContent || '').trim();
-        return id.includes('speak') || id.includes('tts') || id.includes('audio') ||
-               title.includes('pronun') || title.includes('ascult') || title.includes('speak') ||
-               txt.includes('🔊') || txt.includes('🔈');
-      });
-    if (spkBtn) {
-      spkBtn.click();
+    // Căutăm STRICT butonul rotund de difuzor din interiorul cardului (NU butonul Auto ON/OFF!)
+    const allBtns = Array.from(document.querySelectorAll('button'));
+    const speakerBtn = allBtns.find(b => {
+      const txt = (b.textContent || '').trim();
+      if (/auto\s*(on|off)/i.test(txt)) return false; // Nu atinge niciodată butonul Auto ON/OFF!
+      const id = (b.id || '').toLowerCase();
+      return id === 'btnspeak' || id === 'speakbtn' || id === 'btnpronounce' || txt === '🔊' || txt === '🔈' ||
+             (b.querySelector('svg') && b.closest('[id*="card" i], [class*="card" i]') && !b.textContent.trim());
+    });
+
+    if (speakerBtn) {
+      speakerBtn.click();
       return;
     }
-    // 2. Fallback direct pe funcțiile din aplicație sau Web Speech API
-    if (typeof speakCurrentWord === 'function') { speakCurrentWord(); return; }
-    if (typeof speakCurrent === 'function') { speakCurrent(); return; }
-    const card = getRealDisplayedWord();
+
+    // Fallback direct pe sintetizatorul vocal al browserului
+    const card = getExactCardFromScreen();
     if (card && 'speechSynthesis' in window) {
       const sideBadge = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^(Față|Verso)$/i.test((el.textContent || '').trim()));
       const isVerso = sideBadge && /verso/i.test(sideBadge.textContent || '');
@@ -3295,8 +3331,7 @@ window.receiveSelectedWord = function(txt) {
   }
 
   function advanceToNextCard() {
-    const greenCheckBtn = document.getElementById('btnKnown') || document.getElementById('btnCorrect') ||
-      Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '✓' && !/fonetic/i.test(b.textContent));
+    const greenCheckBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '✓' && !/fonetic/i.test(b.textContent));
     if (greenCheckBtn) {
       greenCheckBtn.click();
       return;
@@ -3312,11 +3347,11 @@ window.receiveSelectedWord = function(txt) {
 
     if (step === 'front') {
       if (isVerso) clickCardSurface();
-      setTimeout(triggerCardVoice, 150);
+      setTimeout(triggerCardVoiceSafely, 150);
       autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), curSpeed.frontMs);
     } else if (step === 'back') {
       if (!isVerso) clickCardSurface();
-      setTimeout(triggerCardVoice, 250);
+      setTimeout(triggerCardVoiceSafely, 250);
       autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), curSpeed.backMs);
     } else if (step === 'next') {
       advanceToNextCard();
@@ -3348,7 +3383,7 @@ window.receiveSelectedWord = function(txt) {
     }
   });
 
-  // 4. Curățare simboluri (== română ==, === Etimologie ===, SAMPA, semne = rămase) din Sinonime
+  // 4. Curățare simboluri din Sinonime
   function cleanSynText(rawText) {
     return String(rawText || '')
       .replace(/===\s*(Etimologie|Pronunție|Declinare|Conjugare|Referințe|Traduceri|Vezi și|Anagrame)\s*===[\s\S]*?(?====|$)/gi, '')
