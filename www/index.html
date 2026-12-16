@@ -2428,7 +2428,7 @@ apple - măr"></textarea>
     const mergeUniqueRo = (ro1, ro2) => {
       const seenNorm = new Set();
       const result = [];
-      `${ro1 || ''},${ro2 || ''}`.split(/[,;]/).forEach(part => {
+      `${ro1 || ''},${ro2 || ''}`.split(/[,;/]/).forEach(part => {
         const clean = part.trim();
         const key = normStr(clean);
         if (clean && key && !seenNorm.has(key)) {
