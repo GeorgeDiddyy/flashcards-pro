@@ -3101,6 +3101,167 @@ window.receiveSelectedWord = function(txt) {
 })();
 </script>
   
+<script>
+(function(){
+  // 1. Adăugăm butoanele Play (▶) și Poză (🖼️) sus lângă Fonetică
+  function injectTopMediaButtons() {
+    if (document.getElementById('btnAutoPlayTop')) return;
+    const allEls = Array.from(document.querySelectorAll('label, button, span, div'));
+    const fonLabel = allEls.find(el => el.children.length === 0 && /fonetic/i.test(el.textContent || ''));
+    const container = fonLabel ? (fonLabel.closest('label') || fonLabel.parentElement) : document.body;
+
+    const wrap = document.createElement('span');
+    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:6px; margin-right:8px; vertical-align:middle;';
+
+    const btnPlay = document.createElement('button');
+    btnPlay.id = 'btnAutoPlayTop';
+    btnPlay.type = 'button';
+    btnPlay.innerHTML = '▶';
+    btnPlay.title = 'Redare automată (Autoplay)';
+    btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 9px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+
+    const btnImg = document.createElement('button');
+    btnImg.id = 'btnCardPhotoTop';
+    btnImg.type = 'button';
+    btnImg.innerHTML = '🖼️';
+    btnImg.title = 'Vezi poza cuvântului';
+    btnImg.style.cssText = 'background:#0f172a; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+
+    wrap.appendChild(btnPlay);
+    wrap.appendChild(btnImg);
+
+    if (fonLabel && fonLabel.parentNode) {
+      fonLabel.parentNode.insertBefore(wrap, fonLabel);
+    }
+  }
+    // 2. Fereastra de poză suprapusă peste card (se închide la orice atingere)
+  const photoOverlay = document.createElement('div');
+  photoOverlay.id = 'cardPhotoOverlay';
+  photoOverlay.style.cssText = 'display:none; position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px);';
+  photoOverlay.innerHTML = `
+    <div id="cardPhotoBox" style="width:100%; max-width:420px; background:#ffffff; border-radius:18px; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.45); text-align:center; padding:14px; cursor:pointer;">
+      <div id="cardPhotoStatus" style="font-size:14px; font-weight:700; color:#334155; padding:24px 10px;">⏳ Caut imaginea...</div>
+      <img id="cardPhotoImg" src="" alt="" style="display:none; width:100%; max-height:300px; object-fit:cover; border-radius:12px; margin-bottom:10px;">
+      <div id="cardPhotoCaption" style="font-size:13px; color:#475569; line-height:1.4;"></div>
+      <div style="margin-top:8px; font-size:11px; color:#94a3b8;">Atinge oriunde pe imagine pentru a închide</div>
+    </div>
+  `;
+  document.body.appendChild(photoOverlay);
+
+  photoOverlay.addEventListener('click', () => {
+    photoOverlay.style.display = 'none';
+  });
+
+  async function fetchWikiPhoto(word, lang) {
+    const clean = String(word || '').split(/[,;/(\[]/)[0].trim();
+    if (!clean) return null;
+    try {
+      const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.thumbnail && data.thumbnail.source) {
+        return {
+          src: data.thumbnail.source.replace(/\/\d+px-/, '/600px-'),
+          desc: data.description || data.extract || ''
+        };
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function showCurrentCardPhoto() {
+    if (typeof queue === 'undefined' || !queue.length) return;
+    const card = queue[currentIndex || 0];
+    if (!card) return;
+
+    const statusEl = document.getElementById('cardPhotoStatus');
+    const imgEl = document.getElementById('cardPhotoImg');
+    const capEl = document.getElementById('cardPhotoCaption');
+
+    imgEl.style.display = 'none';
+    capEl.textContent = '';
+    statusEl.style.display = 'block';
+    statusEl.textContent = '⏳ Caut imagine pentru „' + card.en + '”...';
+    photoOverlay.style.display = 'flex';
+
+    let found = await fetchWikiPhoto(card.en, 'en');
+    if (!found && card.ro) {
+      found = await fetchWikiPhoto(card.ro, 'ro');
+    }
+
+    if (found) {
+      statusEl.style.display = 'none';
+      imgEl.src = found.src;
+      imgEl.style.display = 'block';
+      capEl.textContent = found.desc.slice(0, 140) + (found.desc.length > 140 ? '...' : '');
+    } else {
+      statusEl.textContent = '😕 Nu am găsit o poză reprezentativă pentru acest cuvânt.';
+    }
+  }
+    // 3. Logica de Autoplay (întoarce cardul, pronunță și trece la următorul)
+  let autoPlayActive = false;
+  let autoPlayTimer = null;
+
+  function stopAutoPlay() {
+    autoPlayActive = false;
+    clearTimeout(autoPlayTimer);
+    const btn = document.getElementById('btnAutoPlayTop');
+    if (btn) {
+      btn.innerHTML = '▶';
+      btn.style.background = '#2563eb';
+    }
+  }
+
+  function runAutoPlayStep(step) {
+    if (!autoPlayActive) return;
+    if (typeof queue === 'undefined' || !queue.length) { stopAutoPlay(); return; }
+
+    if (step === 'front') {
+      // Ne asigurăm că cardul este pe față și pronunțăm
+      if (typeof isFlipped !== 'undefined' && isFlipped) {
+        if (typeof flipCard === 'function') flipCard();
+      }
+      if (typeof speakCurrent === 'function') speakCurrent();
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), 2600);
+    } else if (step === 'back') {
+      // Întoarcem cardul pe spate și pronunțăm traducerea
+      if (typeof isFlipped !== 'undefined' && !isFlipped) {
+        if (typeof flipCard === 'function') flipCard();
+      }
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), 2800);
+    } else if (step === 'next') {
+      // Trecem la următorul card
+      if (typeof nextCard === 'function') nextCard();
+      else if (typeof moveCard === 'function') moveCard(1);
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('front'), 700);
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btnCardPhotoTop')) {
+      e.stopPropagation();
+      showCurrentCardPhoto();
+    } else if (e.target.closest('#btnAutoPlayTop')) {
+      e.stopPropagation();
+      if (autoPlayActive) {
+        stopAutoPlay();
+      } else {
+        autoPlayActive = true;
+        const btn = document.getElementById('btnAutoPlayTop');
+        if (btn) {
+          btn.innerHTML = '⏸';
+          btn.style.background = '#16a34a';
+        }
+        runAutoPlayStep('front');
+      }
+    }
+  });
+
+  injectTopMediaButtons();
+  setTimeout(injectTopMediaButtons, 1000);
+})();
+</script>
   
 </body>
 </html>
