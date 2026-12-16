@@ -3115,7 +3115,7 @@ window.receiveSelectedWord = function(txt) {
   ];
   let speedIdx = 0;
 
-  // Record maxim de carduri știute la rând (salvat permanent)
+  // Record maxim de carduri știute la rând (salvat permanent, afișat curat fără chenar)
   let currentStreak = 0;
   let bestStreak = parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0;
 
@@ -3123,7 +3123,6 @@ window.receiveSelectedWord = function(txt) {
     const badge = document.getElementById('btnStreakRecordTop');
     if (badge) {
       badge.innerHTML = '🏆 ' + bestStreak;
-      badge.title = 'Seria curentă: ' + currentStreak + ' | Record maxim: ' + bestStreak;
     }
   }
 
@@ -3146,53 +3145,82 @@ window.receiveSelectedWord = function(txt) {
     }
   }, true);
 
-  // 1. Butoanele Record (🏆), Play (▶), Viteză (1x) și Poză (🖼️) lipite la dreapta lângă Fonetică
+  // 1. Aranjăm totul exact conform schiței (🏆 dedesubt fără chenar; Auto OFF/Stats/Resetează spre stânga; ▶ 1x Fonetică; 🖼️ pe card)
   function injectTopMediaButtons() {
     if (document.getElementById('btnAutoPlayTop')) return;
     const allEls = Array.from(document.querySelectorAll('label, button, span, div'));
     const fonLabel = allEls.find(el => el.children.length === 0 && /fonetic/i.test(el.textContent || ''));
 
+    // 1A. Punem 🏆 sub rândul cu 🎯 40% 🔥 0, fără chenar (text curat)
+    const fireEl = allEls.find(el => el.children.length === 0 && /🔥/.test(el.textContent || ''));
+    if (fireEl && fireEl.parentElement && !document.getElementById('btnStreakRecordTop')) {
+      const streakRow = document.createElement('div');
+      streakRow.style.cssText = 'margin-top:3px; font-size:13px; font-weight:800; color:#b45309; display:flex; align-items:center; gap:4px; cursor:pointer;';
+      const badge = document.createElement('span');
+      badge.id = 'btnStreakRecordTop';
+      badge.innerHTML = '🏆 ' + bestStreak;
+      badge.title = 'Apasă pentru detalii record';
+      streakRow.appendChild(badge);
+      streakRow.addEventListener('click', () => {
+        alert('🔥 Seria curentă la rând: ' + currentStreak + '\n🏆 Recordul tău maxim: ' + bestStreak + ' carduri!');
+      });
+      fireEl.parentElement.insertAdjacentElement('afterend', streakRow);
+    }
+
+    // 1B. Împingem Auto OFF, Stats, Resetează spre stânga ca să fie aerisit
+    const autoBtn = Array.from(document.querySelectorAll('button')).find(b => /auto\s*(on|off)/i.test(b.textContent || ''));
+    if (autoBtn && autoBtn.parentElement) {
+      autoBtn.parentElement.style.justifyContent = 'flex-start';
+      autoBtn.parentElement.style.gap = '6px';
+    }
+
+    // 1C. Grupul ▶ și 1x aliniat lângă ✓ Fonetică
     const wrap = document.createElement('span');
     wrap.style.cssText = 'display:inline-flex; align-items:center; gap:5px; margin-left:auto; margin-right:6px; vertical-align:middle;';
-
-    const btnStreak = document.createElement('button');
-    btnStreak.id = 'btnStreakRecordTop';
-    btnStreak.type = 'button';
-    btnStreak.innerHTML = '🏆 ' + bestStreak;
-    btnStreak.style.cssText = 'background:#f59e0b; color:#fff; border:none; border-radius:8px; padding:4px 7px; font-size:12px; font-weight:800; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
-    btnStreak.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      alert('🔥 Seria curentă la rând: ' + currentStreak + '\n🏆 Recordul tău maxim: ' + bestStreak + ' carduri!');
-    });
 
     const btnPlay = document.createElement('button');
     btnPlay.id = 'btnAutoPlayTop';
     btnPlay.type = 'button';
     btnPlay.innerHTML = '▶';
-    btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+    btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 9px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
 
     const btnSpeed = document.createElement('button');
     btnSpeed.id = 'btnAutoSpeedTop';
     btnSpeed.type = 'button';
     btnSpeed.textContent = SPEEDS[speedIdx].label;
-    btnSpeed.style.cssText = 'background:#475569; color:#fff; border:none; border-radius:8px; padding:4px 7px; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15); min-width:34px;';
+    btnSpeed.style.cssText = 'background:#475569; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15); min-width:34px;';
 
-    const btnImg = document.createElement('button');
-    btnImg.id = 'btnCardPhotoTop';
-    btnImg.type = 'button';
-    btnImg.innerHTML = '🖼️';
-    btnImg.style.cssText = 'background:#0f172a; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
-
-    wrap.appendChild(btnStreak);
     wrap.appendChild(btnPlay);
     wrap.appendChild(btnSpeed);
-    wrap.appendChild(btnImg);
 
     if (fonLabel && fonLabel.parentNode) {
       const targetNode = fonLabel.closest('label') || fonLabel;
+      if (targetNode.parentElement) {
+        targetNode.parentElement.style.display = 'flex';
+        targetNode.parentElement.style.alignItems = 'center';
+        targetNode.parentElement.style.width = '100%';
+      }
       targetNode.parentNode.insertBefore(wrap, targetNode);
     }
+
+    // 1D. Punem butonul 🖼️ în colțul din dreapta-jos al cardului alb
+    const editBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('✏') || (b.title && /edit/i.test(b.title)));
+    const cardBox = editBtn ? (editBtn.closest('[style*="position: relative"], [style*="position:relative"], [class*="card"]') || editBtn.parentElement) : null;
+
+    if (cardBox && !document.getElementById('btnCardPhotoTop')) {
+      if (window.getComputedStyle(cardBox).position === 'static') {
+        cardBox.style.position = 'relative';
+      }
+      const btnImg = document.createElement('button');
+      btnImg.id = 'btnCardPhotoTop';
+      btnImg.type = 'button';
+      btnImg.innerHTML = '🖼️';
+      btnImg.title = 'Vezi poza cuvântului';
+      btnImg.style.cssText = 'position:absolute; right:12px; bottom:12px; z-index:20; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:10px; width:34px; height:34px; display:flex; align-items:center; justify-content:center; font-size:16px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.08);';
+      cardBox.appendChild(btnImg);
+    }
   }
+  
 
   function getExactCardFromScreen() {
     const labelEl = Array.from(document.querySelectorAll('div, span')).find(el =>
