@@ -3093,6 +3093,236 @@ window.receiveSelectedWord = function(txt) {
 })();
 </script>
   
+<script>
+(function(){
+  // 1. Adăugăm butoanele Play (▶) și Poză (🖼️) sus lângă Fonetică
+  function injectTopMediaButtons() {
+    if (document.getElementById('btnAutoPlayTop')) return;
+    const allEls = Array.from(document.querySelectorAll('label, button, span, div'));
+    const fonLabel = allEls.find(el => el.children.length === 0 && /fonetic/i.test(el.textContent || ''));
+
+    const wrap = document.createElement('span');
+    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:6px; margin-right:8px; vertical-align:middle;';
+
+    const btnPlay = document.createElement('button');
+    btnPlay.id = 'btnAutoPlayTop';
+    btnPlay.type = 'button';
+    btnPlay.innerHTML = '▶';
+    btnPlay.title = 'Redare automată (Autoplay)';
+    btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 9px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+
+    const btnImg = document.createElement('button');
+    btnImg.id = 'btnCardPhotoTop';
+    btnImg.type = 'button';
+    btnImg.innerHTML = '🖼️';
+    btnImg.title = 'Vezi poza cuvântului';
+    btnImg.style.cssText = 'background:#0f172a; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+
+    wrap.appendChild(btnPlay);
+    wrap.appendChild(btnImg);
+
+    if (fonLabel && fonLabel.parentNode) {
+      fonLabel.parentNode.insertBefore(wrap, fonLabel);
+    }
+  }
+
+  // Găsește cardul curent afișat pe ecran (indiferent cum e filtrat)
+  function getActiveCardObj() {
+    if (typeof filtered !== 'undefined' && Array.isArray(filtered) && filtered.length) {
+      return filtered[typeof idx !== 'undefined' ? idx : 0];
+    }
+    if (typeof cards !== 'undefined' && Array.isArray(cards) && cards.length) {
+      return cards[0];
+    }
+    // Fallback: citește direct textul afișat pe card
+    const wordEl = document.getElementById('cardWord') || document.querySelector('.card-word, #frontText');
+    if (wordEl && wordEl.textContent.trim()) {
+      return { en: wordEl.textContent.trim(), ro: '' };
+    }
+    return null;
+  }
+
+  // 2. Fereastra de poză suprapusă peste card (se închide la orice atingere)
+  const photoOverlay = document.createElement('div');
+  photoOverlay.id = 'cardPhotoOverlay';
+  photoOverlay.style.cssText = 'display:none; position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px);';
+  photoOverlay.innerHTML = `
+    <div id="cardPhotoBox" style="width:100%; max-width:420px; background:#ffffff; border-radius:18px; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.45); text-align:center; padding:14px; cursor:pointer;">
+      <div id="cardPhotoStatus" style="font-size:14px; font-weight:700; color:#334155; padding:24px 10px;">⏳ Caut imaginea...</div>
+      <img id="cardPhotoImg" src="" alt="" style="display:none; width:100%; max-height:300px; object-fit:cover; border-radius:12px; margin-bottom:10px;">
+      <div id="cardPhotoCaption" style="font-size:13px; color:#475569; line-height:1.4;"></div>
+      <div style="margin-top:8px; font-size:11px; color:#94a3b8;">Atinge oriunde pe imagine pentru a închide</div>
+    </div>
+  `;
+  document.body.appendChild(photoOverlay);
+
+  photoOverlay.addEventListener('click', () => {
+    photoOverlay.style.display = 'none';
+  });
+
+  async function fetchWikiPhoto(word, lang) {
+    const clean = String(word || '').split(/[,;/(\[]/)[0].trim();
+    if (!clean) return null;
+    try {
+      const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.thumbnail && data.thumbnail.source) {
+        return {
+          src: data.thumbnail.source.replace(/\/\d+px-/, '/600px-'),
+          desc: data.description || data.extract || ''
+        };
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function showCurrentCardPhoto() {
+    const card = getActiveCardObj();
+    const statusEl = document.getElementById('cardPhotoStatus');
+    const imgEl = document.getElementById('cardPhotoImg');
+    const capEl = document.getElementById('cardPhotoCaption');
+
+    imgEl.style.display = 'none';
+    capEl.textContent = '';
+    statusEl.style.display = 'block';
+    photoOverlay.style.display = 'flex';
+
+    if (!card || (!card.en && !card.ro)) {
+      statusEl.textContent = '⚠️ Nu există niciun cuvânt selectat pe card.';
+      return;
+    }
+
+    statusEl.textContent = '⏳ Caut imagine pentru „' + (card.en || card.ro) + '”...';
+
+    let found = await fetchWikiPhoto(card.en, 'en');
+    if (!found && card.ro) {
+      found = await fetchWikiPhoto(card.ro, 'ro');
+    }
+
+    if (found) {
+      statusEl.style.display = 'none';
+      imgEl.src = found.src;
+      imgEl.style.display = 'block';
+      capEl.textContent = found.desc.slice(0, 140) + (found.desc.length > 140 ? '...' : '');
+    } else {
+      statusEl.textContent = '😕 Nu am găsit o poză reprezentativă pentru „' + (card.en || card.ro) + '”.';
+    }
+  }
+    // 3. Logica de Autoplay (respectă butonul Auto ON/OFF pentru rostire și trece la următorul card)
+  let autoPlayActive = false;
+  let autoPlayTimer = null;
+
+  function isAutoVoiceAllowed() {
+    // Verifică dacă butonul "Auto ON / Auto OFF" din aplicație este activ
+    const autoBtn = document.getElementById('btnAutoSpeak') || Array.from(document.querySelectorAll('button')).find(b => /auto\s*(on|off)/i.test(b.textContent || ''));
+    if (autoBtn) {
+      return /auto\s*on/i.test(autoBtn.textContent || '');
+    }
+    return typeof autoSpeak !== 'undefined' ? !!autoSpeak : false;
+  }
+
+  function stopAutoPlay() {
+    autoPlayActive = false;
+    clearTimeout(autoPlayTimer);
+    const btn = document.getElementById('btnAutoPlayTop');
+    if (btn) {
+      btn.innerHTML = '▶';
+      btn.style.background = '#2563eb';
+    }
+  }
+
+  function runAutoPlayStep(step) {
+    if (!autoPlayActive) return;
+    const card = getActiveCardObj();
+    if (!card) { stopAutoPlay(); return; }
+
+    const cardBox = document.getElementById('flashcard') || document.getElementById('cardBox') || document.querySelector('.card-container, .flashcard');
+    const nextBtn = document.getElementById('btnNext') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '→' || b.textContent.trim() === '❯' || /următor/i.test(b.textContent || ''));
+
+    if (step === 'front') {
+      // Dacă cardul este întors pe spate, îl aducem pe față
+      if (typeof flipped !== 'undefined' && flipped) {
+        if (typeof flipCard === 'function') flipCard();
+        else if (cardBox) cardBox.click();
+      }
+      // Rostește DOAR dacă Auto ON este activat!
+      if (isAutoVoiceAllowed() && typeof speakCurrent === 'function') {
+        speakCurrent();
+      }
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), 2500);
+    } else if (step === 'back') {
+      // Întoarcem cardul pe spate
+      if (typeof flipped !== 'undefined' && !flipped) {
+        if (typeof flipCard === 'function') flipCard();
+        else if (cardBox) cardBox.click();
+      } else if (typeof flipped === 'undefined' && cardBox) {
+        cardBox.click();
+      }
+      // Dacă Auto ON e activ și există funcție de rostire spate, o apelăm
+      if (isAutoVoiceAllowed()) {
+        if (typeof speakBack === 'function') speakBack();
+        else if (typeof speakCurrent === 'function') speakCurrent();
+      }
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), 2800);
+    } else if (step === 'next') {
+      // Trecem la următorul card
+      if (typeof nextCard === 'function') nextCard();
+      else if (typeof goNext === 'function') goNext();
+      else if (nextBtn) nextBtn.click();
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('front'), 700);
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btnCardPhotoTop')) {
+      e.stopPropagation();
+      showCurrentCardPhoto();
+    } else if (e.target.closest('#btnAutoPlayTop')) {
+      e.stopPropagation();
+      if (autoPlayActive) {
+        stopAutoPlay();
+      } else {
+        autoPlayActive = true;
+        const btn = document.getElementById('btnAutoPlayTop');
+        if (btn) {
+          btn.innerHTML = '⏸';
+          btn.style.background = '#16a34a';
+        }
+        runAutoPlayStep('front');
+      }
+    }
+  });
+
+  // 4. Curățare garantată a simbolurilor (== română ==, === Etimologie ===, SAMPA) din Sinonime
+  function cleanSynHtml(rawText) {
+    let txt = String(rawText || '')
+      .replace(/===\s*(Etimologie|Pronunție|Declinare|Conjugare|Referințe|Traduceri|Vezi și)\s*===[\s\S]*?(?====|$)/gi, '')
+      .replace(/====\s*Traduceri\s*====[\s\S]*/gi, '')
+      .replace(/==\s*Română\s*==/gi, '')
+      .replace(/===\s*([^=]+?)\s*===/g, '\n<strong>$1:</strong> ')
+      .replace(/==\s*([^=]+?)\s*==/g, '\n<strong>$1:</strong> ')
+      .replace(/\n{2,}/g, '\n')
+      .trim();
+    return txt.replace(/\n/g, '<br>');
+  }
+
+  setInterval(() => {
+    const synBox = document.getElementById('synResult') || document.getElementById('synBody') || document.querySelector('#synModal div[style*="border"]');
+    if (!synBox) return;
+    // Curățăm orice container din fereastra de sinonime care încă mai are '=='
+    synBox.querySelectorAll('div, p, pre').forEach(el => {
+      if (el.textContent && el.textContent.includes('==') && !el.querySelector('button, input')) {
+        el.innerHTML = cleanSynHtml(el.textContent);
+      }
+    });
+  }, 350);
+
+  injectTopMediaButtons();
+  setTimeout(injectTopMediaButtons, 1000);
+})();
+</script>
   
 </body>
 </html>
