@@ -3097,30 +3097,52 @@ window.receiveSelectedWord = function(txt) {
 
 
 
-<script>
+
+
+
+
+ <script>
 (function(){
-  // 1. Butoanele Play (▶) și Poză (🖼️) sus lângă Fonetică
+  // Viteze disponibile: Normal (1x), Mai repede (1.5x), Mai încet (0.7x)
+  const SPEEDS = [
+    { label: '1x', frontMs: 2500, backMs: 2800, title: 'Viteză Normală' },
+    { label: '1.5x', frontMs: 1500, backMs: 1700, title: 'Mai repede' },
+    { label: '0.7x', frontMs: 4000, backMs: 4300, title: 'Mai încet' }
+  ];
+  let speedIdx = 0;
+
+  // 1. Butoanele Play (▶), Viteză (1x) și Poză (🖼️) sus lângă Fonetică
   function injectTopMediaButtons() {
     if (document.getElementById('btnAutoPlayTop')) return;
     const allEls = Array.from(document.querySelectorAll('label, button, span, div'));
     const fonLabel = allEls.find(el => el.children.length === 0 && /fonetic/i.test(el.textContent || ''));
 
     const wrap = document.createElement('span');
-    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:6px; margin-right:8px; vertical-align:middle;';
+    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:5px; margin-right:8px; vertical-align:middle;';
 
     const btnPlay = document.createElement('button');
     btnPlay.id = 'btnAutoPlayTop';
     btnPlay.type = 'button';
     btnPlay.innerHTML = '▶';
-    btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 9px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+    btnPlay.title = 'Redare automată (Autoplay)';
+    btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+
+    const btnSpeed = document.createElement('button');
+    btnSpeed.id = 'btnAutoSpeedTop';
+    btnSpeed.type = 'button';
+    btnSpeed.textContent = SPEEDS[speedIdx].label;
+    btnSpeed.title = 'Schimbă viteza (1x / 1.5x / 0.7x)';
+    btnSpeed.style.cssText = 'background:#475569; color:#fff; border:none; border-radius:8px; padding:4px 7px; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15); min-width:34px;';
 
     const btnImg = document.createElement('button');
     btnImg.id = 'btnCardPhotoTop';
     btnImg.type = 'button';
     btnImg.innerHTML = '🖼️';
+    btnImg.title = 'Vezi poza cuvântului';
     btnImg.style.cssText = 'background:#0f172a; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
 
     wrap.appendChild(btnPlay);
+    wrap.appendChild(btnSpeed);
     wrap.appendChild(btnImg);
 
     if (fonLabel && fonLabel.parentNode) {
@@ -3128,9 +3150,7 @@ window.receiveSelectedWord = function(txt) {
     }
   }
 
-  // Citește CUVÂNTUL REAL afișat acum pe card (nu cards[0]!)
   function getRealDisplayedWord() {
-    // 1. Luăm numărul cardului curent din badge-ul "6634/6636"
     const counterEl = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^\d+\s*\/\s*\d+$/.test((el.textContent || '').trim()));
     if (counterEl && typeof cards !== 'undefined' && Array.isArray(cards)) {
       const m = counterEl.textContent.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
@@ -3142,7 +3162,6 @@ window.receiveSelectedWord = function(txt) {
         }
       }
     }
-    // 2. Citim direct textul mare din centrul cardului
     const bigText = document.getElementById('cardMainWord') || document.getElementById('mainWord') || document.querySelector('#cardArea h1, #cardArea h2, .card-text, [style*="font-size: 2"], [style*="font-size:2"]');
     const txt = bigText ? bigText.textContent.trim() : '';
     if (txt && typeof cards !== 'undefined' && Array.isArray(cards)) {
@@ -3153,7 +3172,7 @@ window.receiveSelectedWord = function(txt) {
     return txt ? { en: txt, ro: txt } : null;
   }
 
-  // 2. Fereastra de poză (caută pe Wikipedia EN, apoi RO, apoi Wikimedia Commons)
+  // 2. Fereastra de poză suprapusă peste card
   const photoOverlay = document.createElement('div');
   photoOverlay.id = 'cardPhotoOverlay';
   photoOverlay.style.cssText = 'display:none; position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px);';
@@ -3178,9 +3197,7 @@ window.receiveSelectedWord = function(txt) {
         const sData = await sRes.json();
         const pages = sData && sData.query && sData.query.pages ? Object.values(sData.query.pages) : [];
         const withImg = pages.find(p => p.thumbnail && p.thumbnail.source);
-        if (withImg) {
-          return { src: withImg.thumbnail.source, desc: withImg.extract || '' };
-        }
+        if (withImg) return { src: withImg.thumbnail.source, desc: withImg.extract || '' };
       }
     } catch (e) {}
     return null;
@@ -3215,7 +3232,7 @@ window.receiveSelectedWord = function(txt) {
       statusEl.textContent = '😕 Nu am găsit o poză pentru „' + (card.en || card.ro) + '”.';
     }
   }
-    // 3. Autoplay (întoarce cardul, respectă Auto ON/OFF la voce și avansează la următorul card!)
+    // 3. Autoplay cu 3 viteze + declanșare sigură a pronunției
   let autoPlayActive = false;
   let autoPlayTimer = null;
 
@@ -3223,6 +3240,41 @@ window.receiveSelectedWord = function(txt) {
     const autoBtn = document.getElementById('btnAutoSpeak') || Array.from(document.querySelectorAll('button')).find(b => /auto\s*(on|off)/i.test(b.textContent || ''));
     if (autoBtn) return /auto\s*on/i.test(autoBtn.textContent || '');
     return false;
+  }
+
+  function triggerCardVoice() {
+    if (!isAutoVoiceAllowed()) return;
+    // 1. Căutăm butonul de pronunție al cardului după ID, title sau iconiță SVG/difuzor
+    const spkBtn = document.getElementById('btnSpeak') ||
+      document.getElementById('speakBtn') ||
+      document.getElementById('btnPronounce') ||
+      Array.from(document.querySelectorAll('button')).find(b => {
+        const id = (b.id || '').toLowerCase();
+        const title = (b.title || b.getAttribute('aria-label') || '').toLowerCase();
+        const txt = (b.textContent || '').trim();
+        return id.includes('speak') || id.includes('tts') || id.includes('audio') ||
+               title.includes('pronun') || title.includes('ascult') || title.includes('speak') ||
+               txt.includes('🔊') || txt.includes('🔈');
+      });
+    if (spkBtn) {
+      spkBtn.click();
+      return;
+    }
+    // 2. Fallback direct pe funcțiile din aplicație sau Web Speech API
+    if (typeof speakCurrentWord === 'function') { speakCurrentWord(); return; }
+    if (typeof speakCurrent === 'function') { speakCurrent(); return; }
+    const card = getRealDisplayedWord();
+    if (card && 'speechSynthesis' in window) {
+      const sideBadge = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^(Față|Verso)$/i.test((el.textContent || '').trim()));
+      const isVerso = sideBadge && /verso/i.test(sideBadge.textContent || '');
+      const textToSay = isVerso ? (card.ro || card.en) : (card.en || card.ro);
+      if (textToSay) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(textToSay);
+        u.lang = isVerso ? 'ro-RO' : 'en-US';
+        window.speechSynthesis.speak(u);
+      }
+    }
   }
 
   function stopAutoPlay() {
@@ -3233,7 +3285,6 @@ window.receiveSelectedWord = function(txt) {
   }
 
   function clickCardSurface() {
-    // Găsim containerul cardului (cel care conține badge-ul "Față" / "Verso")
     const sideBadge = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^(Față|Verso)$/i.test((el.textContent || '').trim()));
     if (sideBadge) {
       const cardContainer = sideBadge.closest('[id*="card" i], [class*="card" i]') || sideBadge.parentElement.parentElement;
@@ -3244,41 +3295,32 @@ window.receiveSelectedWord = function(txt) {
   }
 
   function advanceToNextCard() {
-    // 1. Apăsăm butonul verde "✓" (Știu / Următorul) sau săgeata dreapta din bară
     const greenCheckBtn = document.getElementById('btnKnown') || document.getElementById('btnCorrect') ||
       Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '✓' && !/fonetic/i.test(b.textContent));
     if (greenCheckBtn) {
       greenCheckBtn.click();
       return;
     }
-    // 2. Alternativ, trimitem săgeata dreapta (ArrowRight) pe tastatură, pe care aplicația o ascultă pentru următorul card!
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, bubbles: true }));
   }
 
   function runAutoPlayStep(step) {
     if (!autoPlayActive) return;
+    const curSpeed = SPEEDS[speedIdx];
     const sideBadge = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^(Față|Verso)$/i.test((el.textContent || '').trim()));
     const isVerso = sideBadge && /verso/i.test(sideBadge.textContent || '');
 
     if (step === 'front') {
       if (isVerso) clickCardSurface();
-      if (isAutoVoiceAllowed()) {
-        const spkBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('🔊') || b.id.toLowerCase().includes('speak'));
-        if (spkBtn) spkBtn.click();
-      }
-      autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), 2500);
+      setTimeout(triggerCardVoice, 150);
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), curSpeed.frontMs);
     } else if (step === 'back') {
       if (!isVerso) clickCardSurface();
-      if (isAutoVoiceAllowed()) {
-        setTimeout(() => {
-          const spkBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('🔊') || b.id.toLowerCase().includes('speak'));
-          if (spkBtn) spkBtn.click();
-        }, 250);
-      }
-      autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), 2800);
+      setTimeout(triggerCardVoice, 250);
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), curSpeed.backMs);
     } else if (step === 'next') {
       advanceToNextCard();
-      autoPlayTimer = setTimeout(() => runAutoPlayStep('front'), 700);
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('front'), 650);
     }
   }
 
@@ -3286,6 +3328,14 @@ window.receiveSelectedWord = function(txt) {
     if (e.target.closest('#btnCardPhotoTop')) {
       e.stopPropagation();
       showCurrentCardPhoto();
+    } else if (e.target.closest('#btnAutoSpeedTop')) {
+      e.stopPropagation();
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      const btnSpeed = document.getElementById('btnAutoSpeedTop');
+      if (btnSpeed) {
+        btnSpeed.textContent = SPEEDS[speedIdx].label;
+        btnSpeed.style.background = speedIdx === 0 ? '#475569' : (speedIdx === 1 ? '#d97706' : '#0284c7');
+      }
     } else if (e.target.closest('#btnAutoPlayTop')) {
       e.stopPropagation();
       if (autoPlayActive) stopAutoPlay();
