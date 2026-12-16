@@ -3101,12 +3101,15 @@ window.receiveSelectedWord = function(txt) {
 
 
 
-<script>
+
+
+
+ <script>
 (function(){
   const SPEEDS = [
-    { label: '1x', frontMs: 2500, backMs: 2800 },
-    { label: '1.5x', frontMs: 1500, backMs: 1700 },
-    { label: '0.7x', frontMs: 4000, backMs: 4300 }
+    { label: '1x', frontMs: 2600, backMs: 3600 },
+    { label: '1.5x', frontMs: 1700, backMs: 2400 },
+    { label: '0.7x', frontMs: 4000, backMs: 5200 }
   ];
   let speedIdx = 0;
 
@@ -3146,9 +3149,7 @@ window.receiveSelectedWord = function(txt) {
     }
   }
 
-  // Citește CUVÂNTUL REAL afișat acum în centrul cardului (indiferent dacă e Față sau Verso)
   function getExactCardFromScreen() {
-    // Găsim eticheta "TRADUCERE (ROMÂNĂ)" sau "CUVÂNT (ENGLEZĂ)" și luăm textul mare de sub ea
     const labelEl = Array.from(document.querySelectorAll('div, span')).find(el =>
       el.children.length === 0 && /^(TRADUCERE|CUVÂNT|ENGLISH|ROMÂNĂ)/i.test((el.textContent || '').trim())
     );
@@ -3157,7 +3158,6 @@ window.receiveSelectedWord = function(txt) {
       visibleText = (labelEl.nextElementSibling.textContent || '').trim();
     }
     if (!visibleText) {
-      // Fallback pe orice element cu font mare din card
       const big = Array.from(document.querySelectorAll('div, h1, h2')).find(el => {
         const fs = parseFloat(window.getComputedStyle(el).fontSize || '0');
         return fs >= 22 && el.textContent.trim().length > 1 && !el.closest('#cardPhotoOverlay');
@@ -3178,17 +3178,18 @@ window.receiveSelectedWord = function(txt) {
     return visibleText ? { en: visibleText, ro: visibleText } : null;
   }
 
-  // 2. Fereastra de poză cu căutare precisă (Wikimedia Commons + Wikipedia)
+  // 2. Fereastra de poză (caută în Wikipedia EN/RO + Wikimedia Commons + buton Google Imagini)
   const photoOverlay = document.createElement('div');
   photoOverlay.id = 'cardPhotoOverlay';
   photoOverlay.style.cssText = 'display:none; position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px);';
   photoOverlay.innerHTML = `
     <div id="cardPhotoBox" style="width:100%; max-width:420px; background:#ffffff; border-radius:18px; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.45); text-align:center; padding:14px; cursor:pointer;">
       <div id="cardPhotoWordTitle" style="font-size:16px; font-weight:800; color:#0f172a; margin-bottom:8px;"></div>
-      <div id="cardPhotoStatus" style="font-size:14px; font-weight:600; color:#334155; padding:20px 10px;">⏳ Caut imaginea...</div>
-      <img id="cardPhotoImg" src="" alt="" style="display:none; width:100%; max-height:290px; object-fit:contain; background:#f8fafc; border-radius:12px; margin-bottom:10px;">
-      <div id="cardPhotoCaption" style="font-size:13px; color:#475569; line-height:1.4;"></div>
-      <div style="margin-top:8px; font-size:11px; color:#94a3b8;">Atinge oriunde pe imagine pentru a închide</div>
+      <div id="cardPhotoStatus" style="font-size:14px; font-weight:600; color:#334155; padding:16px 10px;">⏳ Caut imaginea...</div>
+      <img id="cardPhotoImg" src="" alt="" style="display:none; width:100%; max-height:280px; object-fit:contain; background:#f8fafc; border-radius:12px; margin-bottom:10px;">
+      <div id="cardPhotoCaption" style="font-size:13px; color:#475569; line-height:1.4; margin-bottom:10px;"></div>
+      <a id="btnGoogleImagesFallback" href="#" target="_blank" onclick="event.stopPropagation();" style="display:inline-block; background:#2563eb; color:#fff; text-decoration:none; font-size:12px; font-weight:700; padding:7px 14px; border-radius:999px; margin-bottom:6px;">🔍 Deschide pe Google Imagini</a>
+      <div style="margin-top:4px; font-size:11px; color:#94a3b8;">Atinge oriunde pe fereastră pentru a închide</div>
     </div>
   `;
   document.body.appendChild(photoOverlay);
@@ -3197,42 +3198,41 @@ window.receiveSelectedWord = function(txt) {
   async function searchPreciseImage(englishTerm, romanianTerm) {
     const cleanEn = String(englishTerm || '').split(/[,;/(\[]/)[0].trim();
     const cleanRo = String(romanianTerm || '').split(/[,;/(\[]/)[0].trim();
+    const singularEn = cleanEn.endsWith('s') && cleanEn.length > 3 ? cleanEn.slice(0, -1) : cleanEn;
 
-    // 1. Încercăm articolul exact pe Wikipedia EN (cel mai precis pentru substantive/concepte)
-    if (cleanEn) {
+    for (const term of [cleanEn, singularEn]) {
+      if (!term) continue;
+      // 1. Wikipedia EN REST API (URL complet și corect)
       try {
-        const res = await fetch(`https://wikipedia.org{encodeURIComponent(cleanEn)}`);
+        const res = await fetch(`https://wikipedia.org{encodeURIComponent(term)}`);
         if (res.ok) {
           const data = await res.json();
-          if (data && data.type === 'standard' && data.thumbnail && data.thumbnail.source) {
+          if (data && data.thumbnail && data.thumbnail.source) {
             return { src: data.thumbnail.source.replace(/\/\d+px-/, '/600px-'), desc: data.description || data.extract || '' };
           }
         }
       } catch (e) {}
 
-      // 2. Căutăm fotografii reale pe Wikimedia Commons după cuvântul în engleză
+      // 2. Wikimedia Commons căutare foto
       try {
-        const cUrl = `https://wikimedia.org{encodeURIComponent(cleanEn)}&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*`;
+        const cUrl = `https://wikimedia.org{encodeURIComponent(term)}&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*`;
         const cRes = await fetch(cUrl);
         if (cRes.ok) {
           const cData = await cRes.json();
           const pages = cData && cData.query && cData.query.pages ? Object.values(cData.query.pages) : [];
-          // Evităm iconițe SVG/logo-uri/steaguri
-          const good = pages.find(p => p.imageinfo && p.imageinfo[0] && p.imageinfo[0].thumburl && !/flag|icon|logo|map|coat_of_arms/i.test(p.title || ''));
-          if (good) {
-            return { src: good.imageinfo[0].thumburl, desc: '' };
-          }
+          const good = pages.find(p => p.imageinfo && p.imageinfo[0] && p.imageinfo[0].thumburl && !/flag|icon|logo|map|coat_of_arms|svg/i.test(p.title || ''));
+          if (good) return { src: good.imageinfo[0].thumburl, desc: '' };
         }
       } catch (e) {}
     }
 
-    // 3. Fallback pe Wikipedia RO după traducerea în română
+    // 3. Wikipedia RO
     if (cleanRo) {
       try {
         const rRes = await fetch(`https://wikipedia.org{encodeURIComponent(cleanRo)}`);
         if (rRes.ok) {
           const rData = await rRes.json();
-          if (rData && rData.type === 'standard' && rData.thumbnail && rData.thumbnail.source) {
+          if (rData && rData.thumbnail && rData.thumbnail.source) {
             return { src: rData.thumbnail.source.replace(/\/\d+px-/, '/600px-'), desc: rData.description || rData.extract || '' };
           }
         }
@@ -3247,6 +3247,7 @@ window.receiveSelectedWord = function(txt) {
     const statusEl = document.getElementById('cardPhotoStatus');
     const imgEl = document.getElementById('cardPhotoImg');
     const capEl = document.getElementById('cardPhotoCaption');
+    const gBtn = document.getElementById('btnGoogleImagesFallback');
 
     imgEl.style.display = 'none';
     capEl.textContent = '';
@@ -3259,6 +3260,8 @@ window.receiveSelectedWord = function(txt) {
       return;
     }
 
+    const qGoogle = (card.en || card.ro).split(/[,;/(\[]/)[0].trim();
+    gBtn.href = `https://google.com{encodeURIComponent(qGoogle)}`;
     titleEl.textContent = (card.en || '') + (card.ro && card.ro !== card.en ? ' — ' + card.ro : '');
     statusEl.textContent = '⏳ Caut imagine precisă...';
 
@@ -3269,10 +3272,10 @@ window.receiveSelectedWord = function(txt) {
       imgEl.style.display = 'block';
       capEl.textContent = found.desc ? (found.desc.slice(0, 140) + (found.desc.length > 140 ? '...' : '')) : '';
     } else {
-      statusEl.textContent = '😕 Nu există o fotografie reprezentativă pentru acest termen.';
+      statusEl.textContent = '😕 Nu am găsit o poză directă aici. Apasă butonul albastru de mai jos pentru Google Imagini:';
     }
   }
-    // 3. Autoplay cu 3 viteze + pronunție fără să atingă butonul Auto ON/OFF
+    // 3. Autoplay (fără dublare de voce + timp suficient pentru română + 3 viteze)
   let autoPlayActive = false;
   let autoPlayTimer = null;
 
@@ -3281,41 +3284,26 @@ window.receiveSelectedWord = function(txt) {
     return autoBtn ? /auto\s*on/i.test(autoBtn.textContent || '') : false;
   }
 
-  function triggerCardVoiceSafely() {
+  function speakOnlyOnceIfNeeded(isBackSide) {
     if (!isAutoVoiceAllowed()) return;
-    // Căutăm STRICT butonul rotund de difuzor din interiorul cardului (NU butonul Auto ON/OFF!)
-    const allBtns = Array.from(document.querySelectorAll('button'));
-    const speakerBtn = allBtns.find(b => {
-      const txt = (b.textContent || '').trim();
-      if (/auto\s*(on|off)/i.test(txt)) return false; // Nu atinge niciodată butonul Auto ON/OFF!
-      const id = (b.id || '').toLowerCase();
-      return id === 'btnspeak' || id === 'speakbtn' || id === 'btnpronounce' || txt === '🔊' || txt === '🔈' ||
-             (b.querySelector('svg') && b.closest('[id*="card" i], [class*="card" i]') && !b.textContent.trim());
-    });
+    // Pe Față aplicația pronunță deja automat la schimbarea cardului când e Auto ON!
+    // Noi pronunțăm doar pe Verso (traducerea în română), dacă aplicația nu o pronunță singură.
+    if (!isBackSide) return;
 
-    if (speakerBtn) {
-      speakerBtn.click();
-      return;
-    }
-
-    // Fallback direct pe sintetizatorul vocal al browserului
     const card = getExactCardFromScreen();
-    if (card && 'speechSynthesis' in window) {
-      const sideBadge = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^(Față|Verso)$/i.test((el.textContent || '').trim()));
-      const isVerso = sideBadge && /verso/i.test(sideBadge.textContent || '');
-      const textToSay = isVerso ? (card.ro || card.en) : (card.en || card.ro);
-      if (textToSay) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(textToSay);
-        u.lang = isVerso ? 'ro-RO' : 'en-US';
-        window.speechSynthesis.speak(u);
-      }
+    if (card && card.ro && 'speechSynthesis' in window) {
+      // Dacă deja vorbește, așteptăm puțin, apoi rostim traducerea în română
+      if (window.speechSynthesis.speaking) return;
+      const u = new SpeechSynthesisUtterance(card.ro);
+      u.lang = 'ro-RO';
+      window.speechSynthesis.speak(u);
     }
   }
 
   function stopAutoPlay() {
     autoPlayActive = false;
     clearTimeout(autoPlayTimer);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     const btn = document.getElementById('btnAutoPlayTop');
     if (btn) { btn.innerHTML = '▶'; btn.style.background = '#2563eb'; }
   }
@@ -3347,15 +3335,20 @@ window.receiveSelectedWord = function(txt) {
 
     if (step === 'front') {
       if (isVerso) clickCardSurface();
-      setTimeout(triggerCardVoiceSafely, 150);
+      // La primul card pornit manual, dacă Auto ON e activ și nu vorbește, îl rostim o singură dată
+      if (isAutoVoiceAllowed() && 'speechSynthesis' in window && !window.speechSynthesis.speaking) {
+        const spkBtn = Array.from(document.querySelectorAll('button')).find(b => b.id === 'btnSpeak' || b.id === 'speakBtn' || b.id === 'btnPronounce');
+        if (spkBtn) spkBtn.click();
+      }
       autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), curSpeed.frontMs);
     } else if (step === 'back') {
       if (!isVerso) clickCardSurface();
-      setTimeout(triggerCardVoiceSafely, 250);
+      setTimeout(() => speakOnlyOnceIfNeeded(true), 300);
       autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), curSpeed.backMs);
     } else if (step === 'next') {
       advanceToNextCard();
-      autoPlayTimer = setTimeout(() => runAutoPlayStep('front'), 650);
+      // Aici aplicația pronunță automat noul cuvânt în engleză dacă e Auto ON, deci noi nu-l mai dublăm!
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), curSpeed.frontMs + 400);
     }
   }
 
