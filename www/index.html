@@ -3239,20 +3239,23 @@ window.receiveSelectedWord = function(txt) {
   document.body.appendChild(photoOverlay);
   photoOverlay.addEventListener('click', () => { photoOverlay.style.display = 'none'; });
 
-  async function searchPreciseImage(englishTerm, romanianTerm) {
+    async function searchPreciseImage(englishTerm, romanianTerm) {
     const cleanEn = String(englishTerm || '').split(/[,;/(\[]/)[0].trim();
     const cleanRo = String(romanianTerm || '').split(/[,;/(\[]/)[0].trim();
     const query = cleanEn || cleanRo;
     if (!query) return null;
 
-    const imgUrl = 'https://mm.bing' + '.net/th?q=' + encodeURIComponent(query) + '&w=600&h=450&c=7&rs=1&p=0';
+    // Folosim subdomeniul complet tse2.mm.bing.net
+    const imgUrl = 'https://tse2.mm.bing' + '.net/th?q=' + encodeURIComponent(query) + '&w=600&h=450&c=7&rs=1&p=0';
 
     let shortDesc = '';
     try {
       const res = await fetch('https://en.wikipedia' + '.org/api/rest_v1/page/summary/' + encodeURIComponent(query));
       if (res.ok) {
         const data = await res.json();
-        if (data && data.description) shortDesc = data.description;
+        if (data && data.description && !/topics referred to/i.test(data.description)) {
+          shortDesc = data.description;
+        }
       }
     } catch (e) {}
 
@@ -3268,6 +3271,7 @@ window.receiveSelectedWord = function(txt) {
     const gBtn = document.getElementById('btnGoogleImagesFallback');
 
     imgEl.style.display = 'none';
+    imgEl.removeAttribute('src');
     capEl.textContent = '';
     statusEl.style.display = 'block';
     photoOverlay.style.display = 'flex';
@@ -3285,14 +3289,18 @@ window.receiveSelectedWord = function(txt) {
 
     const found = await searchPreciseImage(card.en, card.ro);
     if (found) {
-      statusEl.style.display = 'none';
+      imgEl.onload = () => {
+        statusEl.style.display = 'none';
+        imgEl.style.display = 'block';
+      };
+      imgEl.onerror = () => {
+        statusEl.textContent = '😕 Imaginea nu s-a putut încărca. Apasă butonul albastru de mai jos:';
+      };
       imgEl.src = found.src;
-      imgEl.style.display = 'block';
       capEl.textContent = found.desc ? (found.desc.slice(0, 140) + (found.desc.length > 140 ? '...' : '')) : '';
-    } else {
-      statusEl.textContent = '😕 Nu am găsit o poză directă aici. Apasă butonul albastru de mai jos pentru Google Imagini:';
     }
-  }
+    }
+  
 
   // 3. Autoplay
   let autoPlayActive = false;
