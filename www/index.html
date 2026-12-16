@@ -2418,29 +2418,45 @@ apple - măr"></textarea>
     });
   };
 
-  // 2. Curăță dublurile deja existente (păstrează un singur card per cuvânt EN și îmbină traducerile RO fără dubluri)
+  // 2. Curăță dublurile deja existente (păstrează un singur card per cuvânt EN și îmbină traducerile RO fără dubluri și fără diacritice duplicate)
   function deduplicateByEnglish() {
     if (typeof cards === 'undefined' || !Array.isArray(cards) || !cards.length) return;
     const seen = new Map();
     const unique = [];
     let changed = false;
 
+    // Normalizează fără diacritice, fără spații duble, litere mici
+    const cleanKey = (str) => String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
     const mergeUniqueRo = (ro1, ro2) => {
-      const seenNorm = new Set();
-      const result = [];
+      const seenNorm = new Map(); // key -> varianta preferată (cu diacritice)
       `${ro1 || ''},${ro2 || ''}`.split(/[,;/]/).forEach(part => {
-        const clean = part.trim();
-        const key = normStr(clean);
-        if (clean && key && !seenNorm.has(key)) {
-          seenNorm.add(key);
-          result.push(clean);
+        const clean = part.trim().replace(/\s+/g, ' ');
+        const key = cleanKey(clean);
+        if (!clean || !key) return;
+        if (!seenNorm.has(key)) {
+          seenNorm.set(key, clean);
+        } else {
+          // Dacă varianta nouă are diacritice și cea veche nu avea, o preferăm pe cea cu diacritice
+          const prev = seenNorm.get(key);
+          const hasDiacritics = /[ăâîșțĂÂÎȘȚ]/.test(clean);
+          const prevHasDiacritics = /[ăâîșțĂÂÎȘȚ]/.test(prev);
+          if (hasDiacritics && !prevHasDiacritics) {
+            seenNorm.set(key, clean);
+          }
         }
       });
-      return result.join(', ');
+      return Array.from(seenNorm.values()).join(', ');
     };
 
     cards.forEach(c => {
-      const key = normEn(c.en);
+      const key = typeof normEn === 'function' ? normEn(c.en) : cleanKey(c.en);
       if (!key) { unique.push(c); return; }
 
       const selfCleanedRo = mergeUniqueRo(c.ro, '');
@@ -2468,10 +2484,10 @@ apple - măr"></textarea>
       if (typeof renderCurrentCard === 'function') renderCurrentCard();
     }
   }
-  
 
   deduplicateByEnglish();
-  setTimeout(deduplicateByEnglish, 1500);
+  setInterval(deduplicateByEnglish, 2500);
+  
 })();
  </script>
  <script>
