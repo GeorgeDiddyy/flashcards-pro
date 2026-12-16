@@ -3202,9 +3202,9 @@ window.receiveSelectedWord = function(txt) {
 
     for (const term of [cleanEn, singularEn]) {
       if (!term) continue;
-      // 1. Wikipedia EN REST API (URL complet și corect)
       try {
-        const res = await fetch(`https://wikipedia.org{encodeURIComponent(term)}`);
+        const u1 = 'https://en.wikipedia' + '.org/api/rest_v1/page/summary/' + encodeURIComponent(term);
+        const res = await fetch(u1);
         if (res.ok) {
           const data = await res.json();
           if (data && data.thumbnail && data.thumbnail.source) {
@@ -3213,10 +3213,9 @@ window.receiveSelectedWord = function(txt) {
         }
       } catch (e) {}
 
-      // 2. Wikimedia Commons căutare foto
       try {
-        const cUrl = `https://wikimedia.org{encodeURIComponent(term)}&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*`;
-        const cRes = await fetch(cUrl);
+        const u2 = 'https://commons.wikimedia' + '.org/w/api.php?action=query&generator=search&gsrsearch=' + encodeURIComponent(term) + '&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*';
+        const cRes = await fetch(u2);
         if (cRes.ok) {
           const cData = await cRes.json();
           const pages = cData && cData.query && cData.query.pages ? Object.values(cData.query.pages) : [];
@@ -3226,10 +3225,10 @@ window.receiveSelectedWord = function(txt) {
       } catch (e) {}
     }
 
-    // 3. Wikipedia RO
     if (cleanRo) {
       try {
-        const rRes = await fetch(`https://wikipedia.org{encodeURIComponent(cleanRo)}`);
+        const u3 = 'https://ro.wikipedia' + '.org/api/rest_v1/page/summary/' + encodeURIComponent(cleanRo);
+        const rRes = await fetch(u3);
         if (rRes.ok) {
           const rData = await rRes.json();
           if (rData && rData.thumbnail && rData.thumbnail.source) {
@@ -3261,7 +3260,7 @@ window.receiveSelectedWord = function(txt) {
     }
 
     const qGoogle = (card.en || card.ro).split(/[,;/(\[]/)[0].trim();
-    gBtn.href = `https://google.com{encodeURIComponent(qGoogle)}`;
+    gBtn.href = 'https://www.google' + '.com/search?tbm=isch&q=' + encodeURIComponent(qGoogle);
     titleEl.textContent = (card.en || '') + (card.ro && card.ro !== card.en ? ' — ' + card.ro : '');
     statusEl.textContent = '⏳ Caut imagine precisă...';
 
@@ -3275,6 +3274,7 @@ window.receiveSelectedWord = function(txt) {
       statusEl.textContent = '😕 Nu am găsit o poză directă aici. Apasă butonul albastru de mai jos pentru Google Imagini:';
     }
   }
+  
     // 3. Autoplay (fără dublare de voce + timp suficient pentru română + 3 viteze)
   let autoPlayActive = false;
   let autoPlayTimer = null;
