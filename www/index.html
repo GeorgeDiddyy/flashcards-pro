@@ -3093,9 +3093,11 @@ window.receiveSelectedWord = function(txt) {
 })();
 </script>
   
-<script>
+
+
+ <script>
 (function(){
-  // 1. Adăugăm butoanele Play (▶) și Poză (🖼️) sus lângă Fonetică
+  // 1. Butoanele Play (▶) și Poză (🖼️) sus lângă Fonetică
   function injectTopMediaButtons() {
     if (document.getElementById('btnAutoPlayTop')) return;
     const allEls = Array.from(document.querySelectorAll('label, button, span, div'));
@@ -3108,14 +3110,12 @@ window.receiveSelectedWord = function(txt) {
     btnPlay.id = 'btnAutoPlayTop';
     btnPlay.type = 'button';
     btnPlay.innerHTML = '▶';
-    btnPlay.title = 'Redare automată (Autoplay)';
     btnPlay.style.cssText = 'background:#2563eb; color:#fff; border:none; border-radius:8px; padding:4px 9px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
 
     const btnImg = document.createElement('button');
     btnImg.id = 'btnCardPhotoTop';
     btnImg.type = 'button';
     btnImg.innerHTML = '🖼️';
-    btnImg.title = 'Vezi poza cuvântului';
     btnImg.style.cssText = 'background:#0f172a; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
 
     wrap.appendChild(btnPlay);
@@ -3126,7 +3126,6 @@ window.receiveSelectedWord = function(txt) {
     }
   }
 
-  // Găsește cardul curent afișat pe ecran (indiferent cum e filtrat)
   function getActiveCardObj() {
     if (typeof filtered !== 'undefined' && Array.isArray(filtered) && filtered.length) {
       return filtered[typeof idx !== 'undefined' ? idx : 0];
@@ -3134,15 +3133,10 @@ window.receiveSelectedWord = function(txt) {
     if (typeof cards !== 'undefined' && Array.isArray(cards) && cards.length) {
       return cards[0];
     }
-    // Fallback: citește direct textul afișat pe card
-    const wordEl = document.getElementById('cardWord') || document.querySelector('.card-word, #frontText');
-    if (wordEl && wordEl.textContent.trim()) {
-      return { en: wordEl.textContent.trim(), ro: '' };
-    }
     return null;
   }
 
-  // 2. Fereastra de poză suprapusă peste card (se închide la orice atingere)
+  // 2. Fereastra de poză (caută pe Wikipedia EN, apoi RO, apoi Wikimedia Commons)
   const photoOverlay = document.createElement('div');
   photoOverlay.id = 'cardPhotoOverlay';
   photoOverlay.style.cssText = 'display:none; position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px);';
@@ -3155,10 +3149,7 @@ window.receiveSelectedWord = function(txt) {
     </div>
   `;
   document.body.appendChild(photoOverlay);
-
-  photoOverlay.addEventListener('click', () => {
-    photoOverlay.style.display = 'none';
-  });
+  photoOverlay.addEventListener('click', () => { photoOverlay.style.display = 'none'; });
 
   async function fetchWikiPhoto(word, lang) {
     const clean = String(word || '').split(/[,;/(\[]/)[0].trim();
@@ -3166,13 +3157,25 @@ window.receiveSelectedWord = function(txt) {
     try {
       const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`;
       const res = await fetch(url);
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data && data.thumbnail && data.thumbnail.source) {
-        return {
-          src: data.thumbnail.source.replace(/\/\d+px-/, '/600px-'),
-          desc: data.description || data.extract || ''
-        };
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.thumbnail && data.thumbnail.source) {
+          return {
+            src: data.thumbnail.source.replace(/\/\d+px-/, '/600px-'),
+            desc: data.description || data.extract || ''
+          };
+        }
+      }
+      // Fallback pe căutare Wikipedia dacă titlul exact nu are thumbnail
+      const sUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=3&prop=pageimages|extracts&exintro=1&explaintext=1&exsentences=1&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
+      const sRes = await fetch(sUrl);
+      if (sRes.ok) {
+        const sData = await sRes.json();
+        const pages = sData && sData.query && sData.query.pages ? Object.values(sData.query.pages) : [];
+        const withImg = pages.find(p => p.thumbnail && p.thumbnail.source);
+        if (withImg) {
+          return { src: withImg.thumbnail.source, desc: withImg.extract || '' };
+        }
       }
     } catch (e) {}
     return null;
@@ -3190,16 +3193,13 @@ window.receiveSelectedWord = function(txt) {
     photoOverlay.style.display = 'flex';
 
     if (!card || (!card.en && !card.ro)) {
-      statusEl.textContent = '⚠️ Nu există niciun cuvânt selectat pe card.';
+      statusEl.textContent = '⚠️ Nu există niciun cuvânt pe card.';
       return;
     }
 
     statusEl.textContent = '⏳ Caut imagine pentru „' + (card.en || card.ro) + '”...';
-
     let found = await fetchWikiPhoto(card.en, 'en');
-    if (!found && card.ro) {
-      found = await fetchWikiPhoto(card.ro, 'ro');
-    }
+    if (!found && card.ro) found = await fetchWikiPhoto(card.ro, 'ro');
 
     if (found) {
       statusEl.style.display = 'none';
@@ -3207,19 +3207,16 @@ window.receiveSelectedWord = function(txt) {
       imgEl.style.display = 'block';
       capEl.textContent = found.desc.slice(0, 140) + (found.desc.length > 140 ? '...' : '');
     } else {
-      statusEl.textContent = '😕 Nu am găsit o poză reprezentativă pentru „' + (card.en || card.ro) + '”.';
+      statusEl.textContent = '😕 Nu am găsit o poză pentru „' + (card.en || card.ro) + '”.';
     }
   }
-    // 3. Logica de Autoplay (respectă butonul Auto ON/OFF pentru rostire și trece la următorul card)
+    // 3. Autoplay (întoarce cardul, respectă Auto ON/OFF la voce și avansează la următorul card!)
   let autoPlayActive = false;
   let autoPlayTimer = null;
 
   function isAutoVoiceAllowed() {
-    // Verifică dacă butonul "Auto ON / Auto OFF" din aplicație este activ
     const autoBtn = document.getElementById('btnAutoSpeak') || Array.from(document.querySelectorAll('button')).find(b => /auto\s*(on|off)/i.test(b.textContent || ''));
-    if (autoBtn) {
-      return /auto\s*on/i.test(autoBtn.textContent || '');
-    }
+    if (autoBtn) return /auto\s*on/i.test(autoBtn.textContent || '');
     return typeof autoSpeak !== 'undefined' ? !!autoSpeak : false;
   }
 
@@ -3227,9 +3224,22 @@ window.receiveSelectedWord = function(txt) {
     autoPlayActive = false;
     clearTimeout(autoPlayTimer);
     const btn = document.getElementById('btnAutoPlayTop');
-    if (btn) {
-      btn.innerHTML = '▶';
-      btn.style.background = '#2563eb';
+    if (btn) { btn.innerHTML = '▶'; btn.style.background = '#2563eb'; }
+  }
+
+  function advanceToNextCard() {
+    // 1. Încercăm funcțiile interne din aplicație
+    if (typeof filtered !== 'undefined' && Array.isArray(filtered) && filtered.length > 1 && typeof idx !== 'undefined') {
+      idx = (idx + 1) % filtered.length;
+      if (typeof flipped !== 'undefined') flipped = false;
+      if (typeof renderCard === 'function') { renderCard(); return; }
+      if (typeof renderCurrentCard === 'function') { renderCurrentCard(); return; }
+      if (typeof showCard === 'function') { showCard(); return; }
+    }
+    // 2. Fallback: apăsăm butonul de navigare dreapta din bară (cel din dreapta lui ✓)
+    const navBtns = Array.from(document.querySelectorAll('button')).filter(b => ['→', '❯', '▶', '>', 'Next'].includes(b.textContent.trim()) && b.id !== 'btnAutoPlayTop');
+    if (navBtns.length) {
+      navBtns[navBtns.length - 1].click();
     }
   }
 
@@ -3239,39 +3249,29 @@ window.receiveSelectedWord = function(txt) {
     if (!card) { stopAutoPlay(); return; }
 
     const cardBox = document.getElementById('flashcard') || document.getElementById('cardBox') || document.querySelector('.card-container, .flashcard');
-    const nextBtn = document.getElementById('btnNext') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '→' || b.textContent.trim() === '❯' || /următor/i.test(b.textContent || ''));
 
     if (step === 'front') {
-      // Dacă cardul este întors pe spate, îl aducem pe față
       if (typeof flipped !== 'undefined' && flipped) {
         if (typeof flipCard === 'function') flipCard();
         else if (cardBox) cardBox.click();
       }
-      // Rostește DOAR dacă Auto ON este activat!
-      if (isAutoVoiceAllowed() && typeof speakCurrent === 'function') {
-        speakCurrent();
-      }
+      if (isAutoVoiceAllowed() && typeof speakCurrent === 'function') speakCurrent();
       autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), 2500);
     } else if (step === 'back') {
-      // Întoarcem cardul pe spate
       if (typeof flipped !== 'undefined' && !flipped) {
         if (typeof flipCard === 'function') flipCard();
         else if (cardBox) cardBox.click();
       } else if (typeof flipped === 'undefined' && cardBox) {
         cardBox.click();
       }
-      // Dacă Auto ON e activ și există funcție de rostire spate, o apelăm
       if (isAutoVoiceAllowed()) {
         if (typeof speakBack === 'function') speakBack();
         else if (typeof speakCurrent === 'function') speakCurrent();
       }
       autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), 2800);
     } else if (step === 'next') {
-      // Trecem la următorul card
-      if (typeof nextCard === 'function') nextCard();
-      else if (typeof goNext === 'function') goNext();
-      else if (nextBtn) nextBtn.click();
-      autoPlayTimer = setTimeout(() => runAutoPlayStep('front'), 700);
+      advanceToNextCard();
+      autoPlayTimer = setTimeout(() => runAutoPlayStep('front'), 600);
     }
   }
 
@@ -3281,43 +3281,36 @@ window.receiveSelectedWord = function(txt) {
       showCurrentCardPhoto();
     } else if (e.target.closest('#btnAutoPlayTop')) {
       e.stopPropagation();
-      if (autoPlayActive) {
-        stopAutoPlay();
-      } else {
+      if (autoPlayActive) stopAutoPlay();
+      else {
         autoPlayActive = true;
         const btn = document.getElementById('btnAutoPlayTop');
-        if (btn) {
-          btn.innerHTML = '⏸';
-          btn.style.background = '#16a34a';
-        }
+        if (btn) { btn.innerHTML = '⏸'; btn.style.background = '#16a34a'; }
         runAutoPlayStep('front');
       }
     }
   });
 
   // 4. Curățare garantată a simbolurilor (== română ==, === Etimologie ===, SAMPA) din Sinonime
-  function cleanSynHtml(rawText) {
-    let txt = String(rawText || '')
-      .replace(/===\s*(Etimologie|Pronunție|Declinare|Conjugare|Referințe|Traduceri|Vezi și)\s*===[\s\S]*?(?====|$)/gi, '')
+  function cleanSynText(rawText) {
+    return String(rawText || '')
+      .replace(/===\s*(Etimologie|Pronunție|Declinare|Conjugare|Referințe|Traduceri|Vezi și|Anagrame)\s*===[\s\S]*?(?====|$)/gi, '')
       .replace(/====\s*Traduceri\s*====[\s\S]*/gi, '')
       .replace(/==\s*Română\s*==/gi, '')
       .replace(/===\s*([^=]+?)\s*===/g, '\n<strong>$1:</strong> ')
       .replace(/==\s*([^=]+?)\s*==/g, '\n<strong>$1:</strong> ')
       .replace(/\n{2,}/g, '\n')
-      .trim();
-    return txt.replace(/\n/g, '<br>');
+      .trim()
+      .replace(/\n/g, '<br>');
   }
 
   setInterval(() => {
-    const synBox = document.getElementById('synResult') || document.getElementById('synBody') || document.querySelector('#synModal div[style*="border"]');
-    if (!synBox) return;
-    // Curățăm orice container din fereastra de sinonime care încă mai are '=='
-    synBox.querySelectorAll('div, p, pre').forEach(el => {
-      if (el.textContent && el.textContent.includes('==') && !el.querySelector('button, input')) {
-        el.innerHTML = cleanSynHtml(el.textContent);
+    document.querySelectorAll('div, p, pre').forEach(el => {
+      if (el.textContent && el.textContent.includes('== română ==') && !el.querySelector('input, button')) {
+        el.innerHTML = cleanSynText(el.textContent);
       }
     });
-  }, 350);
+  }, 300);
 
   injectTopMediaButtons();
   setTimeout(injectTopMediaButtons, 1000);
