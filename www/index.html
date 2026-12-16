@@ -3104,7 +3104,9 @@ window.receiveSelectedWord = function(txt) {
 
 
 
- <script>
+
+
+<script>
 (function(){
   const SPEEDS = [
     { label: '1x', frontMs: 2600, backMs: 3600 },
@@ -3113,14 +3115,55 @@ window.receiveSelectedWord = function(txt) {
   ];
   let speedIdx = 0;
 
-  // 1. Butoanele Play (▶), Viteză (1x) și Poză (🖼️) sus lângă Fonetică
+  // Record maxim de carduri știute la rând (salvat permanent)
+  let currentStreak = 0;
+  let bestStreak = parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0;
+
+  function updateStreakBadge() {
+    const badge = document.getElementById('btnStreakRecordTop');
+    if (badge) {
+      badge.innerHTML = '🏆 ' + bestStreak;
+      badge.title = 'Seria curentă: ' + currentStreak + ' | Record maxim: ' + bestStreak;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+    if (txt === '✓' && !/fonetic/i.test(txt)) {
+      currentStreak++;
+      if (currentStreak > bestStreak) {
+        bestStreak = currentStreak;
+        localStorage.setItem('fc_best_streak', String(bestStreak));
+      }
+      updateStreakBadge();
+    } else if (txt === '✗' || txt === '✕' || txt === '×') {
+      if (!btn.closest('#cardPhotoOverlay')) {
+        currentStreak = 0;
+        updateStreakBadge();
+      }
+    }
+  }, true);
+
+  // 1. Butoanele Record (🏆), Play (▶), Viteză (1x) și Poză (🖼️) lipite la dreapta lângă Fonetică
   function injectTopMediaButtons() {
     if (document.getElementById('btnAutoPlayTop')) return;
     const allEls = Array.from(document.querySelectorAll('label, button, span, div'));
     const fonLabel = allEls.find(el => el.children.length === 0 && /fonetic/i.test(el.textContent || ''));
 
     const wrap = document.createElement('span');
-    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:5px; margin-right:8px; vertical-align:middle;';
+    wrap.style.cssText = 'display:inline-flex; align-items:center; gap:5px; margin-left:auto; margin-right:6px; vertical-align:middle;';
+
+    const btnStreak = document.createElement('button');
+    btnStreak.id = 'btnStreakRecordTop';
+    btnStreak.type = 'button';
+    btnStreak.innerHTML = '🏆 ' + bestStreak;
+    btnStreak.style.cssText = 'background:#f59e0b; color:#fff; border:none; border-radius:8px; padding:4px 7px; font-size:12px; font-weight:800; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
+    btnStreak.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      alert('🔥 Seria curentă la rând: ' + currentStreak + '\n🏆 Recordul tău maxim: ' + bestStreak + ' carduri!');
+    });
 
     const btnPlay = document.createElement('button');
     btnPlay.id = 'btnAutoPlayTop';
@@ -3140,12 +3183,14 @@ window.receiveSelectedWord = function(txt) {
     btnImg.innerHTML = '🖼️';
     btnImg.style.cssText = 'background:#0f172a; color:#fff; border:none; border-radius:8px; padding:4px 8px; font-size:13px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);';
 
+    wrap.appendChild(btnStreak);
     wrap.appendChild(btnPlay);
     wrap.appendChild(btnSpeed);
     wrap.appendChild(btnImg);
 
     if (fonLabel && fonLabel.parentNode) {
-      fonLabel.parentNode.insertBefore(wrap, fonLabel);
+      const targetNode = fonLabel.closest('label') || fonLabel;
+      targetNode.parentNode.insertBefore(wrap, targetNode);
     }
   }
 
@@ -3177,8 +3222,7 @@ window.receiveSelectedWord = function(txt) {
     }
     return visibleText ? { en: visibleText, ro: visibleText } : null;
   }
-
-  // 2. Fereastra de poză (caută în Wikipedia EN/RO + Wikimedia Commons + buton Google Imagini)
+   // 2. Fereastra de poză rapidă (tse2.mm.bing + definiție Wikipedia + Google Imagini)
   const photoOverlay = document.createElement('div');
   photoOverlay.id = 'cardPhotoOverlay';
   photoOverlay.style.cssText = 'display:none; position:fixed; inset:0; z-index:99998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px);';
@@ -3198,46 +3242,21 @@ window.receiveSelectedWord = function(txt) {
   async function searchPreciseImage(englishTerm, romanianTerm) {
     const cleanEn = String(englishTerm || '').split(/[,;/(\[]/)[0].trim();
     const cleanRo = String(romanianTerm || '').split(/[,;/(\[]/)[0].trim();
-    const singularEn = cleanEn.endsWith('s') && cleanEn.length > 3 ? cleanEn.slice(0, -1) : cleanEn;
+    const query = cleanEn || cleanRo;
+    if (!query) return null;
 
-    for (const term of [cleanEn, singularEn]) {
-      if (!term) continue;
-      try {
-        const u1 = 'https://en.wikipedia' + '.org/api/rest_v1/page/summary/' + encodeURIComponent(term);
-        const res = await fetch(u1);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.thumbnail && data.thumbnail.source) {
-            return { src: data.thumbnail.source.replace(/\/\d+px-/, '/600px-'), desc: data.description || data.extract || '' };
-          }
-        }
-      } catch (e) {}
+    const imgUrl = 'https://mm.bing' + '.net/th?q=' + encodeURIComponent(query) + '&w=600&h=450&c=7&rs=1&p=0';
 
-      try {
-        const u2 = 'https://commons.wikimedia' + '.org/w/api.php?action=query&generator=search&gsrsearch=' + encodeURIComponent(term) + '&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*';
-        const cRes = await fetch(u2);
-        if (cRes.ok) {
-          const cData = await cRes.json();
-          const pages = cData && cData.query && cData.query.pages ? Object.values(cData.query.pages) : [];
-          const good = pages.find(p => p.imageinfo && p.imageinfo[0] && p.imageinfo[0].thumburl && !/flag|icon|logo|map|coat_of_arms|svg/i.test(p.title || ''));
-          if (good) return { src: good.imageinfo[0].thumburl, desc: '' };
-        }
-      } catch (e) {}
-    }
+    let shortDesc = '';
+    try {
+      const res = await fetch('https://en.wikipedia' + '.org/api/rest_v1/page/summary/' + encodeURIComponent(query));
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.description) shortDesc = data.description;
+      }
+    } catch (e) {}
 
-    if (cleanRo) {
-      try {
-        const u3 = 'https://ro.wikipedia' + '.org/api/rest_v1/page/summary/' + encodeURIComponent(cleanRo);
-        const rRes = await fetch(u3);
-        if (rRes.ok) {
-          const rData = await rRes.json();
-          if (rData && rData.thumbnail && rData.thumbnail.source) {
-            return { src: rData.thumbnail.source.replace(/\/\d+px-/, '/600px-'), desc: rData.description || rData.extract || '' };
-          }
-        }
-      } catch (e) {}
-    }
-    return null;
+    return { src: imgUrl, desc: shortDesc };
   }
 
   async function showCurrentCardPhoto() {
@@ -3262,7 +3281,7 @@ window.receiveSelectedWord = function(txt) {
     const qGoogle = (card.en || card.ro).split(/[,;/(\[]/)[0].trim();
     gBtn.href = 'https://www.google' + '.com/search?tbm=isch&q=' + encodeURIComponent(qGoogle);
     titleEl.textContent = (card.en || '') + (card.ro && card.ro !== card.en ? ' — ' + card.ro : '');
-    statusEl.textContent = '⏳ Caut imagine precisă...';
+    statusEl.textContent = '⏳ Încarc imaginea...';
 
     const found = await searchPreciseImage(card.en, card.ro);
     if (found) {
@@ -3274,8 +3293,8 @@ window.receiveSelectedWord = function(txt) {
       statusEl.textContent = '😕 Nu am găsit o poză directă aici. Apasă butonul albastru de mai jos pentru Google Imagini:';
     }
   }
-  
-    // 3. Autoplay (fără dublare de voce + timp suficient pentru română + 3 viteze)
+
+  // 3. Autoplay
   let autoPlayActive = false;
   let autoPlayTimer = null;
 
@@ -3285,14 +3304,9 @@ window.receiveSelectedWord = function(txt) {
   }
 
   function speakOnlyOnceIfNeeded(isBackSide) {
-    if (!isAutoVoiceAllowed()) return;
-    // Pe Față aplicația pronunță deja automat la schimbarea cardului când e Auto ON!
-    // Noi pronunțăm doar pe Verso (traducerea în română), dacă aplicația nu o pronunță singură.
-    if (!isBackSide) return;
-
+    if (!isAutoVoiceAllowed() || !isBackSide) return;
     const card = getExactCardFromScreen();
     if (card && card.ro && 'speechSynthesis' in window) {
-      // Dacă deja vorbește, așteptăm puțin, apoi rostim traducerea în română
       if (window.speechSynthesis.speaking) return;
       const u = new SpeechSynthesisUtterance(card.ro);
       u.lang = 'ro-RO';
@@ -3320,10 +3334,7 @@ window.receiveSelectedWord = function(txt) {
 
   function advanceToNextCard() {
     const greenCheckBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '✓' && !/fonetic/i.test(b.textContent));
-    if (greenCheckBtn) {
-      greenCheckBtn.click();
-      return;
-    }
+    if (greenCheckBtn) { greenCheckBtn.click(); return; }
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, bubbles: true }));
   }
 
@@ -3335,7 +3346,6 @@ window.receiveSelectedWord = function(txt) {
 
     if (step === 'front') {
       if (isVerso) clickCardSurface();
-      // La primul card pornit manual, dacă Auto ON e activ și nu vorbește, îl rostim o singură dată
       if (isAutoVoiceAllowed() && 'speechSynthesis' in window && !window.speechSynthesis.speaking) {
         const spkBtn = Array.from(document.querySelectorAll('button')).find(b => b.id === 'btnSpeak' || b.id === 'speakBtn' || b.id === 'btnPronounce');
         if (spkBtn) spkBtn.click();
@@ -3347,7 +3357,6 @@ window.receiveSelectedWord = function(txt) {
       autoPlayTimer = setTimeout(() => runAutoPlayStep('next'), curSpeed.backMs);
     } else if (step === 'next') {
       advanceToNextCard();
-      // Aici aplicația pronunță automat noul cuvânt în engleză dacă e Auto ON, deci noi nu-l mai dublăm!
       autoPlayTimer = setTimeout(() => runAutoPlayStep('back'), curSpeed.frontMs + 400);
     }
   }
