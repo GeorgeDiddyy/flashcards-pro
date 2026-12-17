@@ -3347,12 +3347,28 @@ window.receiveSelectedWord = function(txt) {
     });
   }, 300);
 
+  // 5. Salvare și restaurare completă a stării + protejarea progresului (ex: 6527/6627) chiar și când intri/ieși din Greșite sau Favorite
+  function isNormalFullMode() {
+    const isFav = typeof favOnlyMode !== 'undefined' && favOnlyMode;
+    const isHard = typeof hardMinErrors !== 'undefined' && hardMinErrors > 0;
+    const modeVal = (document.getElementById('modeSelect') || {}).value || 'all';
+    return !isFav && !isHard && modeVal === 'all';
+  }
+
   function saveLastSessionState() {
     try {
       const curCard = (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length) ? queue[0] : null;
+      const queueIds = (typeof queue !== 'undefined' && Array.isArray(queue)) ? queue.map(c => c.id) : [];
+
+      // Dacă suntem în Mod Normal (Toată baza), salvăm progresul exact din cele 6627 de cuvinte
+      if (isNormalFullMode() && queueIds.length > 0) {
+        localStorage.setItem('fc_main_progress_ids', JSON.stringify(queueIds));
+      }
+
       const state = {
         cardId: curCard ? curCard.id : null,
         wordEn: curCard ? (curCard.en || '') : '',
+        queueIds: queueIds,
         sessionOk: typeof sessionOk !== 'undefined' ? sessionOk : 0,
         sessionErr: typeof sessionErr !== 'undefined' ? sessionErr : 0,
         fromLang: (document.getElementById('fromLang') || {}).value || 'en',
@@ -3364,6 +3380,31 @@ window.receiveSelectedWord = function(txt) {
         currentStreak: currentStreak
       };
       localStorage.setItem('fc_last_session_state_v2', JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function applySavedMainProgress() {
+    try {
+      if (!isNormalFullMode() || typeof queue === 'undefined' || !Array.isArray(queue)) return;
+      const rawMain = localStorage.getItem('fc_main_progress_ids');
+      if (!rawMain) return;
+      const savedIds = JSON.parse(rawMain);
+      if (!Array.isArray(savedIds) || savedIds.length === 0) return;
+
+      const byId = new Map(queue.map(c => [c.id, c]));
+      const restored = [];
+      savedIds.forEach(id => {
+        if (byId.has(id)) {
+          restored.push(byId.get(id));
+          byId.delete(id);
+        }
+      });
+      if (restored.length > 0) {
+        queue.length = 0;
+        restored.forEach(c => queue.push(c));
+        if (typeof isFlipped !== 'undefined') isFlipped = false;
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      }
     } catch (e) {}
   }
 
@@ -3412,20 +3453,47 @@ window.receiveSelectedWord = function(txt) {
       const pctEl = document.getElementById('sessionPct');
       if (totEl) totEl.textContent = tot;
       if (pctEl) pctEl.textContent = tot > 0 ? Math.round((sessionOk / tot) * 100) : 0;
-  
-      if (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length > 0 && (state.cardId || state.wordEn)) {
-        let qIdx = -1;
-        if (state.cardId) qIdx = queue.findIndex(c => c.id === state.cardId);
-        if (qIdx === -1 && state.wordEn) qIdx = queue.findIndex(c => c.en && c.en.trim().toLowerCase() === state.wordEn.trim().toLowerCase());
-        if (qIdx > 0) {
-          const [savedCard] = queue.splice(qIdx, 1);
-          queue.unshift(savedCard);
+
+      // Restaurăm coada exactă (fie cea din Mod Normal, fie cea din modul activ)
+      const targetIds = isNormalFullMode()
+        ? JSON.parse(localStorage.getItem('fc_main_progress_ids') || 'null') || state.queueIds
+        : state.queueIds;
+
+      if (typeof queue !== 'undefined' && Array.isArray(queue) && Array.isArray(targetIds) && targetIds.length > 0) {
+        const byId = new Map(queue.map(c => [c.id, c]));
+        const restoredQueue = [];
+        targetIds.forEach(id => {
+          if (byId.has(id)) {
+            restoredQueue.push(byId.get(id));
+            byId.delete(id);
+          }
+        });
+        if (restoredQueue.length > 0) {
+          queue.length = 0;
+          restoredQueue.forEach(c => queue.push(c));
         }
-        if (typeof isFlipped !== 'undefined') isFlipped = false;
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
       }
+
+      if (typeof isFlipped !== 'undefined') isFlipped = false;
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
     } catch (e) {}
   }
+
+  // Când dezactivezi Greșite / Favorite și te întorci la Mod Normal, reîncărcăm automat progresul salvat (ex: 6527/6627)!
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+    if (/reseteaz|amestec/i.test(txt)) {
+      // Dacă apeși intenționat Resetează sau Amestecă, ștergem progresul vechi ca să o ia de la capăt
+      localStorage.removeItem('fc_main_progress_ids');
+    } else if (/greșite|≥2x|favorite/i.test(txt)) {
+      setTimeout(() => {
+        if (isNormalFullMode()) applySavedMainProgress();
+      }, 120);
+    }
+  });
+  
 
   injectTopMediaButtons();
   setTimeout(injectTopMediaButtons, 800);
