@@ -3407,7 +3407,12 @@ window.receiveSelectedWord = function(txt) {
         const errEl = document.getElementById('sessionErr');
         if (errEl) errEl.textContent = sessionErr;
       }
-
+      const tot = (sessionOk || 0) + (sessionErr || 0);
+      const totEl = document.getElementById('sessionTotal');
+      const pctEl = document.getElementById('sessionPct');
+      if (totEl) totEl.textContent = tot;
+      if (pctEl) pctEl.textContent = tot > 0 ? Math.round((sessionOk / tot) * 100) : 0;
+  
       if (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length > 0 && (state.cardId || state.wordEn)) {
         let qIdx = -1;
         if (state.cardId) qIdx = queue.findIndex(c => c.id === state.cardId);
