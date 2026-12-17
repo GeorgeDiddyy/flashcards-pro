@@ -13,6 +13,12 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
+      - name: Cache Fixed Signing Key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: fixed-android-debug-keystore-v1
+          
       - name: Link addon.js
         run: sed -i 's|</body>|<script src="addon.js"></script></body>|' www/index.html
       - run: npm install && npx cap add android
