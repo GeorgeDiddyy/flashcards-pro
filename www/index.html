@@ -3445,6 +3445,80 @@ window.receiveSelectedWord = function(txt) {
 
   injectTopMediaButtons();
   setTimeout(injectTopMediaButtons, 1000);
+    // 5. Salvează și restaurează automat starea exactă la închiderea/deschiderea aplicației
+  function saveLastSessionState() {
+    try {
+      const card = getExactCardFromScreen();
+      const counterEl = Array.from(document.querySelectorAll('span, div, button')).find(el => el.children.length === 0 && /^\d+\s*\/\s*\d+$/.test((el.textContent || '').trim()));
+      const activeFilterBtn = Array.from(document.querySelectorAll('button')).find(b =>
+        /^(Toate|Favorite|Greșite|Noi|Învățate)/i.test((b.textContent || '').trim()) &&
+        (b.classList.contains('active') || b.style.background.includes('rgb(37, 99, 235)') || b.style.background.includes('#2563eb'))
+      );
+
+      const state = {
+        wordEn: card ? (card.en || '') : '',
+        counterText: counterEl ? counterEl.textContent.trim() : '',
+        filterText: activeFilterBtn ? activeFilterBtn.textContent.trim() : '',
+        speedIdx: speedIdx,
+        currentStreak: currentStreak
+      };
+      localStorage.setItem('fc_last_session_state', JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function restoreLastSessionState() {
+    try {
+      const raw = localStorage.getItem('fc_last_session_state');
+      if (!raw) return;
+      const state = JSON.parse(raw);
+
+      if (typeof state.speedIdx === 'number' && SPEEDS[state.speedIdx]) {
+        speedIdx = state.speedIdx;
+        const btnSpeed = document.getElementById('btnAutoSpeedTop');
+        if (btnSpeed) {
+          btnSpeed.textContent = SPEEDS[speedIdx].label;
+          btnSpeed.style.background = speedIdx === 0 ? '#475569' : (speedIdx === 1 ? '#d97706' : '#0284c7');
+        }
+      }
+      if (typeof state.currentStreak === 'number') {
+        currentStreak = state.currentStreak;
+        updateStreakBadge();
+      }
+
+      // Restaurăm filtrul activ dacă era altul decât cel implicit
+      if (state.filterText) {
+        const fBtn = Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').trim() === state.filterText);
+        if (fBtn) fBtn.click();
+      }
+
+      // Căutăm și afișăm exact cuvântul la care ai rămas ultima dată
+      if (state.wordEn && typeof cards !== 'undefined' && Array.isArray(cards)) {
+        setTimeout(() => {
+          const searchInp = document.querySelector('input[placeholder*="Caută" i], input[type="search"]');
+          const targetIdx = cards.findIndex(c => c.en && c.en.trim().toLowerCase() === state.wordEn.trim().toLowerCase());
+          if (targetIdx > 0) {
+            // Mutăm temporar în coadă sau navigăm la indexul exact
+            if (typeof idx !== 'undefined' && typeof renderCard === 'function') {
+              idx = targetIdx;
+              renderCard();
+            } else if (searchInp) {
+              // Selectăm cardul din lista de căutare rapidă dacă există
+              const listItems = Array.from(document.querySelectorAll('div, li, button')).filter(el => el.children.length <= 2 && (el.textContent || '').trim().toLowerCase().startsWith(state.wordEn.trim().toLowerCase()));
+              if (listItems.length) listItems[0].click();
+            }
+          }
+        }, 450);
+      }
+    } catch (e) {}
+  }
+
+  // Salvăm starea la fiecare click și când aplicația trece în fundal / se închide
+  document.addEventListener('click', () => setTimeout(saveLastSessionState, 200));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveLastSessionState(); });
+  window.addEventListener('beforeunload', saveLastSessionState);
+
+  setTimeout(restoreLastSessionState, 600);
+  
 })();
 </script>
   
