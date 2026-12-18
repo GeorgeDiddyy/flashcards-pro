@@ -3517,6 +3517,140 @@ window.receiveSelectedWord = function(txt) {
 
 
 
+<script>
+(function(){
+  // 1. Orice card nou adăugat (din input, dicționar, sinonime sau Share) se mută la SFÂRȘIT, fără să strice cardul curent!
+  function moveNewestCardToEnd() {
+    if (typeof cards === 'undefined' || !Array.isArray(cards) || cards.length < 2) return;
+    // Detectăm dacă un card nou a fost pus pe poziția 0 (cu id mai mare decât cards[1])
+    if (cards[0] && cards[1] && Number(cards[0].id) > Number(cards[1].id) && cards[0]._movedToEnd !== true) {
+      const newest = cards.shift();
+      newest._movedToEnd = true;
+      cards.push(newest);
+      if (typeof saveDatabase === 'function') saveDatabase();
+
+      if (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length > 1 && queue[0].id === newest.id) {
+        queue.shift();
+        queue.push(newest);
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      }
+    }
+  }
+
+  // Marcăm cardurile existente la pornire ca să nu le reordoneze decât pe cele adăugate de acum încolo
+  if (typeof cards !== 'undefined' && Array.isArray(cards)) {
+    cards.forEach(c => { c._movedToEnd = true; });
+  }
+  setInterval(moveNewestCardToEnd, 350);
+
+  // 2. Apasă pe contorul "6900/6905" ca să sari direct la orice număr de card
+  const counterEl = document.getElementById('cardCounter');
+  if (counterEl) {
+    counterEl.style.cursor = 'pointer';
+    counterEl.title = 'Apasă pentru a sări direct la un număr de card';
+    counterEl.addEventListener('click', function(e) {
+      e.stopPropagation();
+      if (typeof cards === 'undefined' || !cards.length) return;
+      const total = cards.length;
+      const inputStr = prompt('Sari direct la cardul cu numărul (1 – ' + total + '):\n• 1 = Primul card\n• ' + total + ' = Ultimul card (cel mai nou)', '1');
+      if (inputStr === null) return;
+      const num = parseInt(inputStr.trim(), 10);
+      if (isNaN(num) || num < 1 || num > total) {
+        alert('Introdu un număr valid între 1 și ' + total + '.');
+        return;
+      }
+      const targetCard = cards[num - 1];
+      if (!targetCard) return;
+
+      // Reconstruim coada începând exact de la cardul ales până la final
+      const newQueue = cards.slice(num - 1);
+      if (typeof favOnlyMode !== 'undefined' && favOnlyMode) {
+        queue = newQueue.filter(c => c.fav);
+      } else if (typeof hardMinErrors !== 'undefined' && hardMinErrors === 1) {
+        queue = newQueue.filter(c => (c.wrongCount || 0) >= 1);
+      } else if (typeof hardMinErrors !== 'undefined' && hardMinErrors === 2) {
+        queue = newQueue.filter(c => Boolean(c.hardPerm));
+      } else {
+        queue = newQueue;
+      }
+      if (typeof isFlipped !== 'undefined') isFlipped = false;
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    });
+  }
+  // 3. Butoane "⬆️ Primul" și "⬇️ Ultimul (Noi)" în "Toată lista" + în a doua listă + numerotare în a doua listă
+  function addJumpButtonsToModal() {
+    const filterInp = document.getElementById('allWordsFilter');
+    const container = document.getElementById('allWordsContainer');
+    if (!filterInp || !container || document.getElementById('modalJumpBar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'modalJumpBar';
+    bar.style.cssText = 'display:flex;gap:6px;margin-bottom:8px;';
+    bar.innerHTML =
+      '<button type="button" id="btnModalFirst" class="btn-sm" style="flex:1;justify-content:center;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">⬆️ Primul (#1)</button>' +
+      '<button type="button" id="btnModalLast" class="btn-sm" style="flex:1;justify-content:center;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">⬇️ Ultimul (Cele mai noi)</button>';
+    filterInp.parentNode.insertBefore(bar, filterInp);
+
+    document.getElementById('btnModalFirst').onclick = function() {
+      container.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    document.getElementById('btnModalLast').onclick = function() {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    };
+  }
+  addJumpButtonsToModal();
+
+  // 4. Numerotare (1., 2., 3...) + butoane "⬆️ Primul" / "⬇️ Ultimul" în a doua listă (Caută și Editează / Lista de jos)
+  const _origHandleSearch = window.handleSearch;
+  window.handleSearch = function() {
+    if (typeof _origHandleSearch === 'function') _origHandleSearch();
+    const resBox = document.getElementById('searchResults');
+    if (!resBox) return;
+
+    // Adăugăm numerotarea reală din baza de date în fața fiecărui cuvânt din lista 2
+    const items = resBox.querySelectorAll('.search-item');
+    if (items.length > 0 && typeof cards !== 'undefined') {
+      items.forEach(item => {
+        const strongEl = item.querySelector('strong');
+        if (!strongEl || strongEl.dataset.numbered === '1') return;
+        const wordTxt = strongEl.textContent.trim();
+        const realIdx = cards.findIndex(c => c.en && c.en.trim() === wordTxt);
+        if (realIdx !== -1) {
+          strongEl.textContent = (realIdx + 1) + '. ' + wordTxt;
+          strongEl.dataset.numbered = '1';
+        }
+      });
+
+      // Adăugăm bara cu ⬆️ Primul / ⬇️ Ultimul deasupra rezultatelor dacă nu există
+      if (!document.getElementById('searchJumpBar')) {
+        const sBar = document.createElement('div');
+        sBar.id = 'searchJumpBar';
+        sBar.style.cssText = 'display:flex;gap:6px;margin:6px 0;';
+        sBar.innerHTML =
+          '<button type="button" id="btnSearchFirst" class="btn-sm" style="flex:1;justify-content:center;background:#e0f2fe;color:#0369a1;">⬆️ Primul</button>' +
+          '<button type="button" id="btnSearchLast" class="btn-sm" style="flex:1;justify-content:center;background:#fef3c7;color:#92400e;">⬇️ Ultimul (Noi)</button>';
+        resBox.parentNode.insertBefore(sBar, resBox);
+        document.getElementById('btnSearchFirst').onclick = () => resBox.scrollTo({ top: 0, behavior: 'smooth' });
+        document.getElementById('btnSearchLast').onclick = () => resBox.scrollTo({ top: resBox.scrollHeight, behavior: 'smooth' });
+      }
+    }
+  };
+
+  // De asemenea, numerotăm și adăugăm butoanele ⬆️ Primul / ⬇️ Ultimul și dacă a doua listă este deschisă de un script extern (addon.js)
+  setInterval(() => {
+    const resBox = document.getElementById('searchResults');
+    if (!resBox) return;
+    resBox.querySelectorAll('.search-item strong').forEach((st, i) => {
+      if (st.dataset.numbered === '1') return;
+      const w = st.textContent.trim();
+      if (/^\d+\./.test(w)) { st.dataset.numbered = '1'; return; }
+      const realIdx = (typeof cards !== 'undefined') ? cards.findIndex(c => c.en && c.en.trim() === w) : -1;
+      st.textContent = (realIdx !== -1 ? (realIdx + 1) : (i + 1)) + '. ' + w;
+      st.dataset.numbered = '1';
+    });
+  }, 500);
+})();
+</script>
   
 </body>
 </html>
