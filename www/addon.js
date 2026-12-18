@@ -386,21 +386,24 @@
   }
 
   // Reaplicăm scorurile salvate și la pornirea aplicației
-  window.addEventListener('load', () => {
-    setTimeout(() => {
+    window.addEventListener('load', () => {
+    const restoreTopScores = () => {
       try {
+        const saved = JSON.parse(localStorage.getItem('fc_saved_scores_v2') || 'null');
         const st = JSON.parse(localStorage.getItem('fc_last_session_state_v2') || 'null');
-        if (st && (st.sessionOk || st.sessionErr || st.currentStreak)) {
-          applyScoresToTopBar({
-            ok: st.sessionOk || 0,
-            err: st.sessionErr || 0,
-            streak: st.currentStreak || 0,
-            best: parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0
-          });
+        const ok = (saved && saved.ok != null) ? saved.ok : ((st && (st.ok ?? st.sessionOk)) || 0);
+        const err = (saved && saved.err != null) ? saved.err : ((st && (st.err ?? st.sessionErr)) || 0);
+        const streak = (saved && saved.streak != null) ? saved.streak : ((st && (st.streak ?? st.currentStreak)) || 0);
+        const best = Math.max((saved && saved.best) || 0, parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0);
+        if (ok || err || streak || best) {
+          applyScoresToTopBar({ ok, err, streak, best });
         }
       } catch (e) {}
-    }, 650);
+    };
+    setTimeout(restoreTopScores, 700);
+    setTimeout(restoreTopScores, 1600);
   });
+
 
   window.importFullProgressBackup = function(input) {
     const file = input && input.files && input.files[0];
