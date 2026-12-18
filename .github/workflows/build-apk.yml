@@ -16,8 +16,10 @@ jobs:
       - name: Cache Fixed Signing Key
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: fixed-android-debug-keystore-v1
+          path: ~/.android
+          key: fixed-android-keystore-folder-v2
+          save-always: true
+
           
       - name: Link addon.js
         run: sed -i 's|</body>|<script src="addon.js"></script></body>|' www/index.html
