@@ -432,9 +432,9 @@
     };
     reader.readAsText(file);
   };
-    // === GENERATOR INTELIGENT DE 10 CUVINTE NOI (B2/C1) ===
+  // === GENERATOR INTELIGENT DE 10 CUVINTE NOI (B2/C1) ===
   (function initSmartWordGenerator() {
-    const SEED_TOPICS = [
+    const B2_C1_BANK = [
       'eloquent', 'resilient', 'ambiguous', 'meticulous', 'ephemeral', 'pragmatic', 'candid', 'obscure',
       'tenacious', 'scrutinize', 'alleviate', 'vindicate', 'placate', 'ostentatious', 'gregarious', 'taciturn',
       'benevolent', 'malevolent', 'capricious', 'fastidious', 'indolent', 'zealous', 'prudent', 'reckless',
@@ -443,99 +443,87 @@
       'reluctant', 'nonchalant', 'adamant', 'lenient', 'arduous', 'futile', 'plausible', 'dubious',
       'embellish', 'fabricate', 'corroborate', 'refute', 'instigate', 'deter', 'squander', 'hoard',
       'remorse', 'wrath', 'disdain', 'reverence', 'humility', 'hubris', 'solitude', 'turmoil',
-      'shrewd', 'gullible', 'astute', 'obtuse', 'eloquence', 'brevity', 'candor', 'subtlety'
+      'shrewd', 'gullible', 'astute', 'obtuse', 'eloquence', 'brevity', 'candor', 'subtlety',
+      'ubiquitous', 'inevitable', 'arbitrary', 'coherent', 'tangible', 'elusive', 'pervasive', 'dormant',
+      'lucid', 'vivid', 'bleak', 'dreary', 'serene', 'turbulent', 'boisterous', 'rowdy',
+      'mitigate', 'exacerbate', 'fluctuate', 'stagnate', 'proliferate', 'dwindle', 'subside', 'escalate',
+      'comprehensive', 'superficial', 'intricate', 'mundane', 'tedious', 'exhilarating', 'daunting', 'formidable',
+      'surreptitious', 'clandestine', 'overt', 'blatant', 'conspicuous', 'subtle', 'nuanced', 'ambivalent',
+      'vindictive', 'magnanimous', 'altruistic', 'callous', 'empathetic', 'apathetic', 'cynical', 'skeptical',
+      'adversity', 'affluence', 'destitution', 'frugality', 'extravagance', 'abundance', 'scarcity', 'dearth',
+      'complacent', 'diligent', 'assiduous', 'negligent', 'erratic', 'steadfast', 'unwavering', 'fickle',
+      'reconcile', 'alienate', 'estranged', 'amicable', 'hostile', 'cordial', 'aloof', 'affable',
+      'preposterous', 'absurd', 'ludicrous', 'fallacy', 'delusion', 'illusion', 'epiphany', 'intuition',
+      'perseverance', 'fortitude', 'audacity', 'temerity', 'cowardice', 'meek', 'docile', 'defiant',
+      'contemplate', 'ponder', 'ruminate', 'deliberate', 'speculate', 'surmise', 'deduce', 'infer',
+      'voracious', 'insatiable', 'abstain', 'indulge', 'temperance', 'gluttony', 'lust', 'avarice',
+      'transient', 'perpetual', 'fleeting', 'immortal', 'obsolete', 'archaic', 'novel', 'innovative',
+      'benevolence', 'malice', 'spite', 'grudge', 'clemency', 'retaliation', 'vengeance', 'atonement',
+      'whimsical', 'eccentric', 'quirky', 'uncanny', 'eerie', 'ominous', 'foreboding', 'auspicious',
+      'solace', 'anguish', 'grief', 'sorrow', 'bliss', 'ecstasy', 'rapture', 'despair',
+      'impeccable', 'flawed', 'mediocre', 'exemplary', 'paragon', 'anomaly', 'aberration', 'deviation'
     ];
 
     function mountGeneratorButton() {
       if (document.getElementById('btnSmartGen10')) return;
-      const anchor = document.getElementById('btnPasteBulk')
-        || Array.from(document.querySelectorAll('button')).find(b => /paste|lipește|adaugă/i.test(b.textContent || ''));
-      if (!anchor || !anchor.parentElement) return;
+      const pasteBtn = Array.from(document.querySelectorAll('button')).find(b => /lipește lista/i.test(b.textContent || ''));
+      if (!pasteBtn || !pasteBtn.parentElement) return;
 
       const btn = document.createElement('button');
       btn.id = 'btnSmartGen10';
       btn.type = 'button';
-      btn.className = anchor.className || 'btn-purple';
-      btn.style.cssText = 'background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-weight:700;border:none;border-radius:10px;padding:10px 14px;margin-top:6px;width:100%;cursor:pointer;box-shadow:0 4px 12px rgba(99,102,241,0.28);';
+      btn.style.cssText = 'background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-weight:700;font-size:14.5px;border:none;border-radius:10px;padding:12px 14px;margin-top:8px;width:100%;cursor:pointer;box-shadow:0 4px 12px rgba(99,102,241,0.25);display:block;';
       btn.textContent = '✨ Generează 10 cuvinte noi (B2/C1)';
       btn.onclick = () => openSmartGeneratorModal();
-      anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+      pasteBtn.parentElement.insertBefore(btn, pasteBtn.nextSibling);
     }
 
-    async function fetchPhonetic(word) {
-      try {
-        const r = await fetch('https://dictionaryapi.dev' + encodeURIComponent(word));
-        if (!r.ok) return '';
-        const d = await r.json();
-        const entry = Array.isArray(d) ? d[0] : null;
-        if (!entry) return '';
-        if (entry.phonetic) return entry.phonetic.replace(/^\/|\/$/g, '');
-        const pObj = (entry.phonetics || []).find(p => p && p.text);
-        return pObj ? pObj.text.replace(/^\/|\/$/g, '') : '';
-      } catch (e) { return ''; }
-    }
+    async function generateTenFreshWords() {
+      const existing = new Set((typeof cards !== 'undefined' ? cards : []).map(c => (c.en || '').toLowerCase().trim()));
+      const candidates = B2_C1_BANK.filter(w => !existing.has(w.toLowerCase()));
 
-    async function translateToRo(word) {
       try {
-        const url = `https://googleapis.com{encodeURIComponent(word)}`;
-        const r = await fetch(url);
-        const d = await r.json();
-        const mainTr = (d && d[0] && d[0][0] && d[0][0][0]) ? d[0][0][0].toLowerCase().trim() : '';
-        const dictTerms = [];
-        if (d && Array.isArray(d[1])) {
-          d[1].forEach(group => {
-            if (Array.isArray(group[1])) {
-              group[1].slice(0, 3).forEach(t => {
-                const clean = String(t).toLowerCase().trim();
-                if (clean && clean !== word.toLowerCase() && !dictTerms.includes(clean)) dictTerms.push(clean);
-              });
-            }
+        const seed = B2_C1_BANK[Math.floor(Math.random() * B2_C1_BANK.length)];
+        const ctrl = new AbortController();
+        const tId = setTimeout(() => ctrl.abort(), 3000);
+        const r = await fetch('https://datamuse.com' + encodeURIComponent(seed) + '&max=20', { signal: ctrl.signal });
+        clearTimeout(tId);
+        if (r.ok) {
+          const arr = await r.json();
+          arr.forEach(x => {
+            const w = (x.word || '').toLowerCase().trim();
+            if (/^[a-z]{4,15}$/.test(w) && !existing.has(w) && !candidates.includes(w)) candidates.push(w);
           });
         }
-        const all = [];
-        if (mainTr && mainTr !== word.toLowerCase()) all.push(mainTr);
-        dictTerms.forEach(t => { if (all.length < 4 && !all.includes(t)) all.push(t); });
-        return all.join(', ') || mainTr || word;
-      } catch (e) { return ''; }
-    }
-        async function generateTenFreshWords() {
-      const existing = new Set((typeof cards !== 'undefined' ? cards : []).map(c => (c.en || '').toLowerCase().trim()));
-      const hardSeeds = (typeof cards !== 'undefined' ? cards : [])
-        .filter(c => (Boolean(c.hardPerm) || (c.wrongCount || 0) >= 2 || c.fav) && c.en && /^[a-zA-Z]{4,14}$/.test(c.en.trim()))
-        .map(c => c.en.trim().toLowerCase());
+      } catch (e) {}
 
-      const poolSeeds = hardSeeds.length >= 3
-        ? [...hardSeeds.sort(() => Math.random() - 0.5).slice(0, 4), ...SEED_TOPICS.sort(() => Math.random() - 0.5).slice(0, 4)]
-        : SEED_TOPICS.sort(() => Math.random() - 0.5).slice(0, 7);
-
-      const candidateSet = new Set();
-      for (const seed of poolSeeds) {
-        if (candidateSet.size >= 35) break;
-        try {
-          const mode = Math.random() > 0.4 ? 'ml' : 'rel_syn';
-          const res = await fetch(`https://datamuse.com{mode}=${encodeURIComponent(seed)}&max=18`);
-          const list = await res.json();
-          for (const item of list) {
-            const w = (item.word || '').toLowerCase().trim();
-            if (/^[a-z]{4,15}$/.test(w) && !existing.has(w) && !candidateSet.has(w)) {
-              candidateSet.add(w);
-            }
-          }
-        } catch (e) {}
-      }
-
-      const chosen = Array.from(candidateSet).sort(() => Math.random() - 0.5).slice(0, 10);
+      const chosen = candidates.sort(() => Math.random() - 0.5).slice(0, 10);
       const results = [];
       for (const w of chosen) {
-        const [ro, phon] = await Promise.all([translateToRo(w), fetchPhonetic(w)]);
+        let ro = '', phon = '';
+        if (typeof processLineItem === 'function') {
+          try {
+            const item = await processLineItem(w, false);
+            if (item) {
+              ro = (item.ro || '').trim();
+              phon = (item.phon || '').trim();
+            }
+          } catch (e) {}
+        }
+        if (!ro) {
+          try {
+            const r = await fetch('https://googleapis.com' + encodeURIComponent(w));
+            const d = await r.json();
+            ro = (d && d[0] && d[0][0] && d[0][0][0]) ? d[0][0][0].toLowerCase().trim() : '';
+          } catch (e) {}
+        }
         if (ro && ro.toLowerCase() !== w) {
           results.push({ en: w, ro, phon, checked: true });
         }
       }
       return results;
-    }
-
-    async function openSmartGeneratorModal() {
+      }
+        async function openSmartGeneratorModal() {
       let overlay = document.getElementById('smartGenOverlay');
       if (overlay) overlay.remove();
 
@@ -551,7 +539,7 @@
             <button id="sgCloseBtn" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;">✕</button>
           </div>
           <div id="sgBody" style="overflow-y:auto;flex:1;padding:12px 14px;">
-            <div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Caut 10 cuvinte noi care nu sunt în lista ta...</div>
+            <div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Pregătesc 10 cuvinte noi care nu sunt în lista ta...</div>
           </div>
           <div style="padding:12px 14px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:8px;">
             <button id="sgRefreshBtn" style="flex:1;background:#e0e7ff;color:#3730a3;border:none;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">🔄 Alte 10</button>
@@ -564,10 +552,10 @@
       let currentItems = [];
       const renderList = async () => {
         const body = document.getElementById('sgBody');
-        body.innerHTML = '<div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Caut 10 cuvinte noi cu fonetică și traducere...</div>';
+        body.innerHTML = '<div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Generez 10 cuvinte noi cu fonetică și traducere...</div>';
         currentItems = await generateTenFreshWords();
         if (!currentItems.length) {
-          body.innerHTML = '<div style="text-align:center;padding:24px;color:#dc2626;font-weight:600;">Nu am putut prelua cuvinte acum. Verifică conexiunea la internet și apasă „Alte 10”.</div>';
+          body.innerHTML = '<div style="text-align:center;padding:24px;color:#dc2626;font-weight:600;">Nu s-au putut traduce cuvintele acum. Verifică internetul și apasă „Alte 10”.</div>';
           return;
         }
         body.innerHTML = currentItems.map((it, idx) => `
@@ -589,11 +577,6 @@
         body.querySelectorAll('button[data-sg-speak]').forEach(sb => {
           sb.onclick = () => {
             if (typeof speakText === 'function') speakText(sb.dataset.sgSpeak);
-            else if ('speechSynthesis' in window) {
-              const u = new SpeechSynthesisUtterance(sb.dataset.sgSpeak);
-              u.lang = 'en-US';
-              speechSynthesis.speak(u);
-            }
           };
         });
       };
@@ -631,8 +614,15 @@
     window.addEventListener('load', () => setTimeout(mountGeneratorButton, 500));
     setInterval(mountGeneratorButton, 2000);
   })();
-  
 })();
+
+
+
+
+
+
+
+
 
   
 
