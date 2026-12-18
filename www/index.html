@@ -3523,32 +3523,29 @@ window.receiveSelectedWord = function(txt) {
 
  <script>
 (function(){
-  // 1. Interceptăm orice adăugare la început (unshift) și o trimitem automat la SFÂRȘIT (push)
-  function enforceAppendNewCardsAtEnd() {
-    if (typeof cards === 'undefined' || !Array.isArray(cards) || cards.length < 2) return;
-    let moved = false;
-    // Dacă primele elemente au fost inserate cu unshift (id mai mare decât următorul și nemarcate), le mutăm la final
-    while (cards.length > 1 && cards[0] && cards[1] && Number(cards[0].id) > Number(cards[1].id) && !cards[0]._atEnd) {
-      const newest = cards.shift();
-      newest._atEnd = true;
-      cards.push(newest);
-      moved = true;
-      if (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length > 1 && queue[0].id === newest.id) {
-        queue.shift();
-        queue.push(newest);
-      }
-    }
-    if (moved) {
+  // 1. Orice card nou adăugat (din Adaugă, Dicționar, Sinonime, Share) se pune DIRECT la SFÂRȘIT (push)
+  if (typeof cards !== 'undefined' && Array.isArray(cards)) {
+    cards.unshift = function(...items) {
+      const res = cards.push(...items);
       if (typeof saveDatabase === 'function') saveDatabase();
-      if (typeof renderCurrentCard === 'function') renderCurrentCard();
-    }
+      return res;
+    };
   }
 
-  // Marcăm cardurile existente la pornire ca fiind la locul lor
-  if (typeof cards !== 'undefined' && Array.isArray(cards)) {
-    cards.forEach(c => { c._atEnd = true; });
-  }
-  setInterval(enforceAppendNewCardsAtEnd, 250);
+  // Ne asigurăm că nici coada curentă (queue) nu este dată peste cap când se adaugă un card nou
+  setInterval(() => {
+    if (typeof queue === 'undefined' || !Array.isArray(queue) || queue.length < 2) return;
+    if (typeof cards !== 'undefined' && Array.isArray(cards) && cards.length > 1) {
+      const lastInCards = cards[cards.length - 1];
+      if (lastInCards && queue[0] && queue[0].id === lastInCards.id) {
+        queue.shift();
+        queue.push(lastInCards);
+        if (typeof isFlipped !== 'undefined') isFlipped = false;
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      }
+    }
+  }, 200);
+  
 
   // 2. Contorul afișează poziția progresivă reală: "10/6935" (pornește de la 1 și urcă spre final)
   const _prevRenderProgress = window.renderCurrentCard;
