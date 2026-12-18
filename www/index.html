@@ -258,10 +258,12 @@
       <button class="btn-green" onclick="exportTxtFile()">⬇ Descarcă lista (.txt)</button>
       <button class="btn-gold" onclick="exportFavoritesTxtFile()">⭐ Descarcă Favorite (.txt)</button>
       <button class="btn-danger-full" onclick="clearAllDatabase()">🗑 Șterge toată baza de cuvinte</button>
-          <button class="btn-purple" onclick="exportHard2xWords()">🔥 Exportă Lista ≥2x (.txt)</button>
+    <button class="btn-purple" onclick="exportHard2xWords()">🔥 Exportă Lista ≥2x (.txt)</button>
+    <button class="btn-purple" onclick="exportCleanWithoutFavAnd2x()">🧹 Exportă Curat (Fără Fav și ≥2x)</button>
     <button class="btn-green" onclick="exportFullProgressBackup()">💾 Salvează Tot Progresul (.json)</button>
     <button class="btn-gold" onclick="document.getElementById('fullBackupInput').click()">📂 Încarcă Tot Progresul (.json)</button>
     <input type="file" id="fullBackupInput" accept=".json,application/json" style="display:none" onchange="importFullProgressBackup(this)">
+
       
     </div>
   </div>
@@ -3793,85 +3795,9 @@ window.receiveSelectedWord = function(txt) {
 })();
 </script>
 
-<script>
-function triggerNativeOrBrowserDownload(filename, content, mimeType) {
-  const blob = new Blob([content], { type: mimeType });
-  const reader = new FileReader();
-  reader.onload = function() {
-    if (window.AndroidMediaStore && typeof window.AndroidMediaStore.saveFile === 'function') {
-      window.AndroidMediaStore.saveFile(filename, reader.result.split(',')[1], mimeType);
-      alert('✅ Fișier salvat în Download: ' + filename);
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-  };
-  reader.readAsDataURL(blob);
-}
 
-function exportHard2xWords() {
-  if (typeof cards === 'undefined' || !Array.isArray(cards)) return;
-  const hardList = cards.filter(c => (c.wrongCount || 0) >= 2 || c.hardPerm);
-  if (hardList.length === 0) {
-    alert('Nu ai încă niciun cuvânt în lista ≥2x.');
-    return;
-  }
-  const lines = hardList.map(c => {
-    const phon = c.phon ? ` (${c.phon})` : '';
-    return `${c.en}${phon} - ${c.ro}`;
-  });
-  const dateStr = new Date().toISOString().slice(0, 10);
-  triggerNativeOrBrowserDownload(`flashcards_gresite_2x_${dateStr}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
-}
+  
 
-function exportFullProgressBackup() {
-  const dump = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    dump[k] = localStorage.getItem(k);
-  }
-  const payload = JSON.stringify({
-    app: 'FlashcardsPro',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    totalCards: (typeof cards !== 'undefined') ? cards.length : 0,
-    storage: dump
-  }, null, 2);
-  const dateStr = new Date().toISOString().slice(0, 10);
-  triggerNativeOrBrowserDownload(`flashcards_FULL_PROGRES_${dateStr}.json`, payload, 'application/json;charset=utf-8');
-}
-
-function importFullProgressBackup(input) {
-  const file = input && input.files && input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      const data = JSON.parse(e.target.result);
-      if (!data || !data.storage || typeof data.storage !== 'object') {
-        alert('❌ Fișier invalid! Alege un fișier .json salvat cu „Salvează Tot Progresul”.');
-        return;
-      }
-      if (!confirm(`Restaurezi tot progresul salvat (${data.totalCards || '?'} cuvinte, poziția exactă, scorul și greșelile)?`)) return;
-      localStorage.clear();
-      Object.keys(data.storage).forEach(k => {
-        localStorage.setItem(k, data.storage[k]);
-      });
-      alert('✅ Progres complet restaurat! Aplicația se reîncarcă...');
-      location.reload();
-    } catch (err) {
-      alert('❌ Eroare la citirea fișierului .json: ' + err.message);
-    } finally {
-      input.value = '';
-    }
-  };
-  reader.readAsText(file);
-}
-</script>
   
 </body>
 </html>
