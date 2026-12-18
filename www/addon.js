@@ -148,13 +148,14 @@
     box.innerHTML = found.map(c => `<div class="search-item"><div><strong>${escapeHtml(c.en)}</strong> ${c.phon ? `<span style="color:var(--muted); font-size:12px;">(${escapeHtml(c.phon.replace(/^\(+|\)+$/g, ''))})</span>` : ''}<div style="color:var(--primary); font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-act-syn" style="width:28px;height:28px;" id="synSearch_${c.id}" onclick="addSynonymsToCard(${c.id})" title="Sinonim">✨</button><button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id})">✕</button></div></div>`).join('');
   };
 
+  const _realCardsPush = Array.prototype.push;
   cards.push = function(...items) {
-    const res = cards.unshift(...items);
+    const res = _realCardsPush.apply(this, items);
     const last = items[items.length - 1];
     if (last && last.en && last.ro) window.showLastAddedMsg(last.en, last.ro);
     return res;
   };
-  queue.push = function(...items) { return queue.unshift(...items); };
+
 
   const origAddSingle = window.addSingleWord;
   window.addSingleWord = async function() {
