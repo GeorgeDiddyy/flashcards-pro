@@ -3642,8 +3642,72 @@ window.receiveSelectedWord = function(txt) {
       st.dataset.numbered = '1';
     });
   }, 500);
+
+  // 5. Memorăm ultima alegere ("first" sau "last") în ambele liste și o aplicăm automat la redeschidere
+  function updateJumpButtonStyles(firstBtn, lastBtn, pref) {
+    if (!firstBtn || !lastBtn) return;
+    firstBtn.style.outline = (pref !== 'last') ? '2px solid #0284c7' : 'none';
+    lastBtn.style.outline = (pref === 'last') ? '2px solid #d97706' : 'none';
+  }
+
+  const mFirst = document.getElementById('btnModalFirst');
+  const mLast = document.getElementById('btnModalLast');
+  const mCont = document.getElementById('allWordsContainer');
+  if (mFirst && mLast && mCont) {
+    updateJumpButtonStyles(mFirst, mLast, localStorage.getItem('fc_modal_jump') || 'first');
+    mFirst.addEventListener('click', () => {
+      localStorage.setItem('fc_modal_jump', 'first');
+      updateJumpButtonStyles(mFirst, mLast, 'first');
+    });
+    mLast.addEventListener('click', () => {
+      localStorage.setItem('fc_modal_jump', 'last');
+      updateJumpButtonStyles(mFirst, mLast, 'last');
+    });
+
+    // Când se deschide fereastra "Toată lista" sau se schimbă tab-ul, aplicăm ultima poziție salvată
+    const modalEl = document.getElementById('allWordsModal');
+    if (modalEl) {
+      new MutationObserver(() => {
+        const isOpen = modalEl.style.display && modalEl.style.display !== 'none';
+        if (isOpen && localStorage.getItem('fc_modal_jump') === 'last') {
+          setTimeout(() => { mCont.scrollTop = mCont.scrollHeight; }, 60);
+        }
+      }).observe(modalEl, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+    ['tabAllWords', 'tabFavWords', 'tabHardWords'].forEach(id => {
+      const t = document.getElementById(id);
+      if (t) t.addEventListener('click', () => {
+        if (localStorage.getItem('fc_modal_jump') === 'last') {
+          setTimeout(() => { mCont.scrollTop = mCont.scrollHeight; }, 60);
+        }
+      });
+    });
+  }
+
+  // Aceeași memorie și pentru a doua listă (Caută și Editează)
+  document.addEventListener('click', (e) => {
+    const resBox = document.getElementById('searchResults');
+    if (e.target && e.target.id === 'btnSearchFirst') {
+      localStorage.setItem('fc_search_jump', 'first');
+      updateJumpButtonStyles(document.getElementById('btnSearchFirst'), document.getElementById('btnSearchLast'), 'first');
+    } else if (e.target && e.target.id === 'btnSearchLast') {
+      localStorage.setItem('fc_search_jump', 'last');
+      updateJumpButtonStyles(document.getElementById('btnSearchFirst'), document.getElementById('btnSearchLast'), 'last');
+    } else if (resBox) {
+      setTimeout(() => {
+        const sFirst = document.getElementById('btnSearchFirst');
+        const sLast = document.getElementById('btnSearchLast');
+        const pref = localStorage.getItem('fc_search_jump') || 'first';
+        updateJumpButtonStyles(sFirst, sLast, pref);
+        if (pref === 'last' && resBox.scrollHeight > resBox.clientHeight) {
+          resBox.scrollTop = resBox.scrollHeight;
+        }
+      }, 80);
+    }
+  });
 })();
 </script>
+
   
 </body>
 </html>
