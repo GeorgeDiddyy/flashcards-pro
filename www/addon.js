@@ -284,5 +284,93 @@
     document.body.removeChild(a);
     if (st) st.textContent = '✅ Descărcat: ' + filename;
   };
+  async function saveCustomFileNative(filename, content) {
+    const st = document.getElementById('lastAddedUnderGreen') || document.getElementById('fileStatusMsg');
+    try {
+      const cap = window.Capacitor;
+      const fs = cap && cap.Plugins && cap.Plugins.Filesystem;
+      if (fs && typeof fs.writeFile === 'function') {
+        try {
+          await fs.writeFile({ path: 'Download/' + filename, data: content, directory: 'EXTERNAL_STORAGE', encoding: 'utf8', recursive: true });
+          if (st) st.textContent = '✅ Salvat în Download/' + filename;
+          alert('✅ Salvat în Download/' + filename);
+          return;
+        } catch (e1) {
+          await fs.writeFile({ path: filename, data: content, directory: 'DOCUMENTS', encoding: 'utf8' });
+          if (st) st.textContent = '✅ Salvat în Documents/' + filename;
+          alert('✅ Salvat în Documents/' + filename);
+          return;
+        }
+      }
+    } catch (e) {}
+    const a = document.createElement('a');
+    a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(content);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (st) st.textContent = '✅ Descărcat: ' + filename;
+  }
+
+  function makeStampNow() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+  }
+
+  window.exportHard2xWords = function() {
+    const hardList = cards.filter(c => Boolean(c.hardPerm) || (c.wrongCount || 0) >= 2);
+    if (!hardList.length) { alert('Nu ai încă niciun cuvânt în lista ≥2x.'); return; }
+    const lines = hardList.map(c => `${c.ro} - ${c.en}${c.phon ? ' ' + (c.phon.startsWith('(') ? c.phon : '(' + c.phon + ')') : ''}`);
+    saveCustomFileNative(`flashcard_gresite_2x_${makeStampNow()}.txt`, lines.join('\n'));
+  };
+
+  window.exportCleanWithoutFavAnd2x = function() {
+    const cleanList = cards.filter(c => !c.fav && !(Boolean(c.hardPerm) || (c.wrongCount || 0) >= 2));
+    if (!cleanList.length) { alert('Nu există cuvinte rămase după excluderea favoritelor și a listei ≥2x.'); return; }
+    const lines = cleanList.map(c => `${c.ro} - ${c.en}${c.phon ? ' ' + (c.phon.startsWith('(') ? c.phon : '(' + c.phon + ')') : ''}`);
+    saveCustomFileNative(`flashcard_curat_fara_fav_2x_${makeStampNow()}.txt`, lines.join('\n'));
+  };
+
+  window.exportFullProgressBackup = function() {
+    const dump = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      dump[k] = localStorage.getItem(k);
+    }
+    const payload = JSON.stringify({
+      app: 'FlashcardsPro',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      totalCards: cards.length,
+      storage: dump
+    }, null, 2);
+    saveCustomFileNative(`flashcard_FULL_PROGRES_${makeStampNow()}.json`, payload);
+  };
+
+  window.importFullProgressBackup = function(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (!data || !data.storage || typeof data.storage !== 'object') {
+          alert('❌ Fișier invalid! Alege un fișier .json salvat cu „Salvează Tot Progresul”.');
+          return;
+        }
+        if (!confirm(`Restaurezi tot progresul salvat (${data.totalCards || '?'} cuvinte, poziția exactă, scorul și greșelile)?`)) return;
+        localStorage.clear();
+        Object.keys(data.storage).forEach(k => { localStorage.setItem(k, data.storage[k]); });
+        alert('✅ Progres complet restaurat! Aplicația se reîncarcă...');
+        location.reload();
+      } catch (err) {
+        alert('❌ Eroare la citirea fișierului .json: ' + err.message);
+      } finally {
+        input.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
   
 })();
