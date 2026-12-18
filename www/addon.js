@@ -432,6 +432,206 @@
     };
     reader.readAsText(file);
   };
+    // === GENERATOR INTELIGENT DE 10 CUVINTE NOI (B2/C1) ===
+  (function initSmartWordGenerator() {
+    const SEED_TOPICS = [
+      'eloquent', 'resilient', 'ambiguous', 'meticulous', 'ephemeral', 'pragmatic', 'candid', 'obscure',
+      'tenacious', 'scrutinize', 'alleviate', 'vindicate', 'placate', 'ostentatious', 'gregarious', 'taciturn',
+      'benevolent', 'malevolent', 'capricious', 'fastidious', 'indolent', 'zealous', 'prudent', 'reckless',
+      'serendipity', 'melancholy', 'nostalgia', 'apathy', 'euphoria', 'trepidation', 'animosity', 'camaraderie',
+      'conundrum', 'dichotomy', 'paradigm', 'anomaly', 'catalyst', 'harbinger', 'epitome', 'quandary',
+      'reluctant', 'nonchalant', 'adamant', 'lenient', 'arduous', 'futile', 'plausible', 'dubious',
+      'embellish', 'fabricate', 'corroborate', 'refute', 'instigate', 'deter', 'squander', 'hoard',
+      'remorse', 'wrath', 'disdain', 'reverence', 'humility', 'hubris', 'solitude', 'turmoil',
+      'shrewd', 'gullible', 'astute', 'obtuse', 'eloquence', 'brevity', 'candor', 'subtlety'
+    ];
+
+    function mountGeneratorButton() {
+      if (document.getElementById('btnSmartGen10')) return;
+      const anchor = document.getElementById('btnPasteBulk')
+        || Array.from(document.querySelectorAll('button')).find(b => /paste|lipește|adaugă/i.test(b.textContent || ''));
+      if (!anchor || !anchor.parentElement) return;
+
+      const btn = document.createElement('button');
+      btn.id = 'btnSmartGen10';
+      btn.type = 'button';
+      btn.className = anchor.className || 'btn-purple';
+      btn.style.cssText = 'background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-weight:700;border:none;border-radius:10px;padding:10px 14px;margin-top:6px;width:100%;cursor:pointer;box-shadow:0 4px 12px rgba(99,102,241,0.28);';
+      btn.textContent = '✨ Generează 10 cuvinte noi (B2/C1)';
+      btn.onclick = () => openSmartGeneratorModal();
+      anchor.parentElement.insertBefore(btn, anchor.nextSibling);
+    }
+
+    async function fetchPhonetic(word) {
+      try {
+        const r = await fetch('https://dictionaryapi.dev' + encodeURIComponent(word));
+        if (!r.ok) return '';
+        const d = await r.json();
+        const entry = Array.isArray(d) ? d[0] : null;
+        if (!entry) return '';
+        if (entry.phonetic) return entry.phonetic.replace(/^\/|\/$/g, '');
+        const pObj = (entry.phonetics || []).find(p => p && p.text);
+        return pObj ? pObj.text.replace(/^\/|\/$/g, '') : '';
+      } catch (e) { return ''; }
+    }
+
+    async function translateToRo(word) {
+      try {
+        const url = `https://googleapis.com{encodeURIComponent(word)}`;
+        const r = await fetch(url);
+        const d = await r.json();
+        const mainTr = (d && d[0] && d[0][0] && d[0][0][0]) ? d[0][0][0].toLowerCase().trim() : '';
+        const dictTerms = [];
+        if (d && Array.isArray(d[1])) {
+          d[1].forEach(group => {
+            if (Array.isArray(group[1])) {
+              group[1].slice(0, 3).forEach(t => {
+                const clean = String(t).toLowerCase().trim();
+                if (clean && clean !== word.toLowerCase() && !dictTerms.includes(clean)) dictTerms.push(clean);
+              });
+            }
+          });
+        }
+        const all = [];
+        if (mainTr && mainTr !== word.toLowerCase()) all.push(mainTr);
+        dictTerms.forEach(t => { if (all.length < 4 && !all.includes(t)) all.push(t); });
+        return all.join(', ') || mainTr || word;
+      } catch (e) { return ''; }
+    }
+        async function generateTenFreshWords() {
+      const existing = new Set((typeof cards !== 'undefined' ? cards : []).map(c => (c.en || '').toLowerCase().trim()));
+      const hardSeeds = (typeof cards !== 'undefined' ? cards : [])
+        .filter(c => (Boolean(c.hardPerm) || (c.wrongCount || 0) >= 2 || c.fav) && c.en && /^[a-zA-Z]{4,14}$/.test(c.en.trim()))
+        .map(c => c.en.trim().toLowerCase());
+
+      const poolSeeds = hardSeeds.length >= 3
+        ? [...hardSeeds.sort(() => Math.random() - 0.5).slice(0, 4), ...SEED_TOPICS.sort(() => Math.random() - 0.5).slice(0, 4)]
+        : SEED_TOPICS.sort(() => Math.random() - 0.5).slice(0, 7);
+
+      const candidateSet = new Set();
+      for (const seed of poolSeeds) {
+        if (candidateSet.size >= 35) break;
+        try {
+          const mode = Math.random() > 0.4 ? 'ml' : 'rel_syn';
+          const res = await fetch(`https://datamuse.com{mode}=${encodeURIComponent(seed)}&max=18`);
+          const list = await res.json();
+          for (const item of list) {
+            const w = (item.word || '').toLowerCase().trim();
+            if (/^[a-z]{4,15}$/.test(w) && !existing.has(w) && !candidateSet.has(w)) {
+              candidateSet.add(w);
+            }
+          }
+        } catch (e) {}
+      }
+
+      const chosen = Array.from(candidateSet).sort(() => Math.random() - 0.5).slice(0, 10);
+      const results = [];
+      for (const w of chosen) {
+        const [ro, phon] = await Promise.all([translateToRo(w), fetchPhonetic(w)]);
+        if (ro && ro.toLowerCase() !== w) {
+          results.push({ en: w, ro, phon, checked: true });
+        }
+      }
+      return results;
+    }
+
+    async function openSmartGeneratorModal() {
+      let overlay = document.getElementById('smartGenOverlay');
+      if (overlay) overlay.remove();
+
+      overlay = document.createElement('div');
+      overlay.id = 'smartGenOverlay';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px;';
+      overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+      overlay.innerHTML = `
+        <div style="background:#fff;color:#0f172a;width:100%;max-width:450px;max-height:82vh;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.4);">
+          <div style="padding:14px 16px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-weight:800;font-size:15px;">✨ Generator Cuvinte Noi (Nivel B2/C1)</div>
+            <button id="sgCloseBtn" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;">✕</button>
+          </div>
+          <div id="sgBody" style="overflow-y:auto;flex:1;padding:12px 14px;">
+            <div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Caut 10 cuvinte noi care nu sunt în lista ta...</div>
+          </div>
+          <div style="padding:12px 14px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:8px;">
+            <button id="sgRefreshBtn" style="flex:1;background:#e0e7ff;color:#3730a3;border:none;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">🔄 Alte 10</button>
+            <button id="sgAddBtn" style="flex:2;background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;">✅ Adaugă selectate</button>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+      document.getElementById('sgCloseBtn').onclick = () => overlay.remove();
+
+      let currentItems = [];
+      const renderList = async () => {
+        const body = document.getElementById('sgBody');
+        body.innerHTML = '<div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Caut 10 cuvinte noi cu fonetică și traducere...</div>';
+        currentItems = await generateTenFreshWords();
+        if (!currentItems.length) {
+          body.innerHTML = '<div style="text-align:center;padding:24px;color:#dc2626;font-weight:600;">Nu am putut prelua cuvinte acum. Verifică conexiunea la internet și apasă „Alte 10”.</div>';
+          return;
+        }
+        body.innerHTML = currentItems.map((it, idx) => `
+          <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 8px;border-bottom:1px solid #e2e8f0;">
+            <input type="checkbox" data-sg-idx="${idx}" checked style="margin-top:4px;width:18px;height:18px;accent-color:#4f46e5;">
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:15px;color:#1e1b4b;">${it.en}</strong>
+                ${it.phon ? `<span style="font-size:12px;color:#64748b;font-style:italic;">(${it.phon})</span>` : ''}
+                <button type="button" data-sg-speak="${it.en}" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:2px 7px;font-size:12px;cursor:pointer;">🔊</button>
+              </div>
+              <div style="font-size:13.5px;color:#334155;margin-top:3px;">${it.ro}</div>
+            </div>
+          </div>`).join('');
+
+        body.querySelectorAll('input[data-sg-idx]').forEach(cb => {
+          cb.onchange = () => { currentItems[Number(cb.dataset.sgIdx)].checked = cb.checked; };
+        });
+        body.querySelectorAll('button[data-sg-speak]').forEach(sb => {
+          sb.onclick = () => {
+            if (typeof speakText === 'function') speakText(sb.dataset.sgSpeak);
+            else if ('speechSynthesis' in window) {
+              const u = new SpeechSynthesisUtterance(sb.dataset.sgSpeak);
+              u.lang = 'en-US';
+              speechSynthesis.speak(u);
+            }
+          };
+        });
+      };
+
+      document.getElementById('sgRefreshBtn').onclick = renderList;
+      document.getElementById('sgAddBtn').onclick = () => {
+        const picked = currentItems.filter(x => x.checked);
+        if (!picked.length) { alert('Selectează cel puțin un cuvânt.'); return; }
+        picked.forEach(item => {
+          const nc = {
+            id: Date.now() + Math.random(),
+            en: item.en,
+            ro: item.ro,
+            phon: item.phon || '',
+            fav: false,
+            wrong: 0,
+            right: 0,
+            wrongCount: 0,
+            hardPerm: false
+          };
+          cards.push(nc);
+          if (typeof favOnlyMode !== 'undefined' && !favOnlyMode && Array.isArray(queue)) {
+            queue.push(nc);
+          }
+        });
+        if (typeof saveDatabase === 'function') saveDatabase();
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+        overlay.remove();
+        alert(`✅ Am adăugat ${picked.length} cuvinte noi la sfârșitul listei (#${cards.length})!`);
+      };
+
+      await renderList();
+    }
+
+    window.addEventListener('load', () => setTimeout(mountGeneratorButton, 500));
+    setInterval(mountGeneratorButton, 2000);
+  })();
+  
 })();
 
   
