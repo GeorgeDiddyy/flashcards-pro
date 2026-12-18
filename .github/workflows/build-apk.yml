@@ -102,8 +102,8 @@ jobs:
               out_f.write("window.BUILTIN_FULL_DICT = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
           print("Built dictionary entries:", len(out))
           '
-             - name: Setup Fixed JKS Keystore Before Gradle
-          run: |
+      - name: Setup Fixed JKS Keystore Before Gradle
+        run: |
           pip install -q cryptography
           mkdir -p ~/.android
           rm -f ~/.android/debug.keystore
@@ -130,6 +130,8 @@ jobs:
             -destkeystore ~/.android/debug.keystore -deststoretype JKS -deststorepass android \
             -alias androiddebugkey -destkeypass android -noprompt
           keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep "SHA256:"
+          
+
           
       - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
 
