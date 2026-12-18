@@ -1113,10 +1113,10 @@ apple - măr"></textarea>
     }
 
     const newCard = { id: Date.now(), en: item.en, ro: item.ro, phon: item.phon || '', wrongCount: 0, fav: false };
-    cards.unshift(newCard);
-    if (!favOnlyMode) queue.unshift(newCard);
+    cards.push(newCard);
+    if (!favOnlyMode) queue.push(newCard);
     saveDatabase();
-    isFlipped = false;
+    
     renderCurrentCard();
     input.value = '';
     status.textContent = `Adăugat: ${item.en} - ${item.ro}`;
@@ -2252,7 +2252,7 @@ apple - măr"></textarea>
     if (!roFull.includes(',')) { const richRo = await tryGooglePair(enClean, 'en', 'ro'); if (richRo && richRo.includes(',')) roFull = richRo; }
     const phon = await fetchPhoneticAPI(enClean) || pair.phon || '';
     const nc = { id: Date.now(), en: enClean, ro: roFull, phon: phon, wrongCount: 0, fav: false, hardPerm: false };
-    cards.unshift(nc); if (!favOnlyMode) queue.unshift(nc);
+    cards.push(nc); if (!favOnlyMode) queue.push(nc);
     saveDatabase(); renderCurrentCard();
     if (btnEl) { btnEl.textContent = '✓ Adăugat'; btnEl.style.background = '#16a34a'; btnEl.style.color = '#fff'; }
   };
@@ -3523,28 +3523,6 @@ window.receiveSelectedWord = function(txt) {
 
  <script>
 (function(){
-  // 1. Doar când adaugi un cuvânt manual (butonul Adaugă), îl mutăm la SFÂRȘIT (nu afectează importul .txt!)
-  function moveSingleAddedWordToEnd() {
-    setTimeout(() => {
-      if (typeof cards === 'undefined' || !Array.isArray(cards) || cards.length < 2) return;
-      const newest = cards.shift();
-      cards.push(newest);
-      if (typeof saveDatabase === 'function') saveDatabase();
-      if (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length > 1 && queue[0].id === newest.id) {
-        queue.shift();
-        queue.push(newest);
-        if (typeof isFlipped !== 'undefined') isFlipped = false;
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
-      }
-    }, 350);
-  }
-
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (btn && (btn.id === 'btnAdd' || (btn.textContent || '').trim() === 'Adaugă')) {
-      moveSingleAddedWordToEnd();
-    }
-  });
 
   
 
