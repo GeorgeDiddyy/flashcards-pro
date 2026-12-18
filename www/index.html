@@ -2928,8 +2928,8 @@ apple - măr"></textarea>
     }
     const phon = await fetchPhoneticAPI(tr.en) || '';
     const nc = { id: Date.now(), en: tr.en, ro: tr.ro, phon: phon, wrongCount: 0, fav: false, hardPerm: false };
-    cards.unshift(nc);
-    if (!favOnlyMode) queue.unshift(nc);
+    cards.push(nc);
+    if (!favOnlyMode) queue.push(nc);
     saveDatabase();
     renderCurrentCard();
     showQuickToast('✅ Adăugat: ' + tr.en + ' — ' + tr.ro, '#16a34a');
