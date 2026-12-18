@@ -318,6 +318,14 @@
     return `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
   }
 
+  // 1. Reparăm și Favoritele să salveze direct în Download/ (la fel ca toate celelalte)
+  window.exportFavoritesTxtFile = function() {
+    const favCards = cards.filter(c => c.fav);
+    if (!favCards.length) { alert('Nu ai niciun cuvânt marcat la Favorite (⭐).'); return; }
+    const lines = favCards.map(c => `${c.ro} - ${c.en}${c.phon ? ' ' + (c.phon.startsWith('(') ? c.phon : '(' + c.phon + ')') : ''}`);
+    saveCustomFileNative(`flashcard_favorite_${makeStampNow()}.txt`, lines.join('\n'));
+  };
+
   window.exportHard2xWords = function() {
     const hardList = cards.filter(c => Boolean(c.hardPerm) || (c.wrongCount || 0) >= 2);
     if (!hardList.length) { alert('Nu ai încă niciun cuvânt în lista ≥2x.'); return; }
@@ -332,21 +340,67 @@
     saveCustomFileNative(`flashcard_curat_fara_fav_2x_${makeStampNow()}.txt`, lines.join('\n'));
   };
 
+  // 2. Salvăm explicit și scorurile de sus în fișierul .json
   window.exportFullProgressBackup = function() {
     const dump = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       dump[k] = localStorage.getItem(k);
     }
+    const okVal = parseInt((document.getElementById('sessionOk') || {}).textContent || '0', 10) || 0;
+    const errVal = parseInt((document.getElementById('sessionErr') || {}).textContent || '0', 10) || 0;
+    const streakVal = parseInt((document.getElementById('sessionStreak') || {}).textContent || '0', 10) || 0;
+    const bestVal = parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0;
+
     const payload = JSON.stringify({
       app: 'FlashcardsPro',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       totalCards: cards.length,
+      scores: { ok: okVal, err: errVal, streak: streakVal, best: bestVal },
       storage: dump
     }, null, 2);
     saveCustomFileNative(`flashcard_FULL_PROGRES_${makeStampNow()}.json`, payload);
   };
+
+  function applyScoresToTopBar(sc) {
+    if (!sc) return;
+    const ok = sc.ok || 0;
+    const err = sc.err || 0;
+    const tot = ok + err;
+    const pct = tot > 0 ? Math.round((ok / tot) * 100) : 0;
+    const streak = sc.streak || 0;
+    const best = Math.max(sc.best || 0, parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0);
+
+    try { sessionOk = ok; sessionErr = err; } catch (e) {}
+    localStorage.setItem('fc_best_streak', String(best));
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('sessionOk', ok);
+    setTxt('sessionErr', err);
+    setTxt('sessionTotal', tot);
+    setTxt('sessionPct', pct);
+    setTxt('sessionStreak', streak);
+    const badge = document.getElementById('btnStreakRecordTop');
+    if (badge) badge.innerHTML = '🏆 ' + best;
+  }
+
+  // Reaplicăm scorurile salvate și la pornirea aplicației
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      try {
+        const st = JSON.parse(localStorage.getItem('fc_last_session_state_v2') || 'null');
+        if (st && (st.sessionOk || st.sessionErr || st.currentStreak)) {
+          applyScoresToTopBar({
+            ok: st.sessionOk || 0,
+            err: st.sessionErr || 0,
+            streak: st.currentStreak || 0,
+            best: parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0
+          });
+        }
+      } catch (e) {}
+    }, 650);
+  });
 
   window.importFullProgressBackup = function(input) {
     const file = input && input.files && input.files[0];
@@ -362,6 +416,9 @@
         if (!confirm(`Restaurezi tot progresul salvat (${data.totalCards || '?'} cuvinte, poziția exactă, scorul și greșelile)?`)) return;
         localStorage.clear();
         Object.keys(data.storage).forEach(k => { localStorage.setItem(k, data.storage[k]); });
+        if (data.scores) {
+          localStorage.setItem('fc_saved_scores_v2', JSON.stringify(data.scores));
+        }
         alert('✅ Progres complet restaurat! Aplicația se reîncarcă...');
         location.reload();
       } catch (err) {
@@ -372,5 +429,7 @@
     };
     reader.readAsText(file);
   };
-  
 })();
+
+  
+
