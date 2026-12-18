@@ -3523,28 +3523,29 @@ window.receiveSelectedWord = function(txt) {
 
  <script>
 (function(){
-  // 1. Orice card nou adăugat (din Adaugă, Dicționar, Sinonime, Share) se pune DIRECT la SFÂRȘIT (push)
-  if (typeof cards !== 'undefined' && Array.isArray(cards)) {
-    cards.unshift = function(...items) {
-      const res = cards.push(...items);
-
-      return res;
-    };
-  }
-
-  // Ne asigurăm că nici coada curentă (queue) nu este dată peste cap când se adaugă un card nou
-  setInterval(() => {
-    if (typeof queue === 'undefined' || !Array.isArray(queue) || queue.length < 2) return;
-    if (typeof cards !== 'undefined' && Array.isArray(cards) && cards.length > 1) {
-      const lastInCards = cards[cards.length - 1];
-      if (lastInCards && queue[0] && queue[0].id === lastInCards.id) {
+  // 1. Doar când adaugi un cuvânt manual (butonul Adaugă), îl mutăm la SFÂRȘIT (nu afectează importul .txt!)
+  function moveSingleAddedWordToEnd() {
+    setTimeout(() => {
+      if (typeof cards === 'undefined' || !Array.isArray(cards) || cards.length < 2) return;
+      const newest = cards.shift();
+      cards.push(newest);
+      if (typeof saveDatabase === 'function') saveDatabase();
+      if (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length > 1 && queue[0].id === newest.id) {
         queue.shift();
-        queue.push(lastInCards);
+        queue.push(newest);
         if (typeof isFlipped !== 'undefined') isFlipped = false;
         if (typeof renderCurrentCard === 'function') renderCurrentCard();
       }
+    }, 350);
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn && (btn.id === 'btnAdd' || (btn.textContent || '').trim() === 'Adaugă')) {
+      moveSingleAddedWordToEnd();
     }
-  }, 200);
+  });
+
   
 
   // 2. Contorul afișează poziția progresivă reală: "10/6935" (pornește de la 1 și urcă spre final)
