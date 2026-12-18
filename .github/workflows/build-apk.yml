@@ -102,32 +102,36 @@ jobs:
               out_f.write("window.BUILTIN_FULL_DICT = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
           print("Built dictionary entries:", len(out))
           '
-          
-      - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
-      - name: Sign APK with Fixed Deterministic Key
-        run: |
+             - name: Setup Fixed JKS Keystore Before Gradle
+          run: |
           pip install -q cryptography
+          mkdir -p ~/.android
+          rm -f ~/.android/debug.keystore
           python3 -c '
           import datetime
           from cryptography import x509
           from cryptography.x509.oid import NameOID
           from cryptography.hazmat.primitives import hashes, serialization
           from cryptography.hazmat.primitives.asymmetric import ec
-          key = ec.derive_private_key(0x123456789ABCDEF0123456789ABCDEF0, ec.SECP256R1())
+          from cryptography.hazmat.primitives.serialization import pkcs12
+          key = ec.derive_private_key(0x9876543210FEDCBA9876543210FEDCBA, ec.SECP256R1())
           subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Android Debug")])
           cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(issuer)
-            .public_key(key.public_key()).serial_number(1000)
+            .public_key(key.public_key()).serial_number(2026)
             .not_valid_before(datetime.datetime(2024, 1, 1, tzinfo=datetime.timezone.utc))
             .not_valid_after(datetime.datetime(2050, 1, 1, tzinfo=datetime.timezone.utc))
             .sign(key, hashes.SHA256()))
-          open("/tmp/key.der", "wb").write(key.private_bytes(
-            serialization.Encoding.DER,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption()))
-          open("/tmp/cert.pem", "wb").write(cert.public_bytes(serialization.Encoding.PEM))
+          p12 = pkcs12.serialize_key_and_certificates(
+            b"androiddebugkey", key, cert, None,
+            serialization.BestAvailableEncryption(b"android"))
+          open("/tmp/fixed.p12", "wb").write(p12)
           '
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
-          APK_PATH=$(find android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          "$APKSIGNER" sign --key /tmp/key.der --cert /tmp/cert.pem "$APK_PATH"
+          keytool -importkeystore -srckeystore /tmp/fixed.p12 -srcstoretype PKCS12 -srcstorepass android \
+            -destkeystore ~/.android/debug.keystore -deststoretype JKS -deststorepass android \
+            -alias androiddebugkey -destkeypass android -noprompt
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep "SHA256:"
+          
+      - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
+
       - uses: actions/upload-artifact@v4
         with: { name: FlashcardsPro-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
