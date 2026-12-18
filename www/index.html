@@ -3517,33 +3517,57 @@ window.receiveSelectedWord = function(txt) {
 
 
 
-<script>
-(function(){
-  // 1. Orice card nou adăugat (din input, dicționar, sinonime sau Share) se mută la SFÂRȘIT, fără să strice cardul curent!
-  function moveNewestCardToEnd() {
-    if (typeof cards === 'undefined' || !Array.isArray(cards) || cards.length < 2) return;
-    // Detectăm dacă un card nou a fost pus pe poziția 0 (cu id mai mare decât cards[1])
-    if (cards[0] && cards[1] && Number(cards[0].id) > Number(cards[1].id) && cards[0]._movedToEnd !== true) {
-      const newest = cards.shift();
-      newest._movedToEnd = true;
-      cards.push(newest);
-      if (typeof saveDatabase === 'function') saveDatabase();
 
+
+
+
+ <script>
+(function(){
+  // 1. Interceptăm orice adăugare la început (unshift) și o trimitem automat la SFÂRȘIT (push)
+  function enforceAppendNewCardsAtEnd() {
+    if (typeof cards === 'undefined' || !Array.isArray(cards) || cards.length < 2) return;
+    let moved = false;
+    // Dacă primele elemente au fost inserate cu unshift (id mai mare decât următorul și nemarcate), le mutăm la final
+    while (cards.length > 1 && cards[0] && cards[1] && Number(cards[0].id) > Number(cards[1].id) && !cards[0]._atEnd) {
+      const newest = cards.shift();
+      newest._atEnd = true;
+      cards.push(newest);
+      moved = true;
       if (typeof queue !== 'undefined' && Array.isArray(queue) && queue.length > 1 && queue[0].id === newest.id) {
         queue.shift();
         queue.push(newest);
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
       }
+    }
+    if (moved) {
+      if (typeof saveDatabase === 'function') saveDatabase();
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
     }
   }
 
-  // Marcăm cardurile existente la pornire ca să nu le reordoneze decât pe cele adăugate de acum încolo
+  // Marcăm cardurile existente la pornire ca fiind la locul lor
   if (typeof cards !== 'undefined' && Array.isArray(cards)) {
-    cards.forEach(c => { c._movedToEnd = true; });
+    cards.forEach(c => { c._atEnd = true; });
   }
-  setInterval(moveNewestCardToEnd, 350);
+  setInterval(enforceAppendNewCardsAtEnd, 250);
 
-  // 2. Apasă pe contorul "6900/6905" ca să sari direct la orice număr de card
+  // 2. Contorul afișează poziția progresivă reală: "10/6935" (pornește de la 1 și urcă spre final)
+  const _prevRenderProgress = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRenderProgress === 'function') _prevRenderProgress();
+    const counterEl = document.getElementById('cardCounter');
+    if (!counterEl || typeof getFilteredPool !== 'function') return;
+    const totalBase = getFilteredPool().length;
+    if (totalBase === 0 || !queue || queue.length === 0) {
+      counterEl.textContent = '0/' + totalBase;
+      return;
+    }
+    // Calculăm numărul curent (1 = primul card, 10 = al 10-lea card parcurs)
+    const currentPos = Math.max(1, totalBase - queue.length + 1);
+    counterEl.textContent = currentPos + '/' + totalBase;
+  };
+  if (typeof renderCurrentCard === 'function') renderCurrentCard();
+
+  // 3. Apasă pe contorul "10/6935" ca să sari direct la orice număr de card (1 .. 6935)
   const counterEl = document.getElementById('cardCounter');
   if (counterEl) {
     counterEl.style.cursor = 'pointer';
@@ -3559,10 +3583,7 @@ window.receiveSelectedWord = function(txt) {
         alert('Introdu un număr valid între 1 și ' + total + '.');
         return;
       }
-      const targetCard = cards[num - 1];
-      if (!targetCard) return;
 
-      // Reconstruim coada începând exact de la cardul ales până la final
       const newQueue = cards.slice(num - 1);
       if (typeof favOnlyMode !== 'undefined' && favOnlyMode) {
         queue = newQueue.filter(c => c.fav);
@@ -3577,7 +3598,7 @@ window.receiveSelectedWord = function(txt) {
       if (typeof renderCurrentCard === 'function') renderCurrentCard();
     });
   }
-  // 3. Butoane "⬆️ Primul" și "⬇️ Ultimul (Noi)" în "Toată lista" + în a doua listă + numerotare în a doua listă
+    // 4. Butoane "⬆️ Primul" și "⬇️ Ultimul (Noi)" în "Toată lista" + în a doua listă + numerotare
   function addJumpButtonsToModal() {
     const filterInp = document.getElementById('allWordsFilter');
     const container = document.getElementById('allWordsContainer');
@@ -3600,14 +3621,12 @@ window.receiveSelectedWord = function(txt) {
   }
   addJumpButtonsToModal();
 
-  // 4. Numerotare (1., 2., 3...) + butoane "⬆️ Primul" / "⬇️ Ultimul" în a doua listă (Caută și Editează / Lista de jos)
   const _origHandleSearch = window.handleSearch;
   window.handleSearch = function() {
     if (typeof _origHandleSearch === 'function') _origHandleSearch();
     const resBox = document.getElementById('searchResults');
     if (!resBox) return;
 
-    // Adăugăm numerotarea reală din baza de date în fața fiecărui cuvânt din lista 2
     const items = resBox.querySelectorAll('.search-item');
     if (items.length > 0 && typeof cards !== 'undefined') {
       items.forEach(item => {
@@ -3621,7 +3640,6 @@ window.receiveSelectedWord = function(txt) {
         }
       });
 
-      // Adăugăm bara cu ⬆️ Primul / ⬇️ Ultimul deasupra rezultatelor dacă nu există
       if (!document.getElementById('searchJumpBar')) {
         const sBar = document.createElement('div');
         sBar.id = 'searchJumpBar';
@@ -3636,7 +3654,6 @@ window.receiveSelectedWord = function(txt) {
     }
   };
 
-  // De asemenea, numerotăm și adăugăm butoanele ⬆️ Primul / ⬇️ Ultimul și dacă a doua listă este deschisă de un script extern (addon.js)
   setInterval(() => {
     const resBox = document.getElementById('searchResults');
     if (!resBox) return;
