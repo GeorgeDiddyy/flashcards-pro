@@ -3527,7 +3527,7 @@ window.receiveSelectedWord = function(txt) {
   if (typeof cards !== 'undefined' && Array.isArray(cards)) {
     cards.unshift = function(...items) {
       const res = cards.push(...items);
-      if (typeof saveDatabase === 'function') saveDatabase();
+
       return res;
     };
   }
