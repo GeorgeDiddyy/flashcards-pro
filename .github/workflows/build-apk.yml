@@ -103,9 +103,9 @@ jobs:
           print("Built dictionary entries:", len(out))
           '
           
-            - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
-            - name: Sign APK with Fixed Deterministic Key
-              run: |
+      - run: npx cap sync android && cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Sign APK with Fixed Deterministic Key
+        run: |
           pip install -q cryptography
           python3 -c '
           import datetime
@@ -129,8 +129,5 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           APK_PATH=$(find android/app/build/outputs/apk -name "*.apk" | head -n 1)
           "$APKSIGNER" sign --key /tmp/key.pem --cert /tmp/cert.pem "$APK_PATH"
-          
-          
       - uses: actions/upload-artifact@v4
         with: { name: FlashcardsPro-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
-        
