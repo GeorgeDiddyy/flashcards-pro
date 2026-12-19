@@ -3798,6 +3798,153 @@ window.receiveSelectedWord = function(txt) {
 
   
 
+<script>
+(function(){
+  // 1. Păstrăm poziția exactă când treci din Mod Test (20..200 random) înapoi în Mod Normal (Toată baza)
+  const _origChangeMode = window.changeMode;
+  window.changeMode = function() {
+    const modeVal = (document.getElementById('modeSelect') || {}).value || 'all';
+    if (typeof _origChangeMode === 'function') _origChangeMode();
+    if (modeVal === 'all') {
+      try {
+        const rawMain = localStorage.getItem('fc_main_progress_ids');
+        if (rawMain && typeof queue !== 'undefined' && Array.isArray(queue)) {
+          const savedIds = JSON.parse(rawMain);
+          if (Array.isArray(savedIds) && savedIds.length > 0) {
+            const byId = new Map(queue.map(c => [c.id, c]));
+            const restored = [];
+            savedIds.forEach(id => {
+              if (byId.has(id)) { restored.push(byId.get(id)); byId.delete(id); }
+            });
+            if (restored.length > 0) {
+              queue.length = 0;
+              restored.forEach(c => queue.push(c));
+              if (typeof isFlipped !== 'undefined') isFlipped = false;
+              if (typeof renderCurrentCard === 'function') renderCurrentCard();
+            }
+          }
+        }
+      } catch (e) {}
+    }
+  };
+
+  // 2. Buton cu microfon (🎤) chiar sub Google pe card, pentru verificarea pronunției
+  function mountCardMicButton() {
+    if (document.getElementById('btnCardMicCheck')) return;
+    const webBtn = document.getElementById('btnCardCustomWeb');
+    if (!webBtn || !webBtn.parentElement || !webBtn.parentElement.parentElement) return;
+
+    const leftCol = webBtn.parentElement.parentElement;
+    const micBtn = document.createElement('button');
+    micBtn.id = 'btnCardMicCheck';
+    micBtn.type = 'button';
+    micBtn.title = 'Verifică pronunția';
+    micBtn.textContent = '🎤 Pronunță';
+    micBtn.style.cssText = 'background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;';
+
+    const statusBadge = document.createElement('div');
+    statusBadge.id = 'cardMicFeedback';
+    statusBadge.style.cssText = 'font-size:11px;font-weight:700;max-width:130px;line-height:1.25;display:none;padding:3px 7px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;';
+
+    leftCol.appendChild(micBtn);
+    leftCol.appendChild(statusBadge);
+
+    let activeRec = null;
+
+    function normPron(s) {
+      return String(s || '').toLowerCase().replace(/[^a-z\s'-]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    micBtn.onclick = function(e) {
+      e.stopPropagation();
+      if (typeof queue === 'undefined' || !queue.length) return;
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        statusBadge.style.display = 'block';
+        statusBadge.style.color = '#dc2626';
+        statusBadge.textContent = '⚠️ Recunoașterea vocală nu este suportată pe acest WebView.';
+        return;
+      }
+
+      if (activeRec) {
+        try { activeRec.stop(); } catch (err) {}
+        return;
+      }
+
+      const targetRaw = (queue[0].en || '').split(/[,;\/(]/)[0].trim();
+      const targetNorm = normPron(targetRaw);
+      if (!targetNorm) return;
+
+      const rec = new SR();
+      activeRec = rec;
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 5;
+
+      micBtn.style.background = '#dc2626';
+      micBtn.style.color = '#ffffff';
+      micBtn.style.borderColor = '#dc2626';
+      micBtn.textContent = '🔴 Ascult...';
+      statusBadge.style.display = 'block';
+      statusBadge.style.color = '#2563eb';
+      statusBadge.style.background = '#eff6ff';
+      statusBadge.textContent = 'Spune: "' + targetRaw + '"';
+
+      rec.onresult = function(ev) {
+        const alts = [];
+        if (ev.results && ev.results[0]) {
+          for (let i = 0; i < ev.results[0].length; i++) {
+            alts.push(ev.results[0][i].transcript || '');
+          }
+        }
+        const heardBest = (alts[0] || '').trim();
+        const matched = alts.some(a => {
+          const na = normPron(a);
+          return na === targetNorm || na.split(' ').includes(targetNorm);
+        });
+
+        if (matched) {
+          statusBadge.style.color = '#15803d';
+          statusBadge.style.background = '#dcfce7';
+          statusBadge.style.borderColor = '#86efac';
+          statusBadge.textContent = '✅ Corect! (' + (heardBest || targetRaw) + ')';
+        } else {
+          statusBadge.style.color = '#b91c1c';
+          statusBadge.style.background = '#fee2e2';
+          statusBadge.style.borderColor = '#fca5a5';
+          statusBadge.textContent = '❌ Am auzit: "' + (heardBest || '?') + '"';
+        }
+      };
+
+      rec.onerror = function(ev) {
+        statusBadge.style.color = '#b91c1c';
+        statusBadge.style.background = '#fee2e2';
+        statusBadge.textContent = ev.error === 'not-allowed'
+          ? '⚠️ Permite microfonul în Setări aplicație!'
+          : '⚠️ Nu am auzit clar (' + (ev.error || 'eroare') + ')';
+      };
+
+      rec.onend = function() {
+        activeRec = null;
+        micBtn.style.background = '#eff6ff';
+        micBtn.style.color = '#1d4ed8';
+        micBtn.style.borderColor = '#93c5fd';
+        micBtn.textContent = '🎤 Pronunță';
+      };
+
+      try {
+        rec.start();
+      } catch (err) {
+        activeRec = null;
+      }
+    };
+  }
+
+  setTimeout(mountCardMicButton, 500);
+  setInterval(mountCardMicButton, 2000);
+})();
+</script>
   
 </body>
 </html>
