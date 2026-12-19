@@ -432,37 +432,97 @@
     };
     reader.readAsText(file);
   };
-  // === GENERATOR INTELIGENT DE 10 CUVINTE NOI (B2/C1) ===
+  // === GENERATOR INTELIGENT DE 10 CUVINTE NOI (B2/C1 + CATEGORII) ===
   (function initSmartWordGenerator() {
-    const B2_C1_BANK = [
-      'eloquent', 'resilient', 'ambiguous', 'meticulous', 'ephemeral', 'pragmatic', 'candid', 'obscure',
-      'tenacious', 'scrutinize', 'alleviate', 'vindicate', 'placate', 'ostentatious', 'gregarious', 'taciturn',
-      'benevolent', 'malevolent', 'capricious', 'fastidious', 'indolent', 'zealous', 'prudent', 'reckless',
-      'serendipity', 'melancholy', 'nostalgia', 'apathy', 'euphoria', 'trepidation', 'animosity', 'camaraderie',
-      'conundrum', 'dichotomy', 'paradigm', 'anomaly', 'catalyst', 'harbinger', 'epitome', 'quandary',
-      'reluctant', 'nonchalant', 'adamant', 'lenient', 'arduous', 'futile', 'plausible', 'dubious',
-      'embellish', 'fabricate', 'corroborate', 'refute', 'instigate', 'deter', 'squander', 'hoard',
-      'remorse', 'wrath', 'disdain', 'reverence', 'humility', 'hubris', 'solitude', 'turmoil',
-      'shrewd', 'gullible', 'astute', 'obtuse', 'eloquence', 'brevity', 'candor', 'subtlety',
-      'ubiquitous', 'inevitable', 'arbitrary', 'coherent', 'tangible', 'elusive', 'pervasive', 'dormant',
-      'lucid', 'vivid', 'bleak', 'dreary', 'serene', 'turbulent', 'boisterous', 'rowdy',
-      'mitigate', 'exacerbate', 'fluctuate', 'stagnate', 'proliferate', 'dwindle', 'subside', 'escalate',
-      'comprehensive', 'superficial', 'intricate', 'mundane', 'tedious', 'exhilarating', 'daunting', 'formidable',
-      'surreptitious', 'clandestine', 'overt', 'blatant', 'conspicuous', 'subtle', 'nuanced', 'ambivalent',
-      'vindictive', 'magnanimous', 'altruistic', 'callous', 'empathetic', 'apathetic', 'cynical', 'skeptical',
-      'adversity', 'affluence', 'destitution', 'frugality', 'extravagance', 'abundance', 'scarcity', 'dearth',
-      'complacent', 'diligent', 'assiduous', 'negligent', 'erratic', 'steadfast', 'unwavering', 'fickle',
-      'reconcile', 'alienate', 'estranged', 'amicable', 'hostile', 'cordial', 'aloof', 'affable',
-      'preposterous', 'absurd', 'ludicrous', 'fallacy', 'delusion', 'illusion', 'epiphany', 'intuition',
-      'perseverance', 'fortitude', 'audacity', 'temerity', 'cowardice', 'meek', 'docile', 'defiant',
-      'contemplate', 'ponder', 'ruminate', 'deliberate', 'speculate', 'surmise', 'deduce', 'infer',
-      'voracious', 'insatiable', 'abstain', 'indulge', 'temperance', 'gluttony', 'lust', 'avarice',
-      'transient', 'perpetual', 'fleeting', 'immortal', 'obsolete', 'archaic', 'novel', 'innovative',
-      'benevolence', 'malice', 'spite', 'grudge', 'clemency', 'retaliation', 'vengeance', 'atonement',
-      'whimsical', 'eccentric', 'quirky', 'uncanny', 'eerie', 'ominous', 'foreboding', 'auspicious',
-      'solace', 'anguish', 'grief', 'sorrow', 'bliss', 'ecstasy', 'rapture', 'despair',
-      'impeccable', 'flawed', 'mediocre', 'exemplary', 'paragon', 'anomaly', 'aberration', 'deviation'
-    ];
+    const CATEGORY_BANKS = {
+      b2c1: {
+        label: '📚 Vocabular B2/C1 (Default)',
+        words: [
+          'eloquent', 'resilient', 'ambiguous', 'meticulous', 'ephemeral', 'pragmatic', 'candid', 'obscure',
+          'tenacious', 'scrutinize', 'alleviate', 'vindicate', 'placate', 'ostentatious', 'gregarious', 'taciturn',
+          'benevolent', 'malevolent', 'capricious', 'fastidious', 'indolent', 'zealous', 'prudent', 'reckless',
+          'serendipity', 'melancholy', 'nostalgia', 'apathy', 'euphoria', 'trepidation', 'animosity', 'camaraderie',
+          'conundrum', 'dichotomy', 'paradigm', 'anomaly', 'catalyst', 'harbinger', 'epitome', 'quandary',
+          'reluctant', 'nonchalant', 'adamant', 'lenient', 'arduous', 'futile', 'plausible', 'dubious',
+          'embellish', 'fabricate', 'corroborate', 'refute', 'instigate', 'deter', 'squander', 'hoard',
+          'remorse', 'wrath', 'disdain', 'reverence', 'humility', 'hubris', 'solitude', 'turmoil',
+          'shrewd', 'gullible', 'astute', 'obtuse', 'eloquence', 'brevity', 'candor', 'subtlety',
+          'ubiquitous', 'inevitable', 'arbitrary', 'coherent', 'tangible', 'elusive', 'pervasive', 'dormant',
+          'mitigate', 'exacerbate', 'fluctuate', 'stagnate', 'proliferate', 'dwindle', 'subside', 'escalate',
+          'comprehensive', 'superficial', 'intricate', 'mundane', 'tedious', 'exhilarating', 'daunting', 'formidable'
+        ]
+      },
+      c1c2: {
+        label: '🎓 Vocabular C1/C2 (Următorul nivel)',
+        words: [
+          'perspicacious', 'obfuscate', 'recalcitrant', 'magnanimous', 'pusillanimous', 'equanimity', 'vicissitude',
+          'idiosyncrasy', 'sycophant', 'iconoclast', 'esoteric', 'abstruse', 'arcane', 'ineffable', 'epiphany',
+          'quintessential', 'anachronism', 'juxtaposition', 'panacea', 'plethora', 'dearth', 'cacophony', 'euphony',
+          'sanguine', 'phlegmatic', 'lugubrious', 'lachrymose', 'ebullient', 'irascible', 'truculent', 'bellicose',
+          'munificent', 'parsimonious', 'penurious', 'opulent', 'prodigal', 'profligate', 'ascetic', 'hedonist',
+          'perfidious', 'duplicitous', 'mendacious', 'veracious', 'probity', 'rectitude', 'turpitude', 'ignominy',
+          'obsequious', 'supercilious', 'imperious', 'haughty', 'diffident', 'reticent', 'garrulous', 'loquacious',
+          'laconic', 'pithy', 'terse', 'verbose', 'prolix', 'circumlocution', 'equivocate', 'prevaricate',
+          'exculpate', 'exonerate', 'castigate', 'vituperate', 'lambaste', 'berate', 'reproach', 'admonish',
+          'mollify', 'assuage', 'ameliorate', 'palliate', 'enfeeble', 'enervate', 'invigorate', 'galvanize'
+        ]
+      },
+      nextlvl: {
+        label: '🚀 Vocabular Nivel Superior (Rar & Literar)',
+        words: [
+          'verisimilitude', 'sesquipedalian', 'pulchritude', 'defenestration', 'persiflage', 'badinage', 'schadenfreude',
+          'zeitgeist', 'weltschmerz', 'ennui', 'malaise', 'lassitude', 'torpor', 'somnolent', 'insouciant',
+          'sangfroid', 'savoir-faire', 'aplomb', 'panache', 'elan', 'brio', 'verve', 'gusto',
+          'umbrage', 'pique', 'dudgeon', 'chagrin', 'consternation', 'trepidation', 'compunction', 'contrition',
+          'penitence', 'redemption', 'absolution', 'clemency', 'forbearance', 'magnanimity', 'philanthropy', 'altruism',
+          'misanthrope', 'curmudgeon', 'recluse', 'hermit', 'anchorite', 'dilettante', 'connoisseur', 'aficionado',
+          'virtuoso', 'polymath', 'erudite', 'pedantic', 'didactic', 'dogmatic', 'doctrinaire', 'pragmatist',
+          'utilitarian', 'nihilist', 'existential', 'metaphysical', 'epistemology', 'ontology', 'tautology', 'paradox',
+          'oxymoron', 'euphemism', 'hyperbole', 'litotes', 'allegory', 'metaphor', 'parable', 'fable'
+        ]
+      },
+      phrasal: {
+        label: '🔥 Phrasal Verbs & Expresii',
+        words: [
+          'bite the bullet', 'break the ice', 'call it a day', 'cut corners', 'get out of hand',
+          'hit the nail on the head', 'let the cat out of the bag', 'miss the boat', 'on the ball', 'pull someone’s leg',
+          'under the weather', 'spill the beans', 'burn the midnight oil', 'beat around the bush', 'cost an arm and a leg',
+          'bring up', 'call off', 'carry out', 'come across', 'come up with', 'cut down on', 'do away with',
+          'fall through', 'figure out', 'get away with', 'get over', 'give in', 'go through', 'hold back',
+          'keep up with', 'let down', 'look down on', 'look forward to', 'look into', 'make up for', 'pass out',
+          'put off', 'put up with', 'run out of', 'set up', 'show off', 'stand out', 'take after',
+          'take for granted', 'turn down', 'turn out', 'work out', 'brush up on', 'catch up on', 'zero in on',
+          'bail out', 'back down', 'bear with', 'boil down to', 'crack down on', 'dawn on', 'iron out', 'rule out'
+        ]
+      },
+      business: {
+        label: '💼 Business & Tech',
+        words: [
+          'leverage', 'scalability', 'benchmark', 'stakeholder', 'bottleneck', 'deliverable', 'bandwidth', 'synergy',
+          'streamline', 'outsource', 'onboarding', 'retention', 'churn', 'acquisition', 'valuation', 'equity',
+          'dividend', 'collateral', 'liability', 'solvency', 'liquidity', 'insolvency', 'bankruptcy', 'audit',
+          'compliance', 'governance', 'procurement', 'logistics', 'supply chain', 'inventory', 'overhead', 'margin',
+          'revenue', 'turnover', 'forecast', 'projection', 'milestone', 'roadmap', 'agile', 'iteration',
+          'deployment', 'latency', 'throughput', 'encryption', 'firewall', 'vulnerability', 'phishing', 'ransomware',
+          'algorithm', 'heuristic', 'automation', 'integration', 'migration', 'redundancy', 'uptime', 'downtime',
+          'monetize', 'subsidize', 'diversify', 'consolidate', 'restructure', 'downsize', 'merger', 'takeover'
+        ]
+      },
+      emotions: {
+        label: '🎭 Emoții & Caracter',
+        words: [
+          'empathetic', 'compassionate', 'resentful', 'envious', 'jealous', 'vindictive', 'spiteful', 'bitter',
+          'remorseful', 'guilty', 'ashamed', 'humiliated', 'mortified', 'embarrassed', 'flustered', 'self-conscious',
+          'anxious', 'apprehensive', 'petrified', 'terrified', 'frantic', 'overwhelmed', 'exasperated', 'infuriated',
+          'livid', 'irate', 'indignant', 'outraged', 'defiant', 'stubborn', 'obstinate', 'headstrong',
+          'humble', 'modest', 'meek', 'timid', 'bashful', 'introverted', 'extroverted', 'charismatic',
+          'charming', 'witty', 'hilarious', 'sarcastic', 'cynical', 'pessimistic', 'optimistic', 'hopeful',
+          'ecstatic', 'elated', 'thrilled', 'overjoyed', 'blissful', 'content', 'grateful', 'appreciative',
+          'heartbroken', 'devastated', 'grief-stricken', 'despondent', 'forlorn', 'crestfallen', 'wistful', 'yearning'
+        ]
+      }
+    };
+        let selectedCat = 'b2c1';
 
     function mountGeneratorButton() {
       if (document.getElementById('btnSmartGen10')) return;
@@ -478,24 +538,27 @@
       pasteBtn.parentElement.insertBefore(btn, pasteBtn.nextSibling);
     }
 
-    async function generateTenFreshWords() {
-      const existing = new Set((typeof cards !== 'undefined' ? cards : []).map(c => (c.en || '').toLowerCase().trim()));
-      const candidates = B2_C1_BANK.filter(w => !existing.has(w.toLowerCase()));
+    async function generateTenFreshWords(catKey) {
+      const cat = CATEGORY_BANKS[catKey] || CATEGORY_BANKS.b2c1;
+      const existing = new Set((typeof cards !== 'undefined' ? cards : []).map(c => (c.en || '').toLowerCase().replace(/\s+/g, ' ').trim()));
+      const candidates = cat.words.filter(w => !existing.has(w.toLowerCase().replace(/\s+/g, ' ').trim()));
 
-      try {
-        const seed = B2_C1_BANK[Math.floor(Math.random() * B2_C1_BANK.length)];
-        const ctrl = new AbortController();
-        const tId = setTimeout(() => ctrl.abort(), 3000);
-        const r = await fetch('https://datamuse.com' + encodeURIComponent(seed) + '&max=20', { signal: ctrl.signal });
-        clearTimeout(tId);
-        if (r.ok) {
-          const arr = await r.json();
-          arr.forEach(x => {
-            const w = (x.word || '').toLowerCase().trim();
-            if (/^[a-z]{4,15}$/.test(w) && !existing.has(w) && !candidates.includes(w)) candidates.push(w);
-          });
-        }
-      } catch (e) {}
+      if (catKey !== 'phrasal' && candidates.length < 25) {
+        try {
+          const seed = cat.words[Math.floor(Math.random() * cat.words.length)];
+          const ctrl = new AbortController();
+          const tId = setTimeout(() => ctrl.abort(), 2800);
+          const r = await fetch('https://datamuse.com' + encodeURIComponent(seed) + '&max=20', { signal: ctrl.signal });
+          clearTimeout(tId);
+          if (r.ok) {
+            const arr = await r.json();
+            arr.forEach(x => {
+              const w = (x.word || '').toLowerCase().trim();
+              if (/^[a-z]{4,16}$/.test(w) && !existing.has(w) && !candidates.includes(w)) candidates.push(w);
+            });
+          }
+        } catch (e) {}
+      }
 
       const chosen = candidates.sort(() => Math.random() - 0.5).slice(0, 10);
       const results = [];
@@ -517,15 +580,19 @@
             ro = (d && d[0] && d[0][0] && d[0][0][0]) ? d[0][0][0].toLowerCase().trim() : '';
           } catch (e) {}
         }
-        if (ro && ro.toLowerCase() !== w) {
+        if (ro && ro.toLowerCase() !== w.toLowerCase()) {
           results.push({ en: w, ro, phon, checked: true });
         }
       }
       return results;
-      }
+    }
         async function openSmartGeneratorModal() {
       let overlay = document.getElementById('smartGenOverlay');
       if (overlay) overlay.remove();
+
+      const optionsHtml = Object.keys(CATEGORY_BANKS).map(k =>
+        `<option value="${k}" ${k === selectedCat ? 'selected' : ''}>${CATEGORY_BANKS[k].label}</option>`
+      ).join('');
 
       overlay = document.createElement('div');
       overlay.id = 'smartGenOverlay';
@@ -533,10 +600,15 @@
       overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
 
       overlay.innerHTML = `
-        <div style="background:#fff;color:#0f172a;width:100%;max-width:450px;max-height:82vh;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.4);">
+        <div style="background:#fff;color:#0f172a;width:100%;max-width:450px;max-height:84vh;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.4);">
           <div style="padding:14px 16px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;display:flex;justify-content:space-between;align-items:center;">
-            <div style="font-weight:800;font-size:15px;">✨ Generator Cuvinte Noi (Nivel B2/C1)</div>
+            <div style="font-weight:800;font-size:15px;">✨ Generator Cuvinte Noi</div>
             <button id="sgCloseBtn" style="background:rgba(255,255,255,0.2);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;">✕</button>
+          </div>
+          <div style="padding:10px 14px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;">
+            <select id="sgCategorySelect" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:14px;font-weight:700;color:#1e1b4b;background:#fff;">
+              ${optionsHtml}
+            </select>
           </div>
           <div id="sgBody" style="overflow-y:auto;flex:1;padding:12px 14px;">
             <div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Pregătesc 10 cuvinte noi care nu sunt în lista ta...</div>
@@ -553,9 +625,9 @@
       const renderList = async () => {
         const body = document.getElementById('sgBody');
         body.innerHTML = '<div style="text-align:center;padding:34px 10px;color:#4f46e5;font-weight:700;">⏳ Generez 10 cuvinte noi cu fonetică și traducere...</div>';
-        currentItems = await generateTenFreshWords();
+        currentItems = await generateTenFreshWords(selectedCat);
         if (!currentItems.length) {
-          body.innerHTML = '<div style="text-align:center;padding:24px;color:#dc2626;font-weight:600;">Nu s-au putut traduce cuvintele acum. Verifică internetul și apasă „Alte 10”.</div>';
+          body.innerHTML = '<div style="text-align:center;padding:24px;color:#dc2626;font-weight:600;">Nu s-au putut prelua cuvinte noi din această categorie acum. Încearcă altă categorie sau apasă „Alte 10”.</div>';
           return;
         }
         body.innerHTML = currentItems.map((it, idx) => `
@@ -565,7 +637,7 @@
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <strong style="font-size:15px;color:#1e1b4b;">${it.en}</strong>
                 ${it.phon ? `<span style="font-size:12px;color:#64748b;font-style:italic;">(${it.phon})</span>` : ''}
-                <button type="button" data-sg-speak="${it.en}" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:2px 7px;font-size:12px;cursor:pointer;">🔊</button>
+                <button type="button" data-sg-speak="${it.en.replace(/"/g, '&quot;')}" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:2px 7px;font-size:12px;cursor:pointer;">🔊</button>
               </div>
               <div style="font-size:13.5px;color:#334155;margin-top:3px;">${it.ro}</div>
             </div>
@@ -581,6 +653,11 @@
         });
       };
 
+      const catSelect = document.getElementById('sgCategorySelect');
+      catSelect.onchange = () => {
+        selectedCat = catSelect.value;
+        renderList();
+      };
       document.getElementById('sgRefreshBtn').onclick = renderList;
       document.getElementById('sgAddBtn').onclick = () => {
         const picked = currentItems.filter(x => x.checked);
@@ -615,6 +692,10 @@
     setInterval(mountGeneratorButton, 2000);
   })();
 })();
+
+
+
+
 
 
 
