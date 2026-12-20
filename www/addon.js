@@ -731,9 +731,23 @@
     }
 
     window.addEventListener('load', () => setTimeout(mountGeneratorButton, 500));
-    setInterval(mountGeneratorButton, 2000);
+    const _genMountTimer = setInterval(() => {
+      if (document.getElementById('btnSmartGen10')) {
+        clearInterval(_genMountTimer);
+        return;
+      }
+      mountGeneratorButton();
+    }, 2000);
+
+    // Economisire baterie: oprește TTS-ul și activitatea când aplicația trece în fundal
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+      }
+    });
   })();
 })();
+
 
 
 
