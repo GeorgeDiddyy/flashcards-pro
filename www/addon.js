@@ -386,23 +386,65 @@
   }
 
   // Reaplicăm scorurile salvate și la pornirea aplicației
-    window.addEventListener('load', () => {
-    const restoreTopScores = () => {
-      try {
-        const saved = JSON.parse(localStorage.getItem('fc_saved_scores_v2') || 'null');
-        const st = JSON.parse(localStorage.getItem('fc_last_session_state_v2') || 'null');
-        const ok = (saved && saved.ok != null) ? saved.ok : ((st && (st.ok ?? st.sessionOk)) || 0);
-        const err = (saved && saved.err != null) ? saved.err : ((st && (st.err ?? st.sessionErr)) || 0);
-        const streak = (saved && saved.streak != null) ? saved.streak : ((st && (st.streak ?? st.currentStreak)) || 0);
-        const best = Math.max((saved && saved.best) || 0, parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0);
-        if (ok || err || streak || best) {
-          applyScoresToTopBar({ ok, err, streak, best });
+  function getTodayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function syncDailyScores() {
+    const today = getTodayKey();
+    const savedDate = localStorage.getItem('fc_daily_score_date') || '';
+    if (savedDate !== today) {
+      localStorage.setItem('fc_daily_score_date', today);
+      localStorage.setItem('fc_daily_scores_v1', JSON.stringify({ ok: 0, err: 0, streak: 0 }));
+      localStorage.removeItem('fc_saved_scores_v2');
+      applyScoresToTopBar({
+        ok: 0,
+        err: 0,
+        streak: 0,
+        best: parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0
+      });
+      return;
+    }
+    try {
+      const ds = JSON.parse(localStorage.getItem('fc_daily_scores_v1') || 'null');
+      if (ds) {
+        applyScoresToTopBar({
+          ok: ds.ok || 0,
+          err: ds.err || 0,
+          streak: ds.streak || 0,
+          best: parseInt(localStorage.getItem('fc_best_streak') || '0', 10) || 0
+        });
+      }
+    } catch (e) {}
+  }
+
+  window.addEventListener('load', () => {
+    setTimeout(syncDailyScores, 700);
+    setTimeout(syncDailyScores, 1600);
+
+    // Salvăm scorul zilei după fiecare răspuns (✓ sau ✕) și verificăm trecerea peste 00:00
+    document.addEventListener('click', () => {
+      setTimeout(() => {
+        const today = getTodayKey();
+        if (localStorage.getItem('fc_daily_score_date') !== today) {
+          syncDailyScores();
+          return;
         }
-      } catch (e) {}
-    };
-    setTimeout(restoreTopScores, 700);
-    setTimeout(restoreTopScores, 1600);
+        const ok = parseInt((document.getElementById('sessionOk') || {}).textContent || '0', 10) || 0;
+        const err = parseInt((document.getElementById('sessionErr') || {}).textContent || '0', 10) || 0;
+        const streak = parseInt((document.getElementById('sessionStreak') || {}).textContent || '0', 10) || 0;
+        localStorage.setItem('fc_daily_scores_v1', JSON.stringify({ ok, err, streak }));
+      }, 150);
+    }, true);
+
+    setInterval(() => {
+      if (localStorage.getItem('fc_daily_score_date') !== getTodayKey()) {
+        syncDailyScores();
+      }
+    }, 30000);
   });
+
 
 
   window.importFullProgressBackup = function(input) {
