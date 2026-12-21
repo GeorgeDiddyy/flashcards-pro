@@ -137,16 +137,7 @@
     } catch (e) {}
   };
 
-  window.handleSearch = function() {
-    const input = document.getElementById('searchInput');
-    const clearBtn = document.getElementById('btnClearSearch');
-    const q = normStr(input.value);
-    if (clearBtn) clearBtn.style.display = q ? 'flex' : 'none';
-    const box = document.getElementById('searchResults');
-    if (!q) { box.innerHTML = ''; return; }
-    const found = cards.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q)).slice(0, 50);
-    box.innerHTML = found.map(c => `<div class="search-item"><div><strong>${escapeHtml(c.en)}</strong> ${c.phon ? `<span style="color:var(--muted); font-size:12px;">(${escapeHtml(c.phon.replace(/^\(+|\)+$/g, ''))})</span>` : ''}<div style="color:var(--primary); font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-act-syn" style="width:28px;height:28px;" id="synSearch_${c.id}" onclick="addSynonymsToCard(${c.id})" title="Sinonim">✨</button><button class="btn-icon btn-edit" onclick="openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id})">✕</button></div></div>`).join('');
-  };
+  
 
   const _realCardsPush = Array.prototype.push;
   cards.push = function(...items) {
@@ -590,7 +581,7 @@
           const seed = cat.words[Math.floor(Math.random() * cat.words.length)];
           const ctrl = new AbortController();
           const tId = setTimeout(() => ctrl.abort(), 2800);
-          const r = await fetch('https://datamuse.com' + encodeURIComponent(seed) + '&max=20', { signal: ctrl.signal });
+          const r = await fetch('https://api.datamuse' + '.com/words?ml=' + encodeURIComponent(seed) + '&max=20', { signal: ctrl.signal });
           clearTimeout(tId);
           if (r.ok) {
             const arr = await r.json();
@@ -617,7 +608,7 @@
         }
         if (!ro) {
           try {
-            const r = await fetch('https://googleapis.com' + encodeURIComponent(w));
+            const r = await fetch('https://translate.googleapis' + '.com/translate_a/single?client=gtx&sl=en&tl=ro&dt=t&q=' + encodeURIComponent(w));
             const d = await r.json();
             ro = (d && d[0] && d[0][0] && d[0][0][0]) ? d[0][0][0].toLowerCase().trim() : '';
           } catch (e) {}
