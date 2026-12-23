@@ -211,12 +211,19 @@
         <option value="200">Mod Test: 200 cuvinte random</option>
       </select>
       <button class="btn-shuffle" onclick="shuffleQueue()">🔀 Amestecă</button>
+        <style>
+      #btnHardOnly { background:#dc2626 !important; color:#fff !important; }
+      #btnHard2Only { background:#2563eb !important; color:#fff !important; }
+      #btnFavOnly { background:#eab308 !important; color:#fff !important; }
+      #btnHardOnly.active, #btnHard2Only.active, #btnFavOnly.active { background:#16a34a !important; color:#fff !important; box-shadow:0 0 0 2px #14532d; }
+    </style>
     <div style="display:flex;gap:4px;width:100%;align-items:stretch;">
-      <button id="btnHardOnly" class="btn-hard" style="flex:1;padding:10px 4px;font-size:12px;white-space:nowrap;" onclick="toggleHardMode(1)">🎯 Greșite (0)</button>
-      <button id="btnHard2Only" class="btn-hard" style="flex:1;padding:10px 4px;font-size:12px;white-space:nowrap;" onclick="toggleHardMode(2)">🔥 ≥2x (0)</button>
-      <button onclick="resetPermHard2()" title="Golește lista ≥2x" style="padding:10px 8px;border:none;border-radius:10px;background:#fff3e0;color:#e65100;font-weight:bold;cursor:pointer;">↺</button>
-      <button id="btnFavOnly" class="btn-fav-mode" style="flex:1;padding:10px 4px;font-size:12px;white-space:nowrap;" onclick="toggleFavMode()">⭐ Favorite (0)</button>
+      <button id="btnHardOnly" class="btn-hard" style="flex:1;padding:10px 4px;font-size:12px;white-space:nowrap;border:none;border-radius:10px;font-weight:bold;" onclick="toggleHardMode(1)">🎯 Greșite (0)</button>
+      <button id="btnHard2Only" class="btn-hard" style="flex:1;padding:10px 4px;font-size:12px;white-space:nowrap;border:none;border-radius:10px;font-weight:bold;" onclick="toggleHardMode(2)">🔥 ≥2x (0)</button>
+      <button onclick="resetPermHard2()" title="Golește lista ≥2x" style="padding:10px 8px;border:none;border-radius:10px;background:#dbeafe;color:#1d4ed8;font-weight:bold;cursor:pointer;">↺</button>
+      <button id="btnFavOnly" class="btn-fav-mode" style="flex:1;padding:10px 4px;font-size:12px;white-space:nowrap;border:none;border-radius:10px;font-weight:bold;" onclick="toggleFavMode()">⭐ Favorite (0)</button>
     </div>
+
 
     </div>
     <button onclick="openAllWordsModal()" style="width:100%;margin-top:8px;padding:11px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">📋 Toată lista de cuvinte</button>
@@ -259,11 +266,11 @@
       <div id="fileStatusMsg" style="font-size:13px; color:var(--primary); font-weight:600;"></div>
       <button class="btn-green" onclick="exportTxtFile()">⬇ Descarcă lista (.txt)</button>
       <button class="btn-gold" onclick="exportFavoritesTxtFile()">⭐ Descarcă Favorite (.txt)</button>
-      <button class="btn-danger-full" onclick="clearAllDatabase()">🗑 Șterge toată baza de cuvinte</button>
-    <button class="btn-purple" onclick="exportHard2xWords()">🔥 Exportă Lista ≥2x (.txt)</button>
+      <button style="background:#dc2626;color:#fff;" class="btn-danger-full"" onclick="clearAllDatabase()">🗑 Șterge toată baza de cuvinte</button>
+    <button class="btn-primary" onclick="exportHard2xWords()">🔥 Exportă Lista ≥2x (.txt)</button>
     <button class="btn-purple" onclick="exportCleanWithoutFavAnd2x()">🧹 Exportă Curat (Fără Fav și ≥2x)</button>
     <button class="btn-green" onclick="exportFullProgressBackup()">💾 Salvează Tot Progresul (.json)</button>
-    <button class="btn-gold" onclick="document.getElementById('fullBackupInput').click()">📂 Încarcă Tot Progresul (.json)</button>
+    <button class="btn-green" onclick="document.getElementById('fullBackupInput').click()">📂 Încarcă Tot Progresul (.json)</button>
     <input type="file" id="fullBackupInput" accept=".json,application/json" style="display:none" onchange="importFullProgressBackup(this)">
 
       
@@ -2494,15 +2501,23 @@ async function processBulkText() {
       const btnPlay = document.createElement('button'); btnPlay.id = 'btnAutoPlayTop'; btnPlay.type = 'button'; btnPlay.textContent = '▶';
       btnPlay.style.cssText = 'background:#2563eb;color:#fff;border:none;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer;';
       const btnSpeed = document.createElement('button'); btnSpeed.id = 'btnAutoSpeedTop'; btnSpeed.type = 'button'; btnSpeed.textContent = '1x';
-    btnSpeed.style.cssText = 'background:#334155;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:bold;font-size:12px;cursor:pointer;';
-    const statsBtnEl = Array.from(topAct.querySelectorAll('button')).find(b => b.textContent.includes('Stats'));
-    if (statsBtnEl) {
-      statsBtnEl.insertAdjacentElement('afterend', btnSpeed);
-      btnSpeed.insertAdjacentElement('afterend', btnPlay);
+        btnSpeed.style.cssText = 'background:#334155;color:#fff;border:none;border-radius:8px;padding:6px 8px;font-weight:bold;font-size:12px;cursor:pointer;width:100%;';
+    btnPlay.style.cssText = 'background:#2563eb;color:#fff;border:none;border-radius:8px;padding:6px 8px;font-weight:bold;font-size:13px;cursor:pointer;width:100%;';
+    const allTopBtns = Array.from(topAct.querySelectorAll('button'));
+    const bAuto = allTopBtns.find(b => b.textContent.includes('Auto'));
+    const bStats = allTopBtns.find(b => b.textContent.includes('Stats'));
+    const bReset = allTopBtns.find(b => b.textContent.includes('Resetează'));
+    const bPhon = allTopBtns.find(b => b.textContent.includes('Fonetică'));
+    if (bAuto && bStats && bReset && bPhon) {
+      topAct.style.cssText = 'display:grid;grid-template-columns:repeat(3, auto);gap:5px;align-items:stretch;';
+      [bAuto, bStats, bReset, bPhon].forEach(b => { b.style.width = '100%'; b.style.margin = '0'; });
+      topAct.innerHTML = '';
+      topAct.append(bAuto, bStats, btnSpeed, bReset, bPhon, btnPlay);
     } else {
-      topAct.insertBefore(btnSpeed, topAct.children[1]);
-      topAct.insertBefore(btnPlay, topAct.children[2]);
+      topAct.append(btnSpeed, btnPlay);
     }
+  }
+
 
 
       btnSpeed.onclick = () => {
@@ -2626,14 +2641,18 @@ async function processBulkText() {
     } catch (e) {
       rebuildQueue();
     }
-    // ==================== 10. ADAUGARE FILTRE GREȘITE & ≥2X ÎN LISTA ORIGINALĂ ====================
+    // ==================== 10. CULORI PERSONALIZATE & FILTRE GREȘITE / ≥2X ÎN LISTA ORIGINALĂ ====================
     const _origOpenAllWords = window.openAllWordsModal;
     window.openAllWordsModal = function() {
       if (typeof _origOpenAllWords === 'function') _origOpenAllWords();
       setTimeout(() => {
         const modal = document.querySelector('.modal-backdrop[style*="flex"], #allWordsModal');
         if (!modal) return;
-        const favBtn = Array.from(modal.querySelectorAll('button')).find(b => b.textContent.includes('Favorite'));
+        const allBtns = Array.from(modal.querySelectorAll('button'));
+        const allTab = allBtns.find(b => b.textContent.trim().startsWith('Toate'));
+        const favBtn = allBtns.find(b => b.textContent.includes('Favorite'));
+        const sortAscBtn = allBtns.find(b => b.textContent.includes('Primul'));
+        const sortDescBtn = allBtns.find(b => b.textContent.includes('Ultimul'));
         if (!favBtn || modal.querySelector('#injectedHardTabs')) return;
 
         const row = document.createElement('div');
@@ -2645,27 +2664,52 @@ async function processBulkText() {
 
         const b1 = document.createElement('button');
         b1.textContent = `🎯 Greșite (${cnt1})`;
-        b1.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#fff7ed;color:#c2410c;font-weight:bold;font-size:13px;cursor:pointer;';
+        b1.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:bold;font-size:13px;cursor:pointer;';
 
         const b2 = document.createElement('button');
         b2.textContent = `🔥 ≥2x (${cnt2})`;
-        b2.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#fef2f2;color:#b91c1c;font-weight:bold;font-size:13px;cursor:pointer;';
+        b2.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:bold;font-size:13px;cursor:pointer;';
 
-        let activeFilter = 0; // 0 = off, 1 = gresite, 2 = >=2x
+        let activeMode = 'all'; // 'all' | 'fav' | 'h1' | 'h2'
+        let activeSort = 'asc'; // 'asc' | 'desc'
+
+        const refreshModalColors = () => {
+          if (allTab) {
+            allTab.style.setProperty('background', activeMode === 'all' ? '#16a34a' : '#e2e8f0', 'important');
+            allTab.style.setProperty('color', activeMode === 'all' ? '#fff' : '#1e293b', 'important');
+          }
+          if (favBtn) {
+            favBtn.style.setProperty('background', activeMode === 'fav' ? '#16a34a' : '#eab308', 'important');
+            favBtn.style.setProperty('color', '#fff', 'important');
+          }
+          b1.style.setProperty('background', activeMode === 'h1' ? '#16a34a' : '#dc2626', 'important');
+          b1.style.setProperty('color', '#fff', 'important');
+          b2.style.setProperty('background', activeMode === 'h2' ? '#16a34a' : '#2563eb', 'important');
+          b2.style.setProperty('color', '#fff', 'important');
+
+          if (sortAscBtn) {
+            sortAscBtn.style.setProperty('background', activeSort === 'asc' ? '#16a34a' : '#e2e8f0', 'important');
+            sortAscBtn.style.setProperty('color', activeSort === 'asc' ? '#fff' : '#1e293b', 'important');
+            sortAscBtn.style.setProperty('border', 'none', 'important');
+          }
+          if (sortDescBtn) {
+            sortDescBtn.style.setProperty('background', activeSort === 'desc' ? '#16a34a' : '#e2e8f0', 'important');
+            sortDescBtn.style.setProperty('color', activeSort === 'desc' ? '#fff' : '#1e293b', 'important');
+            sortDescBtn.style.setProperty('border', 'none', 'important');
+          }
+        };
+
         const applyHardFilterInOriginalList = (lvl) => {
-          activeFilter = (activeFilter === lvl) ? 0 : lvl;
-          b1.style.background = activeFilter === 1 ? '#f97316' : '#fff7ed';
-          b1.style.color = activeFilter === 1 ? '#fff' : '#c2410c';
-          b2.style.background = activeFilter === 2 ? '#dc2626' : '#fef2f2';
-          b2.style.color = activeFilter === 2 ? '#fff' : '#b91c1c';
+          const nextMode = (lvl === 1) ? (activeMode === 'h1' ? 'all' : 'h1') : (activeMode === 'h2' ? 'all' : 'h2');
+          activeMode = nextMode;
+          refreshModalColors();
 
-          const allowedSet = activeFilter === 0 ? null : new Set(
-            cards.filter(c => activeFilter === 1 ? (c.wrongCount || 0) >= 1 : Boolean(c.hardPerm)).map(c => String(c.en || '').trim().toLowerCase())
+          const allowedSet = activeMode === 'all' ? null : new Set(
+            cards.filter(c => activeMode === 'h1' ? (c.wrongCount || 0) >= 1 : Boolean(c.hardPerm)).map(c => String(c.en || '').trim().toLowerCase())
           );
 
           const listContainer = modal.querySelector('#allWordsList, [style*="overflow-y"]');
           const allDivs = listContainer ? Array.from(listContainer.children) : [];
-
           allDivs.forEach(el => {
             const strong = el.querySelector('strong, b');
             const star = Array.from(el.querySelectorAll('button')).find(btn => btn.textContent.includes('☆') || btn.textContent.includes('⭐'));
@@ -2679,12 +2723,17 @@ async function processBulkText() {
           });
         };
 
+        if (allTab) allTab.addEventListener('click', () => { activeMode = 'all'; setTimeout(refreshModalColors, 10); });
+        if (favBtn) favBtn.addEventListener('click', () => { activeMode = 'fav'; setTimeout(refreshModalColors, 10); });
+        if (sortAscBtn) sortAscBtn.addEventListener('click', () => { activeSort = 'asc'; setTimeout(refreshModalColors, 10); });
+        if (sortDescBtn) sortDescBtn.addEventListener('click', () => { activeSort = 'desc'; setTimeout(refreshModalColors, 10); });
         b1.onclick = () => applyHardFilterInOriginalList(1);
         b2.onclick = () => applyHardFilterInOriginalList(2);
 
         row.appendChild(b1);
         row.appendChild(b2);
         if (favBtn.parentElement) favBtn.parentElement.insertAdjacentElement('afterend', row);
+        refreshModalColors();
       }, 60);
     };
 
@@ -2695,6 +2744,8 @@ async function processBulkText() {
 </script>
 </body>
 </html>
+
+        
 
 
 
