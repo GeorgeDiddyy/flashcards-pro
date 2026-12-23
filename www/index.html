@@ -857,6 +857,8 @@ apple - măr"></textarea>
     document.getElementById('sessionErr').textContent = sessionErr;
     isFlipped = false;
     renderCurrentCard();
+        saveCurrentListProgress();
+    
     if (autoAudio && queue.length > 0) {
       speakCurrent();
     }
@@ -947,47 +949,114 @@ apple - măr"></textarea>
     renderCurrentCard();
   }
 
+  const LIST_PROGRESS_KEY = 'fc_list_progress_v4';
+
+  function getActiveListKey() {
+    if (favOnlyMode) return 'fav';
+    if (hardMinErrors === 1) return 'hard1';
+    if (hardMinErrors === 2) return 'hard2';
+    const m = (document.getElementById('modeSelect') || {}).value || 'all';
+    return m === 'all' ? 'main' : ('test_' + m);
+  }
+
+  function saveCurrentListProgress() {
+    try {
+      const key = getActiveListKey();
+      if (key.startsWith('test_')) return;
+      const all = JSON.parse(localStorage.getItem(LIST_PROGRESS_KEY) || '{}') || {};
+      all[key] = queue.map(c => c.id);
+      localStorage.setItem(LIST_PROGRESS_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  function loadSavedListProgress(key) {
+    try {
+      if (!key || key.startsWith('test_')) return false;
+      const all = JSON.parse(localStorage.getItem(LIST_PROGRESS_KEY) || '{}') || {};
+      const savedIds = all[key];
+      if (!Array.isArray(savedIds) || !savedIds.length) return false;
+      const pool = getFilteredPool();
+      if (!pool.length) return false;
+      const byId = new Map(pool.map(c => [c.id, c]));
+      const restored = [];
+      savedIds.forEach(id => {
+        if (byId.has(id)) { restored.push(byId.get(id)); byId.delete(id); }
+      });
+      if (!restored.length) return false;
+      byId.forEach(c => restored.push(c));
+      queue = restored;
+      historyStack = [];
+      updateUndoButton();
+      isFlipped = false;
+      renderCurrentCard();
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function switchListWithMemory(changeFn) {
+    saveCurrentListProgress();
+    changeFn();
+    const newKey = getActiveListKey();
+    if (!loadSavedListProgress(newKey)) {
+      rebuildQueue();
+    }
+    saveCurrentListProgress();
+  }
+
   function changeMode() {
-    rebuildQueue();
+    switchListWithMemory(() => {});
   }
 
   function updateHardCount() {
     const cnt1 = cards.filter(c => (c.wrongCount || 0) >= 1).length;
-      const cnt2 = cards.filter(c => Boolean(c.hardPerm)).length;
-
+    const cnt2 = cards.filter(c => Boolean(c.hardPerm)).length;
     const cntFav = cards.filter(c => c.fav).length;
     document.getElementById('btnHardOnly').textContent = `🎯 Greșite (${cnt1})`;
     document.getElementById('btnHard2Only').textContent = `🔥 ≥2x (${cnt2})`;
     const favModeBtn = document.getElementById('btnFavOnly');
     if (favModeBtn) favModeBtn.textContent = `⭐ Favorite (${cntFav})`;
   }
-    function resetPermHard2() {
-      const cnt = cards.filter(c => Boolean(c.hardPerm)).length;
-      if (!cnt) { alert('Lista permanentă ≥2x este deja goală.'); return; }
-      if (confirm(`Golești lista permanentă ≥2x (${cnt} cuvinte)?`)) {
-        cards.forEach(c => { c.hardPerm = false; });
-        saveDatabase();
-        if (hardMinErrors === 2) rebuildQueue();
-      }
+
+  function resetPermHard2() {
+    const cnt = cards.filter(c => Boolean(c.hardPerm)).length;
+    if (!cnt) { alert('Lista permanentă ≥2x este deja goală.'); return; }
+    if (confirm(`Golești lista permanentă ≥2x (${cnt} cuvinte)?`)) {
+      cards.forEach(c => { c.hardPerm = false; });
+      saveDatabase();
+      if (hardMinErrors === 2) rebuildQueue();
     }
-  
+  }
+
   function toggleHardMode(minLevel) {
-    if (hardMinErrors === minLevel) {
-      hardMinErrors = 0;
-    } else {
-      hardMinErrors = minLevel;
-    }
-    document.getElementById('btnHardOnly').classList.toggle('active', hardMinErrors === 1);
-    document.getElementById('btnHard2Only').classList.toggle('active', hardMinErrors === 2);
-    rebuildQueue();
+    switchListWithMemory(() => {
+      if (hardMinErrors === minLevel) {
+        hardMinErrors = 0;
+      } else {
+        hardMinErrors = minLevel;
+        if (favOnlyMode) {
+          favOnlyMode = false;
+          const fBtn = document.getElementById('btnFavOnly');
+          if (fBtn) fBtn.classList.remove('active');
+        }
+      }
+      document.getElementById('btnHardOnly').classList.toggle('active', hardMinErrors === 1);
+      document.getElementById('btnHard2Only').classList.toggle('active', hardMinErrors === 2);
+    });
   }
 
   function toggleFavMode() {
-    favOnlyMode = !favOnlyMode;
-    const btn = document.getElementById('btnFavOnly');
-    if (btn) btn.classList.toggle('active', favOnlyMode);
-    rebuildQueue();
+    switchListWithMemory(() => {
+      favOnlyMode = !favOnlyMode;
+      if (favOnlyMode && hardMinErrors !== 0) {
+        hardMinErrors = 0;
+        document.getElementById('btnHardOnly').classList.remove('active');
+        document.getElementById('btnHard2Only').classList.remove('active');
+      }
+      const btn = document.getElementById('btnFavOnly');
+      if (btn) btn.classList.toggle('active', favOnlyMode);
+    });
   }
+
   async function myMemoryFallback(word, pair) {
     try {
       const mmUrl = 'https://' + 'api.mymemory.translated.net/get?q=' + encodeURIComponent(word) + '&langpair=' + pair;
