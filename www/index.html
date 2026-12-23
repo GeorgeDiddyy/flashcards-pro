@@ -2617,218 +2617,64 @@ async function processBulkText() {
     } catch (e) {
       rebuildQueue();
     }
-    // ==================== 10. FILTRE COMPLETE ÎN „TOATĂ LISTA” (CU EDITARE ✏️, ȘTERGERE ✕ & EXPORT .TXT) ====================
+    // ==================== 10. ADAUGARE FILTRE GREȘITE & ≥2X ÎN LISTA ORIGINALĂ ====================
+    const _origOpenAllWords = window.openAllWordsModal;
     window.openAllWordsModal = function() {
-      let existing = document.getElementById('allWordsModalCustom');
-      if (existing) existing.remove();
+      if (typeof _origOpenAllWords === 'function') _origOpenAllWords();
+      setTimeout(() => {
+        const modal = document.querySelector('.modal-backdrop[style*="flex"], #allWordsModal');
+        if (!modal) return;
+        const favBtn = Array.from(modal.querySelectorAll('button')).find(b => b.textContent.includes('Favorite'));
+        if (!favBtn || modal.querySelector('#injectedHardTabs')) return;
 
-      const backdrop = document.createElement('div');
-      backdrop.id = 'allWordsModalCustom';
-      backdrop.className = 'modal-backdrop';
-      backdrop.style.display = 'flex';
-      backdrop.onclick = e => { if (e.target === backdrop) backdrop.remove(); };
+        const row = document.createElement('div');
+        row.id = 'injectedHardTabs';
+        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;width:100%;';
 
-      let filterType = 'all';
-      let sortOrder = 'asc';
-      let searchTerm = '';
+        const cnt1 = cards.filter(c => (c.wrongCount || 0) >= 1).length;
+        const cnt2 = cards.filter(c => Boolean(c.hardPerm)).length;
 
-      const cardBox = document.createElement('div');
-      cardBox.className = 'modal-card';
-      cardBox.style.cssText = 'max-width:460px;width:94%;max-height:86vh;display:flex;flex-direction:column;gap:8px;padding:14px;';
+        const b1 = document.createElement('button');
+        b1.textContent = `🎯 Greșite (${cnt1})`;
+        b1.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#fff7ed;color:#c2410c;font-weight:bold;font-size:13px;cursor:pointer;';
 
-      cardBox.innerHTML = `
-        <div class="modal-header" style="margin-bottom:0;display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <h3 id="awTitle" style="margin:0;font-size:16px;">📋 Toată lista (${cards.length})</h3>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <button id="awExportTxt" style="padding:6px 10px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:bold;font-size:12px;cursor:pointer;">⬇ .txt</button>
-            <button class="modal-close" id="awCloseBtn">✕</button>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button id="awTabAll" style="padding:9px 6px;border:none;border-radius:10px;font-weight:bold;font-size:13px;cursor:pointer;">Toate</button>
-          <button id="awTabFav" style="padding:9px 6px;border:none;border-radius:10px;font-weight:bold;font-size:13px;cursor:pointer;">⭐ Favorite</button>
-          <button id="awTabHard1" style="padding:9px 6px;border:none;border-radius:10px;font-weight:bold;font-size:13px;cursor:pointer;">🎯 Greșite</button>
-          <button id="awTabHard2" style="padding:9px 6px;border:none;border-radius:10px;font-weight:bold;font-size:13px;cursor:pointer;">🔥 ≥2x</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button id="awSortAsc" style="padding:8px 6px;border-radius:10px;font-weight:bold;font-size:12px;cursor:pointer;">⬆️ Primul (#1)</button>
-          <button id="awSortDesc" style="padding:8px 6px;border-radius:10px;font-weight:bold;font-size:12px;cursor:pointer;">⬇️ Ultimul (Cele mai noi)</button>
-        </div>
-        <input type="text" id="awSearch" placeholder="Caută în listă..." style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;">
-        <div id="awList" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:6px;padding-right:2px;"></div>
-      `;
+        const b2 = document.createElement('button');
+        b2.textContent = `🔥 ≥2x (${cnt2})`;
+        b2.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#fef2f2;color:#b91c1c;font-weight:bold;font-size:13px;cursor:pointer;';
 
-      backdrop.appendChild(cardBox);
-      document.body.appendChild(backdrop);
+        let activeFilter = 0; // 0 = off, 1 = gresite, 2 = >=2x
+        const applyHardFilterInOriginalList = (lvl) => {
+          activeFilter = (activeFilter === lvl) ? 0 : lvl;
+          b1.style.background = activeFilter === 1 ? '#f97316' : '#fff7ed';
+          b1.style.color = activeFilter === 1 ? '#fff' : '#c2410c';
+          b2.style.background = activeFilter === 2 ? '#dc2626' : '#fef2f2';
+          b2.style.color = activeFilter === 2 ? '#fff' : '#b91c1c';
 
-      cardBox.querySelector('#awCloseBtn').onclick = () => backdrop.remove();
-      const searchIn = cardBox.querySelector('#awSearch');
-      searchIn.oninput = () => { searchTerm = searchIn.value.trim().toLowerCase(); renderList(); };
-
-      const tabAll = cardBox.querySelector('#awTabAll');
-      const tabFav = cardBox.querySelector('#awTabFav');
-      const tabH1 = cardBox.querySelector('#awTabHard1');
-      const tabH2 = cardBox.querySelector('#awTabHard2');
-      const sortAscBtn = cardBox.querySelector('#awSortAsc');
-      const sortDescBtn = cardBox.querySelector('#awSortDesc');
-
-      tabAll.onclick = () => { filterType = 'all'; renderList(); };
-      tabFav.onclick = () => { filterType = 'fav'; renderList(); };
-      tabH1.onclick = () => { filterType = 'hard1'; renderList(); };
-      tabH2.onclick = () => { filterType = 'hard2'; renderList(); };
-      sortAscBtn.onclick = () => { sortOrder = 'asc'; renderList(); };
-      sortDescBtn.onclick = () => { sortOrder = 'desc'; renderList(); };
-
-      function getCurrentItems() {
-        let items = cards.map((c, idx) => ({ c, idx: idx + 1 }));
-        if (filterType === 'fav') items = items.filter(x => x.c.fav);
-        else if (filterType === 'hard1') items = items.filter(x => (x.c.wrongCount || 0) >= 1);
-        else if (filterType === 'hard2') items = items.filter(x => Boolean(x.c.hardPerm));
-
-        if (searchTerm) {
-          items = items.filter(x =>
-            String(x.c.en || '').toLowerCase().includes(searchTerm) ||
-            String(x.c.ro || '').toLowerCase().includes(searchTerm)
+          const allowedSet = activeFilter === 0 ? null : new Set(
+            cards.filter(c => activeFilter === 1 ? (c.wrongCount || 0) >= 1 : Boolean(c.hardPerm)).map(c => String(c.en || '').trim().toLowerCase())
           );
-        }
-        if (sortOrder === 'desc') items.reverse();
-        return items;
-      }
 
-      cardBox.querySelector('#awExportTxt').onclick = () => {
-        const items = getCurrentItems();
-        if (!items.length) return;
-        const txt = items.map(({ c }) => `${c.en} - ${c.ro}`).join('\n');
-        const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `flashcards_${filterType}.txt`;
-        a.click();
-      };
-      function renderList() {
-        const cntFav = cards.filter(c => c.fav).length;
-        const cntH1 = cards.filter(c => (c.wrongCount || 0) >= 1).length;
-        const cntH2 = cards.filter(c => Boolean(c.hardPerm)).length;
-
-        tabAll.textContent = `Toate (${cards.length})`;
-        tabFav.textContent = `⭐ Favorite (${cntFav})`;
-        tabH1.textContent = `🎯 Greșite (${cntH1})`;
-        tabH2.textContent = `🔥 ≥2x (${cntH2})`;
-
-        const styleTab = (btn, active, bg) => {
-          btn.style.background = active ? bg : '#f1f5f9';
-          btn.style.color = active ? '#fff' : '#334155';
+          const allDivs = Array.from(modal.querySelectorAll('div'));
+          allDivs.forEach(el => {
+            const strong = el.querySelector('strong, b');
+            const star = Array.from(el.querySelectorAll('button')).find(btn => btn.textContent.includes('☆') || btn.textContent.includes('⭐'));
+            if (!star) return;
+            if (!allowedSet) {
+              el.style.display = '';
+              return;
+            }
+            const txt = (strong ? strong.textContent : el.textContent).replace(/^\d+\.\s*/, '').split('/')[0].trim().toLowerCase();
+            el.style.display = allowedSet.has(txt) ? '' : 'none';
+          });
         };
-        styleTab(tabAll, filterType === 'all', '#2563eb');
-        styleTab(tabFav, filterType === 'fav', '#eab308');
-        styleTab(tabH1, filterType === 'hard1', '#f97316');
-        styleTab(tabH2, filterType === 'hard2', '#ea580c');
 
-        sortAscBtn.style.background = sortOrder === 'asc' ? '#e0f2fe' : '#f8fafc';
-        sortAscBtn.style.border = sortOrder === 'asc' ? '1.5px solid #0284c7' : '1px solid #cbd5e1';
-        sortDescBtn.style.background = sortOrder === 'desc' ? '#fff7ed' : '#f8fafc';
-        sortDescBtn.style.border = sortOrder === 'desc' ? '1.5px solid #f97316' : '1px solid #cbd5e1';
+        b1.onclick = () => applyHardFilterInOriginalList(1);
+        b2.onclick = () => applyHardFilterInOriginalList(2);
 
-        const items = getCurrentItems();
-        cardBox.querySelector('#awTitle').textContent = `📋 Toată lista (${items.length})`;
-
-        const listEl = cardBox.querySelector('#awList');
-        listEl.innerHTML = '';
-        const slice = items.slice(0, 300);
-        slice.forEach(({ c, idx }) => {
-          const row = document.createElement('div');
-          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;';
-
-          const info = document.createElement('div');
-          info.style.cssText = 'flex:1;min-width:0;cursor:pointer;';
-          const phonHtml = c.phon ? ` <span style="font-weight:normal;font-size:12px;color:#64748b;">${c.phon}</span>` : '';
-          info.innerHTML = `<div style="font-weight:bold;font-size:14px;color:#0f172a;">${idx}. ${c.en}${phonHtml}</div><div style="font-size:13px;color:#475569;overflow:hidden;text-overflow:ellipsis;">${c.ro}</div>`;
-          info.onclick = () => {
-            backdrop.remove();
-            if (filterType === 'fav' && !favOnlyMode) toggleFavMode();
-            else if (filterType === 'hard1' && hardMinErrors !== 1) toggleHardMode(1);
-            else if (filterType === 'hard2' && hardMinErrors !== 2) toggleHardMode(2);
-            else if (filterType === 'all' && (favOnlyMode || hardMinErrors !== 0)) {
-              if (favOnlyMode) toggleFavMode();
-              if (hardMinErrors !== 0) toggleHardMode(hardMinErrors);
-            }
-            const pool = getFilteredPool();
-            const posInPool = pool.findIndex(item => item.id === c.id);
-            if (posInPool >= 0) {
-              queue = pool.slice(posInPool);
-              isFlipped = false;
-              renderCurrentCard();
-              saveCurrentListProgress();
-            }
-          };
-
-          const btns = document.createElement('div');
-          btns.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;';
-
-          const favBtn = document.createElement('button');
-          favBtn.textContent = c.fav ? '⭐' : '☆';
-          favBtn.title = 'Favorite';
-          favBtn.style.cssText = 'border:none;background:#fef9c3;border-radius:8px;padding:6px 7px;font-size:14px;cursor:pointer;';
-          favBtn.onclick = e => {
-            e.stopPropagation();
-            c.fav = !c.fav;
-            saveDatabase();
-            updateHardCount();
-            renderList();
-          };
-
-          const spkBtn = document.createElement('button');
-          spkBtn.textContent = '🔊';
-          spkBtn.title = 'Ascultă';
-          spkBtn.style.cssText = 'border:none;background:#e0f2fe;border-radius:8px;padding:6px 7px;font-size:13px;cursor:pointer;';
-          spkBtn.onclick = e => { e.stopPropagation(); speakWord(c.en, 'en'); };
-
-          const editBtn = document.createElement('button');
-          editBtn.textContent = '✏️';
-          editBtn.title = 'Editează';
-          editBtn.style.cssText = 'border:none;background:#f1f5f9;border-radius:8px;padding:6px 7px;font-size:13px;cursor:pointer;';
-          editBtn.onclick = e => {
-            e.stopPropagation();
-            const newEn = prompt('Cuvânt (EN):', c.en || '');
-            if (newEn === null) return;
-            const newRo = prompt('Traducere (RO):', c.ro || '');
-            if (newRo === null) return;
-            const newPhon = prompt('Transcriere fonetică (opțional):', c.phon || '');
-            if (newEn.trim()) c.en = newEn.trim();
-            if (newRo.trim()) c.ro = newRo.trim();
-            if (newPhon !== null) c.phon = newPhon.trim();
-            saveDatabase();
-            renderCurrentCard();
-            renderList();
-          };
-
-          const delBtn = document.createElement('button');
-          delBtn.textContent = '✕';
-          delBtn.title = 'Șterge';
-          delBtn.style.cssText = 'border:none;background:#fee2e2;color:#dc2626;font-weight:bold;border-radius:8px;padding:6px 8px;font-size:13px;cursor:pointer;';
-          delBtn.onclick = e => {
-            e.stopPropagation();
-            if (!confirm(`Ștergi definitiv cuvântul „${c.en}”?`)) return;
-            const realIdx = cards.findIndex(item => item.id === c.id);
-            if (realIdx >= 0) cards.splice(realIdx, 1);
-            queue = queue.filter(item => item.id !== c.id);
-            saveDatabase();
-            updateHardCount();
-            renderCurrentCard();
-            renderList();
-          };
-
-          btns.appendChild(favBtn);
-          btns.appendChild(spkBtn);
-          btns.appendChild(editBtn);
-          btns.appendChild(delBtn);
-          row.appendChild(info);
-          row.appendChild(btns);
-          listEl.appendChild(row);
-        });
-      }
-
-      renderList();
+        row.appendChild(b1);
+        row.appendChild(b2);
+        if (favBtn.parentElement) favBtn.parentElement.insertAdjacentElement('afterend', row);
+      }, 60);
     };
 
     refreshTopStats();
@@ -2838,6 +2684,13 @@ async function processBulkText() {
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
 
 
 
