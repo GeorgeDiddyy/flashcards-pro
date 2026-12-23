@@ -2494,9 +2494,16 @@ async function processBulkText() {
       const btnPlay = document.createElement('button'); btnPlay.id = 'btnAutoPlayTop'; btnPlay.type = 'button'; btnPlay.textContent = '▶';
       btnPlay.style.cssText = 'background:#2563eb;color:#fff;border:none;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer;';
       const btnSpeed = document.createElement('button'); btnSpeed.id = 'btnAutoSpeedTop'; btnSpeed.type = 'button'; btnSpeed.textContent = '1x';
-      btnSpeed.style.cssText = 'background:#475569;color:#fff;border:none;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;';
-      topAct.insertBefore(btnPlay, topAct.children[2] || null);
-      topAct.insertBefore(btnSpeed, topAct.children[3] || null);
+    btnSpeed.style.cssText = 'background:#334155;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:bold;font-size:12px;cursor:pointer;';
+    const statsBtnEl = Array.from(topAct.querySelectorAll('button')).find(b => b.textContent.includes('Stats'));
+    if (statsBtnEl) {
+      statsBtnEl.insertAdjacentElement('afterend', btnSpeed);
+      btnSpeed.insertAdjacentElement('afterend', btnPlay);
+    } else {
+      topAct.insertBefore(btnSpeed, topAct.children[1]);
+      topAct.insertBefore(btnPlay, topAct.children[2]);
+    }
+
 
       btnSpeed.onclick = () => {
         speedIdx = (speedIdx + 1) % SPEEDS.length;
@@ -2549,6 +2556,8 @@ async function processBulkText() {
       _baseMark(knewIt);
       refreshTopStats();
       saveCurrentListProgress();
+            if (typeof updateHardCount === 'function') updateHardCount();
+      
     };
 
     const _baseUndo = window.undoLastAction;
