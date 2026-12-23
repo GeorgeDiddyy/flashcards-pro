@@ -2654,7 +2654,9 @@ async function processBulkText() {
             cards.filter(c => activeFilter === 1 ? (c.wrongCount || 0) >= 1 : Boolean(c.hardPerm)).map(c => String(c.en || '').trim().toLowerCase())
           );
 
-          const allDivs = Array.from(modal.querySelectorAll('div'));
+          const listContainer = modal.querySelector('#allWordsList, [style*="overflow-y"]');
+          const allDivs = listContainer ? Array.from(listContainer.children) : [];
+
           allDivs.forEach(el => {
             const strong = el.querySelector('strong, b');
             const star = Array.from(el.querySelectorAll('button')).find(btn => btn.textContent.includes('☆') || btn.textContent.includes('⭐'));
