@@ -2509,17 +2509,24 @@ async function processBulkText() {
     const bReset = allTopBtns.find(b => b.textContent.includes('Resetează'));
     const bPhon = allTopBtns.find(b => b.textContent.includes('Fonetică'));
     if (bAuto && bStats && bReset && bPhon) {
-      topAct.style.cssText = 'display:grid;grid-template-columns:repeat(3, auto);gap:5px;align-items:stretch;';
-      [bAuto, bStats, bReset, bPhon, btnSpeed, btnPlay].forEach(b => { b.style.width = '100%'; b.style.margin = '0'; });
-      topAct.appendChild(bAuto);
-      topAct.appendChild(bStats);
-      topAct.appendChild(btnSpeed);
-      topAct.appendChild(bReset);
-      topAct.appendChild(bPhon);
-      topAct.appendChild(btnPlay);
+      topAct.style.setProperty('display', 'flex', 'important');
+      topAct.style.setProperty('flex-wrap', 'nowrap', 'important');
+      topAct.style.setProperty('gap', '4px', 'important');
+      const mkCol = (topB, botB) => {
+        const col = document.createElement('div');
+        col.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+        [topB, botB].forEach(b => { b.style.width = '100%'; b.style.margin = '0'; b.style.padding = '5px 7px'; b.style.fontSize = '11px'; });
+        col.appendChild(topB);
+        col.appendChild(botB);
+        return col;
+      };
+      topAct.appendChild(mkCol(bAuto, bReset));
+      topAct.appendChild(mkCol(bStats, bPhon));
+      topAct.appendChild(mkCol(btnSpeed, btnPlay));
     } else {
       topAct.append(btnSpeed, btnPlay);
     }
+
 
   
 
