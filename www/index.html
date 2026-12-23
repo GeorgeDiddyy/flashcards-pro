@@ -2510,12 +2510,17 @@ async function processBulkText() {
     const bPhon = allTopBtns.find(b => b.textContent.includes('Fonetică'));
     if (bAuto && bStats && bReset && bPhon) {
       topAct.style.cssText = 'display:grid;grid-template-columns:repeat(3, auto);gap:5px;align-items:stretch;';
-      [bAuto, bStats, bReset, bPhon].forEach(b => { b.style.width = '100%'; b.style.margin = '0'; });
-      topAct.innerHTML = '';
-      topAct.append(bAuto, bStats, btnSpeed, bReset, bPhon, btnPlay);
+      [bAuto, bStats, bReset, bPhon, btnSpeed, btnPlay].forEach(b => { b.style.width = '100%'; b.style.margin = '0'; });
+      topAct.appendChild(bAuto);
+      topAct.appendChild(bStats);
+      topAct.appendChild(btnSpeed);
+      topAct.appendChild(bReset);
+      topAct.appendChild(bPhon);
+      topAct.appendChild(btnPlay);
     } else {
       topAct.append(btnSpeed, btnPlay);
     }
+
   
 
 
@@ -2670,8 +2675,8 @@ async function processBulkText() {
         b2.textContent = `🔥 ≥2x (${cnt2})`;
         b2.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:bold;font-size:13px;cursor:pointer;';
 
-        let activeMode = 'all'; // 'all' | 'fav' | 'h1' | 'h2'
-        let activeSort = 'asc'; // 'asc' | 'desc'
+        let activeMode = null; // 'all' | 'fav' | 'h1' | 'h2'
+        let activeSort = null; // 'asc' | 'desc'
 
         const refreshModalColors = () => {
           if (allTab) {
