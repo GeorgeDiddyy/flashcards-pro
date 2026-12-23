@@ -948,8 +948,7 @@ apple - măr"></textarea>
     isFlipped = false;
     renderCurrentCard();
   }
-
-  const LIST_PROGRESS_KEY = 'fc_list_progress_v4';
+  const POS_MEM_KEY = 'fc_pos_mem_v5';
 
   function getActiveListKey() {
     if (favOnlyMode) return 'fav';
@@ -959,32 +958,38 @@ apple - măr"></textarea>
     return m === 'all' ? 'main' : ('test_' + m);
   }
 
+  function readPosMem() {
+    try { return JSON.parse(localStorage.getItem(POS_MEM_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
   function saveCurrentListProgress() {
     try {
       const key = getActiveListKey();
       if (key.startsWith('test_')) return;
-      const all = JSON.parse(localStorage.getItem(LIST_PROGRESS_KEY) || '{}') || {};
-      all[key] = queue.map(c => c.id);
-      localStorage.setItem(LIST_PROGRESS_KEY, JSON.stringify(all));
+      const pool = getFilteredPool();
+      if (!pool.length) return;
+      const pos = Math.max(1, Math.min(pool.length, pool.length - queue.length + 1));
+      const mem = readPosMem();
+      mem[key] = pos;
+      mem.lastKey = key;
+      mem.fromLang = (document.getElementById('fromLang') || {}).value || 'en';
+      mem.toLang = (document.getElementById('toLang') || {}).value || 'ro';
+      mem.sessionOk = sessionOk;
+      mem.sessionErr = sessionErr;
+      localStorage.setItem(POS_MEM_KEY, JSON.stringify(mem));
     } catch (e) {}
   }
 
   function loadSavedListProgress(key) {
     try {
       if (!key || key.startsWith('test_')) return false;
-      const all = JSON.parse(localStorage.getItem(LIST_PROGRESS_KEY) || '{}') || {};
-      const savedIds = all[key];
-      if (!Array.isArray(savedIds) || !savedIds.length) return false;
+      const mem = readPosMem();
+      const savedPos = parseInt(mem[key], 10);
       const pool = getFilteredPool();
       if (!pool.length) return false;
-      const byId = new Map(pool.map(c => [c.id, c]));
-      const restored = [];
-      savedIds.forEach(id => {
-        if (byId.has(id)) { restored.push(byId.get(id)); byId.delete(id); }
-      });
-      if (!restored.length) return false;
-      byId.forEach(c => restored.push(c));
-      queue = restored;
+      const validPos = (!isNaN(savedPos) && savedPos >= 1 && savedPos <= pool.length) ? savedPos : 1;
+      queue = pool.slice(validPos - 1);
       historyStack = [];
       updateUndoButton();
       isFlipped = false;
@@ -1056,6 +1061,12 @@ apple - măr"></textarea>
       if (btn) btn.classList.toggle('active', favOnlyMode);
     });
   }
+
+  
+  
+  
+
+  
 
   async function myMemoryFallback(word, pair) {
     try {
@@ -2539,15 +2550,14 @@ async function processBulkText() {
       refreshTopStats();
       saveCurrentListProgress();
     };
-
     const _baseReset = window.resetSessionScore;
     window.resetSessionScore = function() {
       streak = 0; prevStreakStack = [];
       try {
         const key = getActiveListKey();
-        const all = JSON.parse(localStorage.getItem(LIST_PROGRESS_KEY) || '{}') || {};
-        delete all[key];
-        localStorage.setItem(LIST_PROGRESS_KEY, JSON.stringify(all));
+        const mem = readPosMem();
+        mem[key] = 1;
+        localStorage.setItem(POS_MEM_KEY, JSON.stringify(mem));
       } catch (e) {}
       _baseReset();
       rebuildQueue();
@@ -2575,14 +2585,36 @@ async function processBulkText() {
       };
     }
 
-    if (!loadSavedListProgress('main')) {
+    try {
+      const mem = readPosMem();
+      if (mem.fromLang) document.getElementById('fromLang').value = mem.fromLang;
+      if (mem.toLang) document.getElementById('toLang').value = mem.toLang;
+      if (typeof mem.sessionOk === 'number') { sessionOk = mem.sessionOk; document.getElementById('sessionOk').textContent = sessionOk; }
+      if (typeof mem.sessionErr === 'number') { sessionErr = mem.sessionErr; document.getElementById('sessionErr').textContent = sessionErr; }
+      if (mem.lastKey === 'fav') {
+        favOnlyMode = true;
+        const fBtn = document.getElementById('btnFavOnly');
+        if (fBtn) fBtn.classList.add('active');
+      } else if (mem.lastKey === 'hard1') {
+        hardMinErrors = 1;
+        document.getElementById('btnHardOnly').classList.add('active');
+      } else if (mem.lastKey === 'hard2') {
+        hardMinErrors = 2;
+        document.getElementById('btnHard2Only').classList.add('active');
+      }
+      const startKey = getActiveListKey();
+      if (!loadSavedListProgress(startKey)) {
+        rebuildQueue();
+      }
+    } catch (e) {
       rebuildQueue();
     }
+
     refreshTopStats();
     renderCurrentCard();
     document.addEventListener('visibilitychange', () => { if (document.hidden) saveCurrentListProgress(); });
-   
 
+    
 
 
 
