@@ -2437,32 +2437,78 @@ async function processBulkText() {
       if (document.getElementById('sessionStreak')) document.getElementById('sessionStreak').textContent = streak;
       if (document.getElementById('btnStreakRecordTop')) document.getElementById('btnStreakRecordTop').textContent = '🏆 ' + bestStreak;
     }
-    // ==================== 9. UN SINGUR WRAPPER CURAT PENTRU RENDER, MARK & SALVARE PROGRES ====================
-    const isNormalFullMode = () => !favOnlyMode && hardMinErrors === 0 && ((document.getElementById('modeSelect') || {}).value || 'all') === 'all';
+    // ==================== 9. SALVARE SEPARATĂ A POZIȚIEI PE CELE 4 LISTE (NORMAL, FAVORITE, GREȘITE, ≥2X) ====================
+    const LIST_PROGRESS_KEY = 'fc_list_progress_v3';
+
+    function getActiveListKey() {
+      if (favOnlyMode) return 'fav';
+      if (hardMinErrors === 1) return 'hard1';
+      if (hardMinErrors === 2) return 'hard2';
+      const m = (document.getElementById('modeSelect') || {}).value || 'all';
+      return m === 'all' ? 'main' : ('test_' + m);
+    }
+
+    function readAllListsProgress() {
+      try { return JSON.parse(localStorage.getItem(LIST_PROGRESS_KEY) || '{}') || {}; }
+      catch (e) { return {}; }
+    }
+
+    function saveCurrentListQueue(explicitKey) {
+      try {
+        const key = explicitKey || getActiveListKey();
+        if (key.startsWith('test_')) return;
+        const allProg = readAllListsProgress();
+        allProg[key] = queue.map(c => c.id);
+        localStorage.setItem(LIST_PROGRESS_KEY, JSON.stringify(allProg));
+      } catch (e) {}
+    }
+
+    function restoreListQueue(key) {
+      try {
+        if (!key || key.startsWith('test_')) return false;
+        const allProg = readAllListsProgress();
+        let savedIds = allProg[key];
+        if (!Array.isArray(savedIds) && key === 'main') {
+          savedIds = JSON.parse(localStorage.getItem('fc_main_progress_ids') || 'null');
+        }
+        if (!Array.isArray(savedIds) || !savedIds.length) return false;
+
+        const pool = getFilteredPool();
+        if (!pool.length) return false;
+        const byId = new Map(pool.map(c => [c.id, c]));
+        const restored = [];
+        savedIds.forEach(id => {
+          if (byId.has(id)) {
+            restored.push(byId.get(id));
+            byId.delete(id);
+          }
+        });
+        if (!restored.length) return false;
+        byId.forEach(c => restored.push(c));
+
+        queue.length = 0;
+        restored.forEach(c => queue.push(c));
+        historyStack = [];
+        updateUndoButton();
+        isFlipped = false;
+        renderCurrentCard();
+        return true;
+      } catch (e) { return false; }
+    }
 
     function saveSessionProgress() {
       try {
-        const qIds = queue.map(c => c.id);
-        if (isNormalFullMode() && qIds.length > 0) localStorage.setItem('fc_main_progress_ids', JSON.stringify(qIds));
+        const activeKey = getActiveListKey();
+        saveCurrentListQueue(activeKey);
         localStorage.setItem('fc_last_session_state_v2', JSON.stringify({
-          queueIds: qIds, sessionOk, sessionErr,
+          activeListKey: activeKey,
+          queueIds: queue.map(c => c.id),
+          sessionOk, sessionErr,
           fromLang: document.getElementById('fromLang').value,
           toLang: document.getElementById('toLang').value,
           mode: document.getElementById('modeSelect').value,
           favOnlyMode, hardMinErrors, speedIdx, currentStreak: streak
         }));
-      } catch (e) {}
-    }
-
-    function applySavedMainProgress() {
-      try {
-        if (!isNormalFullMode()) return;
-        const savedIds = JSON.parse(localStorage.getItem('fc_main_progress_ids') || 'null');
-        if (!Array.isArray(savedIds) || !savedIds.length) return;
-        const byId = new Map(queue.map(c => [c.id, c]));
-        const restored = [];
-        savedIds.forEach(id => { if (byId.has(id)) { restored.push(byId.get(id)); byId.delete(id); } });
-        if (restored.length) { queue.length = 0; restored.forEach(c => queue.push(c)); isFlipped = false; renderCurrentCard(); }
       } catch (e) {}
     }
 
@@ -2502,39 +2548,77 @@ async function processBulkText() {
     const _baseReset = window.resetSessionScore;
     window.resetSessionScore = function() {
       streak = 0; prevStreakStack = [];
-      localStorage.removeItem('fc_main_progress_ids');
+      const key = getActiveListKey();
+      const allProg = readAllListsProgress();
+      delete allProg[key];
+      localStorage.setItem(LIST_PROGRESS_KEY, JSON.stringify(allProg));
+      if (key === 'main') localStorage.removeItem('fc_main_progress_ids');
       _baseReset();
+      rebuildQueue();
       refreshTopStats();
       saveSessionProgress();
     };
 
     const _baseShuffle = window.shuffleQueue;
     window.shuffleQueue = function() {
-      localStorage.removeItem('fc_main_progress_ids');
       _baseShuffle();
       saveSessionProgress();
     };
 
     const _baseChangeMode = window.changeMode;
     window.changeMode = function() {
+      saveCurrentListQueue();
       _baseChangeMode();
-      if (isNormalFullMode()) applySavedMainProgress();
+      restoreListQueue(getActiveListKey());
       saveSessionProgress();
     };
 
     const _baseToggleHard = window.toggleHardMode;
     window.toggleHardMode = function(lvl) {
+      saveCurrentListQueue();
+      if (hardMinErrors !== lvl && favOnlyMode) {
+        favOnlyMode = false;
+        const fBtn = document.getElementById('btnFavOnly');
+        if (fBtn) fBtn.classList.remove('active');
+      }
       _baseToggleHard(lvl);
-      if (isNormalFullMode()) applySavedMainProgress();
+      restoreListQueue(getActiveListKey());
       saveSessionProgress();
     };
 
     const _baseToggleFav = window.toggleFavMode;
     window.toggleFavMode = function() {
+      saveCurrentListQueue();
+      if (!favOnlyMode && hardMinErrors !== 0) {
+        hardMinErrors = 0;
+        document.getElementById('btnHardOnly').classList.remove('active');
+        document.getElementById('btnHard2Only').classList.remove('active');
+      }
       _baseToggleFav();
-      if (isNormalFullMode()) applySavedMainProgress();
+      restoreListQueue(getActiveListKey());
       saveSessionProgress();
     };
+
+    if (counter) {
+      counter.onclick = e => {
+        e.stopPropagation();
+        const pool = getFilteredPool();
+        if (!pool.length) return;
+        const total = pool.length;
+        const curPos = Math.max(1, total - queue.length + 1);
+        const inp = prompt('Sari direct la cardul cu numărul (1 – ' + total + '):', String(curPos));
+        if (inp === null) return;
+        const num = parseInt(inp.trim(), 10);
+        if (isNaN(num) || num < 1 || num > total) { alert('Număr invalid (1 – ' + total + ').'); return; }
+        queue.length = 0;
+        pool.slice(num - 1).forEach(c => queue.push(c));
+        historyStack = [];
+        updateUndoButton();
+        isFlipped = false;
+        renderCurrentCard();
+        saveSessionProgress();
+      };
+    }
 
     try {
       const st = JSON.parse(localStorage.getItem('fc_last_session_state_v2') || 'null');
@@ -2550,11 +2634,11 @@ async function processBulkText() {
         if (typeof st.sessionOk === 'number') { sessionOk = st.sessionOk; document.getElementById('sessionOk').textContent = sessionOk; }
         if (typeof st.sessionErr === 'number') { sessionErr = st.sessionErr; document.getElementById('sessionErr').textContent = sessionErr; }
 
-        const tIds = isNormalFullMode() ? (JSON.parse(localStorage.getItem('fc_main_progress_ids') || 'null') || st.queueIds) : st.queueIds;
-        if (Array.isArray(tIds) && tIds.length) {
+        const activeKey = getActiveListKey();
+        if (!restoreListQueue(activeKey) && Array.isArray(st.queueIds) && st.queueIds.length) {
           const byId = new Map(queue.map(c => [c.id, c]));
           const rq = [];
-          tIds.forEach(id => { if (byId.has(id)) { rq.push(byId.get(id)); byId.delete(id); } });
+          st.queueIds.forEach(id => { if (byId.has(id)) { rq.push(byId.get(id)); byId.delete(id); } });
           if (rq.length) { queue.length = 0; rq.forEach(c => queue.push(c)); }
         }
       }
@@ -2563,6 +2647,7 @@ async function processBulkText() {
     refreshTopStats();
     renderCurrentCard();
     document.addEventListener('visibilitychange', () => { if (document.hidden) saveSessionProgress(); });
+
   })();
   </script>
 </body>
