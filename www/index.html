@@ -266,7 +266,7 @@
       <div id="fileStatusMsg" style="font-size:13px; color:var(--primary); font-weight:600;"></div>
       <button class="btn-green" onclick="exportTxtFile()">⬇ Descarcă lista (.txt)</button>
       <button class="btn-gold" onclick="exportFavoritesTxtFile()">⭐ Descarcă Favorite (.txt)</button>
-      <button style="background:#dc2626;color:#fff;" class="btn-danger-full"" onclick="clearAllDatabase()">🗑 Șterge toată baza de cuvinte</button>
+      <button style="background:#dc2626;color:#fff;" class="btn-danger-full" onclick="clearAllDatabase()">🗑 Șterge toată baza de cuvinte</button>
     <button class="btn-primary" onclick="exportHard2xWords()">🔥 Exportă Lista ≥2x (.txt)</button>
     <button class="btn-purple" onclick="exportCleanWithoutFavAnd2x()">🧹 Exportă Curat (Fără Fav și ≥2x)</button>
     <button class="btn-green" onclick="exportFullProgressBackup()">💾 Salvează Tot Progresul (.json)</button>
@@ -2653,37 +2653,92 @@ async function processBulkText() {
     } catch (e) {
       rebuildQueue();
     }
-    // ==================== 10. CULORI PERSONALIZATE & FILTRE GREȘITE / ≥2X ÎN LISTA ORIGINALĂ ====================
+    // ==================== 10. CURĂȚARE DUBLURI & CULORI STABILE ÎN „TOATĂ LISTA” ====================
+    (function deduplicateCardsClean() {
+      if (!Array.isArray(cards) || !cards.length) return;
+      const seen = new Map();
+      let changed = false;
+
+      const extractBaseEn = raw => {
+        let s = String(raw || '').trim();
+        s = s.replace(/\([^)]*\)/g, ' ').replace(/\/[^\/]*\//g, ' ');
+        s = s.replace(/\s+[^\x00-\x7F]+.*$/, '');
+        return s.replace(/\s+/g, ' ').trim();
+      };
+
+      const mergeRo = (r1, r2) => {
+        const map = new Map();
+        `${r1 || ''},${r2 || ''}`.split(/[,;/]+/).forEach(p => {
+          const clean = p.trim().replace(/\s+/g, ' ');
+          const k = normStr(clean);
+          if (!clean || !k) return;
+          if (!map.has(k)) map.set(k, clean);
+          else if (/[ăâîșțĂÂÎȘȚ]/.test(clean) && !/[ăâîșțĂÂÎȘȚ]/.test(map.get(k))) map.set(k, clean);
+        });
+        return Array.from(map.values()).join(' / ');
+      };
+
+      for (const c of cards) {
+        const cleanEn = extractBaseEn(c.en);
+        const key = normStr(cleanEn);
+        if (!key) continue;
+        if (cleanEn !== c.en) { c.en = cleanEn; changed = true; }
+
+        if (!seen.has(key)) {
+          c.ro = mergeRo(c.ro, '');
+          seen.set(key, c);
+        } else {
+          changed = true;
+          const prev = seen.get(key);
+          prev.ro = mergeRo(prev.ro, c.ro);
+          if (!prev.phon && c.phon) prev.phon = c.phon;
+          if (!prev.ex && c.ex) prev.ex = c.ex;
+          if (c.fav) prev.fav = true;
+          if (c.hardPerm) prev.hardPerm = true;
+          prev.wrongCount = Math.max(prev.wrongCount || 0, c.wrongCount || 0);
+        }
+      }
+
+      if (changed) {
+        cards.length = 0;
+        seen.forEach(v => cards.push(v));
+        saveDatabase();
+        const curKey = getActiveListKey();
+        if (!loadSavedListProgress(curKey)) rebuildQueue();
+      }
+    })();
+
     const _origOpenAllWords = window.openAllWordsModal;
     window.openAllWordsModal = function() {
       if (typeof _origOpenAllWords === 'function') _origOpenAllWords();
       setTimeout(() => {
-        const modal = document.querySelector('.modal-backdrop[style*="flex"], #allWordsModal');
+        const modal = document.getElementById('allWordsModal');
         if (!modal) return;
-        const allBtns = Array.from(modal.querySelectorAll('button'));
-        const allTab = allBtns.find(b => b.textContent.trim().startsWith('Toate'));
-        const favBtn = allBtns.find(b => b.textContent.includes('Favorite'));
-        const sortAscBtn = allBtns.find(b => b.textContent.includes('Primul'));
-        const sortDescBtn = allBtns.find(b => b.textContent.includes('Ultimul'));
+        const allTab = document.getElementById('btnModalAll');
+        const favBtn = document.getElementById('btnModalFav');
+        const sortAscBtn = document.getElementById('btnModalFirst');
+        const sortDescBtn = document.getElementById('btnModalLast');
         if (!favBtn || modal.querySelector('#injectedHardTabs')) return;
 
         const row = document.createElement('div');
         row.id = 'injectedHardTabs';
-        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;width:100%;';
+        row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;width:100%;';
 
         const cnt1 = cards.filter(c => (c.wrongCount || 0) >= 1).length;
         const cnt2 = cards.filter(c => Boolean(c.hardPerm)).length;
 
         const b1 = document.createElement('button');
+        b1.type = 'button';
         b1.textContent = `🎯 Greșite (${cnt1})`;
         b1.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:bold;font-size:13px;cursor:pointer;';
 
         const b2 = document.createElement('button');
+        b2.type = 'button';
         b2.textContent = `🔥 ≥2x (${cnt2})`;
         b2.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-weight:bold;font-size:13px;cursor:pointer;';
 
-        let activeMode = null; // 'all' | 'fav' | 'h1' | 'h2'
-        let activeSort = null; // 'asc' | 'desc'
+        let activeMode = null;
+        let activeSort = null;
 
         const refreshModalColors = () => {
           if (allTab) {
@@ -2703,44 +2758,49 @@ async function processBulkText() {
             sortAscBtn.style.setProperty('background', activeSort === 'asc' ? '#16a34a' : '#e2e8f0', 'important');
             sortAscBtn.style.setProperty('color', activeSort === 'asc' ? '#fff' : '#1e293b', 'important');
             sortAscBtn.style.setProperty('border', 'none', 'important');
+            sortAscBtn.style.setProperty('outline', 'none', 'important');
           }
           if (sortDescBtn) {
             sortDescBtn.style.setProperty('background', activeSort === 'desc' ? '#16a34a' : '#e2e8f0', 'important');
             sortDescBtn.style.setProperty('color', activeSort === 'desc' ? '#fff' : '#1e293b', 'important');
             sortDescBtn.style.setProperty('border', 'none', 'important');
+            sortDescBtn.style.setProperty('outline', 'none', 'important');
           }
         };
 
-        const applyHardFilterInOriginalList = (lvl) => {
-          const nextMode = (lvl === 1) ? (activeMode === 'h1' ? 'all' : 'h1') : (activeMode === 'h2' ? 'all' : 'h2');
-          activeMode = nextMode;
-          refreshModalColors();
+        const filterRows = () => {
+          const allowedSet = (activeMode === 'h1' || activeMode === 'h2') ? new Set(
+            cards.filter(c => activeMode === 'h1' ? (c.wrongCount || 0) >= 1 : Boolean(c.hardPerm)).map(c => normStr(c.en))
+          ) : null;
 
-          const allowedSet = activeMode === 'all' ? null : new Set(
-            cards.filter(c => activeMode === 'h1' ? (c.wrongCount || 0) >= 1 : Boolean(c.hardPerm)).map(c => String(c.en || '').trim().toLowerCase())
-          );
-
-          const listContainer = modal.querySelector('#allWordsList, [style*="overflow-y"]');
+          const listContainer = document.getElementById('allWordsContainer');
           const allDivs = listContainer ? Array.from(listContainer.children) : [];
           allDivs.forEach(el => {
-            const strong = el.querySelector('strong, b');
-            const star = Array.from(el.querySelectorAll('button')).find(btn => btn.textContent.includes('☆') || btn.textContent.includes('⭐'));
-            if (!star) return;
             if (!allowedSet) {
               el.style.display = '';
               return;
             }
-            const txt = (strong ? strong.textContent : el.textContent).replace(/^\d+\.\s*/, '').split('/')[0].trim().toLowerCase();
+            const strong = el.querySelector('strong');
+            const txt = normStr((strong ? strong.textContent : el.textContent).replace(/^\d+\.\s*/, ''));
             el.style.display = allowedSet.has(txt) ? '' : 'none';
           });
         };
 
-        if (allTab) allTab.addEventListener('click', () => { activeMode = 'all'; setTimeout(refreshModalColors, 10); });
-        if (favBtn) favBtn.addEventListener('click', () => { activeMode = 'fav'; setTimeout(refreshModalColors, 10); });
-        if (sortAscBtn) sortAscBtn.addEventListener('click', () => { activeSort = 'asc'; setTimeout(refreshModalColors, 10); });
-        if (sortDescBtn) sortDescBtn.addEventListener('click', () => { activeSort = 'desc'; setTimeout(refreshModalColors, 10); });
-        b1.onclick = () => applyHardFilterInOriginalList(1);
-        b2.onclick = () => applyHardFilterInOriginalList(2);
+        const applyHardFilter = (lvl) => {
+          activeMode = (lvl === 1) ? (activeMode === 'h1' ? null : 'h1') : (activeMode === 'h2' ? null : 'h2');
+          refreshModalColors();
+          filterRows();
+        };
+
+        if (allTab) allTab.addEventListener('click', () => { activeMode = 'all'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
+        if (favBtn) favBtn.addEventListener('click', () => { activeMode = 'fav'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
+        if (sortAscBtn) sortAscBtn.addEventListener('click', () => { activeSort = 'asc'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
+        if (sortDescBtn) sortDescBtn.addEventListener('click', () => { activeSort = 'desc'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
+        const searchInput = document.getElementById('allWordsFilter');
+        if (searchInput) searchInput.addEventListener('input', () => setTimeout(() => { refreshModalColors(); filterRows(); }, 30));
+
+        b1.onclick = () => applyHardFilter(1);
+        b2.onclick = () => applyHardFilter(2);
 
         row.appendChild(b1);
         row.appendChild(b2);
@@ -2756,6 +2816,8 @@ async function processBulkText() {
 </script>
 </body>
 </html>
+
+        
 
         
 
