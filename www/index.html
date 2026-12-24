@@ -1502,17 +1502,26 @@ async function processBulkText() {
     document.getElementById('editModal').style.display = 'flex';
   }
 
-  function saveEditedWord() {
+  async function saveEditedWord() {
     if (editingId === null) return;
     const card = cards.find(c => c.id === editingId);
     if (card) {
       const newEn = document.getElementById('editEnInput').value.trim();
-      const newPhon = document.getElementById('editPhonInput').value.trim();
-      const newRo = document.getElementById('editRoInput').value.trim();
-      if (newEn && newRo) {
+      let newPhon = document.getElementById('editPhonInput').value.trim();
+      let newRo = document.getElementById('editRoInput').value.trim();
+      if (newEn) {
+        if (!newRo) {
+          const item = await processLineItem(newEn, false);
+          if (item && item.ro) newRo = item.ro;
+          if (!newPhon && item && item.phon) newPhon = item.phon;
+        }
+        if (!newPhon) {
+          const fetchedPhon = await fetchPhoneticAPI(newEn);
+          if (fetchedPhon) newPhon = fetchedPhon;
+        }
         card.en = newEn;
         card.phon = newPhon;
-        card.ro = newRo;
+        if (newRo) card.ro = newRo;
         saveDatabase();
         handleSearch();
         renderCurrentCard();
@@ -1520,6 +1529,7 @@ async function processBulkText() {
     }
     closeModal('editModal');
   }
+
 
   function deleteCardById(id) {
     cards = cards.filter(c => c.id !== id);
@@ -2858,6 +2868,15 @@ async function processBulkText() {
         refreshModalColors();
       }, 60);
     };
+    // Optimizare viteză randare în „Toată lista” (0 lag pe 10.000+ cuvinte)
+    const perfStyle = document.createElement('style');
+    perfStyle.textContent = '#allWordsContainer > div { content-visibility: auto; contain-intrinsic-size: 64px; }';
+    document.head.appendChild(perfStyle);
+    const awFilterIn = document.getElementById('allWordsFilter');
+    if (awFilterIn && typeof renderAllWordsList === 'function') {
+      let awTimer = null;
+      awFilterIn.oninput = () => { clearTimeout(awTimer); awTimer = setTimeout(renderAllWordsList, 140); };
+    }
 
     refreshTopStats();
     renderCurrentCard();
