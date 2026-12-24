@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ro">
 <head>
+    <style id="antiFlashBootStyle">
+    body { opacity: 0 !important; transition: opacity 0.12s ease; }
+    body.fc-ready { opacity: 1 !important; }
+  </style>
+  <script>setTimeout(() => document.body && document.body.classList.add('fc-ready'), 350);</script>
+  
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Flashcards Pro v37</title>
@@ -3108,6 +3114,8 @@ async function processBulkText() {
 
     refreshTopStats();
     renderCurrentCard();
+        if (document.body) document.body.classList.add('fc-ready');
+    
     document.addEventListener('visibilitychange', () => { if (document.hidden) saveCurrentListProgress(); });
 })();
 </script>
