@@ -2955,9 +2955,8 @@ async function processBulkText() {
       shuffleBtn.parentElement.appendChild(loopLastTag);
     }
     updateLoopBtn();
-
     const handleFavLoopStep = (known, answeredCard, wasFromLoop) => {
-      if (!favLoopEnabled || favOnlyMode || hardOnlyLevel > 0) { updateLoopBtn(); return; }
+      if (!favLoopEnabled || favOnlyMode || hardMinErrors > 0) { updateLoopBtn(); return; }
       syncFavLoopQueue();
       if (!favLoopOrder.length) { updateLoopBtn(); return; }
 
@@ -2972,13 +2971,13 @@ async function processBulkText() {
         favLoopSteps++;
         if (favLoopSteps >= 7) {
           favLoopSteps = 0;
-          const upcomingIds = new Set(queue.slice(qIndex, qIndex + 10).map(c => c.id));
+          const upcomingIds = new Set(queue.slice(0, 10).map(c => c.id));
           const nextFavId = favLoopOrder.find(id => !upcomingIds.has(id));
           if (nextFavId) {
             const favCard = cards.find(c => c.id === nextFavId && c.fav);
             if (favCard) {
               activeLoopCardId = favCard.id;
-              queue.splice(Math.min(qIndex + 1, queue.length), 0, favCard);
+              queue.splice(Math.min(1, queue.length), 0, favCard);
             }
           }
         }
@@ -2987,36 +2986,17 @@ async function processBulkText() {
       updateLoopBtn();
     };
 
-    // Detectăm automat avansarea la următorul card (indiferent cum sunt legate butoanele ✓ / ✕)
-    // Urmărim garantat fiecare schimbare de cuvânt pe card prin MutationObserver
-    const getDisplayedWordKey = () => {
-      const el = document.querySelector('#cardWord, #frontWord, .word-main, .flashcard-word') || document.querySelector('#cardFront h2, #cardFront h1, #cardFront div');
-      return el ? el.textContent.trim() : '';
+    const _origMarkCardForLoop = window.markCard;
+    window.markCard = function(knewIt) {
+      const answeredCard = queue[0] || null;
+      const wasFromLoop = answeredCard && answeredCard.id === activeLoopCardId;
+      if (wasFromLoop) activeLoopCardId = null;
+      _origMarkCardForLoop(knewIt);
+      handleFavLoopStep(knewIt, answeredCard, wasFromLoop);
     };
-    let _obsLastWord = getDisplayedWordKey();
-    let _obsLastId = queue[qIndex] ? queue[qIndex].id : null;
-    let _obsLastWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
 
-    const cardBoxEl = document.getElementById('flashcard') || document.getElementById('cardFront') || document.body;
-    const cardChangeObserver = new MutationObserver(() => {
-      const currWord = getDisplayedWordKey();
-      const currCard = queue[qIndex] || null;
-      const currId = currCard ? currCard.id : null;
-      if ((currId && currId !== _obsLastId) || (currWord && currWord !== _obsLastWord)) {
-        const prevCard = _obsLastId ? cards.find(c => c.id === _obsLastId) : null;
-        if (prevCard && currCard && prevCard.id !== currCard.id) {
-          const isKnown = (prevCard.wrongCount || 0) <= _obsLastWrong;
-          const wasFromLoop = prevCard.id === activeLoopCardId;
-          if (wasFromLoop) activeLoopCardId = null;
-          handleFavLoopStep(isKnown, prevCard, wasFromLoop);
-        }
-        _obsLastId = queue[qIndex] ? queue[qIndex].id : null;
-        _obsLastWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
-        _obsLastWord = getDisplayedWordKey();
-      }
-    });
-    cardChangeObserver.observe(cardBoxEl, { childList: true, subtree: true, characterData: true });
 
+          
 
 
 
