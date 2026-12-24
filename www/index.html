@@ -1506,20 +1506,24 @@ async function processBulkText() {
     if (editingId === null) return;
     const card = cards.find(c => c.id === editingId);
     if (card) {
-      const newEn = document.getElementById('editEnInput').value.trim();
+      let newEn = document.getElementById('editEnInput').value.trim();
       let newPhon = document.getElementById('editPhonInput').value.trim();
       let newRo = document.getElementById('editRoInput').value.trim();
-      if (newEn) {
-        if (!newRo) {
+      if (newEn || newRo) {
+        if (!newRo && newEn) {
           const item = await processLineItem(newEn, false);
           if (item && item.ro) newRo = item.ro;
           if (!newPhon && item && item.phon) newPhon = item.phon;
+        } else if (!newEn && newRo) {
+          const item = await processLineItem(newRo, false);
+          if (item && item.en) newEn = item.en;
+          if (!newPhon && item && item.phon) newPhon = item.phon;
         }
-        if (!newPhon) {
+        if (newEn && !newPhon) {
           const fetchedPhon = await fetchPhoneticAPI(newEn);
           if (fetchedPhon) newPhon = fetchedPhon;
         }
-        card.en = newEn;
+        if (newEn) card.en = newEn;
         card.phon = newPhon;
         if (newRo) card.ro = newRo;
         saveDatabase();
@@ -1529,6 +1533,7 @@ async function processBulkText() {
     }
     closeModal('editModal');
   }
+
 
 
   function deleteCardById(id) {
