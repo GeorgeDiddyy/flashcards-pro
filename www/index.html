@@ -539,7 +539,8 @@ apple - măr"></textarea>
     const cleanEnKey = s => String(s || '').replace(/\([^)]*\)/g, ' ').replace(/\/.*$/, ' ').replace(/['ˈˌ].*$/, ' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
     const byEn = new Map();
     cards.forEach(c => { const k = cleanEnKey(c.en); if (k && !byEn.has(k)) byEn.set(k, c); });
-    const exAny = new Set(); cards.forEach(c => { exAny.add(normStr(c.en)); exAny.add(normStr(c.ro)); });
+        const exAny = new Set(); const ex = new Set(); cards.forEach(c => { exAny.add(normStr(c.en)); exAny.add(normStr(c.ro)); ex.add(normStr(c.en) + "|" + normStr(c.ro)); });
+
     let add = 0, dup = 0; const todo = [];
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i]; let s = l.indexOf(" - "); if (s === -1) s = l.indexOf(" – "); if (s === -1) s = l.indexOf("\t");
