@@ -2988,23 +2988,36 @@ async function processBulkText() {
     };
 
     // Detectăm automat avansarea la următorul card (indiferent cum sunt legate butoanele ✓ / ✕)
-    let _lastTrackCardId = queue[qIndex] ? queue[qIndex].id : null;
-    let _lastTrackWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
-    const _origRenderCardForLoop = renderCurrentCard;
-    renderCurrentCard = function() {
-      const prevId = _lastTrackCardId;
-      const prevCard = prevId ? cards.find(c => c.id === prevId) : null;
-      const currCard = queue[qIndex] || null;
-      if (prevCard && currCard && prevCard.id !== currCard.id) {
-        const isKnown = (prevCard.wrongCount || 0) <= _lastTrackWrong;
-        const wasFromLoop = prevCard.id === activeLoopCardId;
-        if (wasFromLoop) activeLoopCardId = null;
-        handleFavLoopStep(isKnown, prevCard, wasFromLoop);
-      }
-      _lastTrackCardId = queue[qIndex] ? queue[qIndex].id : null;
-      _lastTrackWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
-      _origRenderCardForLoop();
+    // Urmărim garantat fiecare schimbare de cuvânt pe card prin MutationObserver
+    const getDisplayedWordKey = () => {
+      const el = document.querySelector('#cardWord, #frontWord, .word-main, .flashcard-word') || document.querySelector('#cardFront h2, #cardFront h1, #cardFront div');
+      return el ? el.textContent.trim() : '';
     };
+    let _obsLastWord = getDisplayedWordKey();
+    let _obsLastId = queue[qIndex] ? queue[qIndex].id : null;
+    let _obsLastWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
+
+    const cardBoxEl = document.getElementById('flashcard') || document.getElementById('cardFront') || document.body;
+    const cardChangeObserver = new MutationObserver(() => {
+      const currWord = getDisplayedWordKey();
+      const currCard = queue[qIndex] || null;
+      const currId = currCard ? currCard.id : null;
+      if ((currId && currId !== _obsLastId) || (currWord && currWord !== _obsLastWord)) {
+        const prevCard = _obsLastId ? cards.find(c => c.id === _obsLastId) : null;
+        if (prevCard && currCard && prevCard.id !== currCard.id) {
+          const isKnown = (prevCard.wrongCount || 0) <= _obsLastWrong;
+          const wasFromLoop = prevCard.id === activeLoopCardId;
+          if (wasFromLoop) activeLoopCardId = null;
+          handleFavLoopStep(isKnown, prevCard, wasFromLoop);
+        }
+        _obsLastId = queue[qIndex] ? queue[qIndex].id : null;
+        _obsLastWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
+        _obsLastWord = getDisplayedWordKey();
+      }
+    });
+    cardChangeObserver.observe(cardBoxEl, { childList: true, subtree: true, characterData: true });
+
+
 
 
     // Evidențiere în „Toată lista”: Verde = Următorul în buclă, Roșu = Ultimul din buclă
