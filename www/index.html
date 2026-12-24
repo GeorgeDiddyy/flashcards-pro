@@ -2919,7 +2919,6 @@ async function processBulkText() {
       currentFavIds.forEach(id => { if (!inOrder.has(id)) favLoopOrder.push(id); });
       localStorage.setItem('fc_fav_loop_order', JSON.stringify(favLoopOrder));
     };
-
     const updateLoopBtn = () => {
       syncFavLoopQueue();
       btnLoop.textContent = favLoopEnabled ? '🔁 Buclă Fav ON' : '🔁 Buclă Fav OFF';
@@ -2928,11 +2927,20 @@ async function processBulkText() {
         loopNextTag.style.display = 'none';
         loopLastTag.style.display = 'none';
       } else {
+        const isOnCardNow = queue[0] && queue[0].id === activeLoopCardId;
         const nextC = cards.find(c => c.id === favLoopOrder[0]);
         const lastC = favLoopOrder.length > 1 ? cards.find(c => c.id === favLoopOrder[favLoopOrder.length - 1]) : null;
         const rem = Math.max(1, 7 - favLoopSteps);
         loopNextTag.style.display = 'inline-block';
-        loopNextTag.textContent = nextC ? `▶ Urm: ${nextC.en} (peste ${rem})` : '';
+        if (isOnCardNow) {
+          loopNextTag.style.background = '#16a34a';
+          loopNextTag.style.color = '#fff';
+          loopNextTag.textContent = `▶ ACUM: ${queue[0].en}`;
+        } else {
+          loopNextTag.style.background = '#dcfce7';
+          loopNextTag.style.color = '#166534';
+          loopNextTag.textContent = nextC ? `▶ Urm: ${nextC.en} (peste ${rem})` : '';
+        }
         if (lastC) {
           loopLastTag.style.display = 'inline-block';
           loopLastTag.textContent = `⏹ Ultim: ${lastC.en}`;
@@ -2945,6 +2953,12 @@ async function processBulkText() {
     btnLoop.onclick = () => {
       favLoopEnabled = !favLoopEnabled;
       localStorage.setItem('fc_fav_loop', favLoopEnabled ? '1' : '0');
+      if (!favLoopEnabled && activeLoopCardId && queue[0] && queue[0].id === activeLoopCardId) {
+        queue.shift();
+        activeLoopCardId = null;
+        isFlipped = false;
+        renderCurrentCard();
+      }
       updateLoopBtn();
     };
 
@@ -2955,6 +2969,7 @@ async function processBulkText() {
       shuffleBtn.parentElement.appendChild(loopLastTag);
     }
     updateLoopBtn();
+
     const handleFavLoopStep = (known, answeredCard, wasFromLoop) => {
       if (!favLoopEnabled || favOnlyMode || hardMinErrors > 0) { updateLoopBtn(); return; }
       syncFavLoopQueue();
@@ -2977,7 +2992,8 @@ async function processBulkText() {
             const favCard = cards.find(c => c.id === nextFavId && c.fav);
             if (favCard) {
               activeLoopCardId = favCard.id;
-              queue.splice(Math.min(1, queue.length), 0, favCard);
+              queue.splice(0, 0, favCard);
+              renderCurrentCard();
             }
           }
         }
@@ -2994,6 +3010,10 @@ async function processBulkText() {
       _origMarkCardForLoop(knewIt);
       handleFavLoopStep(knewIt, answeredCard, wasFromLoop);
     };
+
+
+
+
 
 
           
