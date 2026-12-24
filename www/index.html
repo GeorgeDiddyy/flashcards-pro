@@ -2987,19 +2987,25 @@ async function processBulkText() {
       updateLoopBtn();
     };
 
-    // Legăm direct pe butoanele „Știu” și „Nu știu” (capturăm înainte de onclick)
-    ['markAnswer(true)', 'markAnswer(false)'].forEach(attr => {
-      const btn = document.querySelector(`button[onclick*="${attr}"]`);
-      if (btn) {
-        const isKnown = attr.includes('true');
-        btn.addEventListener('click', () => {
-          const answeredCard = queue[qIndex];
-          const wasFromLoop = answeredCard && answeredCard.id === activeLoopCardId;
-          activeLoopCardId = null;
-          setTimeout(() => handleFavLoopStep(isKnown, answeredCard, wasFromLoop), 15);
-        }, true);
+    // Detectăm automat avansarea la următorul card (indiferent cum sunt legate butoanele ✓ / ✕)
+    let _lastTrackCardId = queue[qIndex] ? queue[qIndex].id : null;
+    let _lastTrackWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
+    const _origRenderCardForLoop = renderCurrentCard;
+    renderCurrentCard = function() {
+      const prevId = _lastTrackCardId;
+      const prevCard = prevId ? cards.find(c => c.id === prevId) : null;
+      const currCard = queue[qIndex] || null;
+      if (prevCard && currCard && prevCard.id !== currCard.id) {
+        const isKnown = (prevCard.wrongCount || 0) <= _lastTrackWrong;
+        const wasFromLoop = prevCard.id === activeLoopCardId;
+        if (wasFromLoop) activeLoopCardId = null;
+        handleFavLoopStep(isKnown, prevCard, wasFromLoop);
       }
-    });
+      _lastTrackCardId = queue[qIndex] ? queue[qIndex].id : null;
+      _lastTrackWrong = queue[qIndex] ? (queue[qIndex].wrongCount || 0) : 0;
+      _origRenderCardForLoop();
+    };
+
 
     // Evidențiere în „Toată lista”: Verde = Următorul în buclă, Roșu = Ultimul din buclă
     const highlightLoopCardsInList = () => {
