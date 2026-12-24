@@ -2852,18 +2852,26 @@ async function processBulkText() {
           });
         };
 
+        const syncScrollPref = () => {
+          const lc = document.getElementById('allWordsContainer');
+          if (!lc) return;
+          if (activeSort === 'desc') lc.scrollTop = lc.scrollHeight;
+          else if (activeSort === 'asc') lc.scrollTop = 0;
+        };
+
         const applyHardFilter = (lvl) => {
           activeMode = (lvl === 1) ? (activeMode === 'h1' ? null : 'h1') : (activeMode === 'h2' ? null : 'h2');
           refreshModalColors();
           filterRows();
+          syncScrollPref();
         };
 
-        if (allTab) allTab.addEventListener('click', () => { activeMode = 'all'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
-        if (favBtn) favBtn.addEventListener('click', () => { activeMode = 'fav'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
-        if (sortAscBtn) sortAscBtn.addEventListener('click', () => { activeSort = 'asc'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
-        if (sortDescBtn) sortDescBtn.addEventListener('click', () => { activeSort = 'desc'; setTimeout(() => { refreshModalColors(); filterRows(); }, 20); });
+        if (allTab) allTab.addEventListener('click', () => { activeMode = 'all'; setTimeout(() => { refreshModalColors(); filterRows(); syncScrollPref(); }, 30); });
+        if (favBtn) favBtn.addEventListener('click', () => { activeMode = 'fav'; setTimeout(() => { refreshModalColors(); filterRows(); syncScrollPref(); }, 30); });
+        if (sortAscBtn) sortAscBtn.addEventListener('click', () => { activeSort = 'asc'; setTimeout(() => { refreshModalColors(); syncScrollPref(); }, 30); });
+        if (sortDescBtn) sortDescBtn.addEventListener('click', () => { activeSort = 'desc'; setTimeout(() => { refreshModalColors(); syncScrollPref(); }, 30); });
         const searchInput = document.getElementById('allWordsFilter');
-        if (searchInput) searchInput.addEventListener('input', () => setTimeout(() => { refreshModalColors(); filterRows(); }, 30));
+        if (searchInput) searchInput.addEventListener('input', () => setTimeout(() => { refreshModalColors(); filterRows(); syncScrollPref(); }, 160));
 
         b1.onclick = () => applyHardFilter(1);
         b2.onclick = () => applyHardFilter(2);
@@ -2872,7 +2880,9 @@ async function processBulkText() {
         row.appendChild(b2);
         if (favBtn.parentElement) favBtn.parentElement.insertAdjacentElement('afterend', row);
         refreshModalColors();
+        syncScrollPref();
       }, 60);
+
     };
     // Optimizare viteză randare în „Toată lista” (0 lag pe 10.000+ cuvinte)
     const perfStyle = document.createElement('style');
