@@ -2654,59 +2654,91 @@ async function processBulkText() {
       rebuildQueue();
     }
     // ==================== 10. CURĂȚARE DUBLURI & CULORI STABILE ÎN „TOATĂ LISTA” ====================
-    (function deduplicateCardsClean() {
+    (function restoreOriginalDeduplication() {
       if (!Array.isArray(cards) || !cards.length) return;
+      if (typeof cleanCorruptedCards === 'function') cleanCorruptedCards();
+
+      const stripPhonFromEn = raw => {
+        let s = String(raw || '').trim();
+        s = s.replace(/\([^)]*\)/g, ' ')
+             .replace(/\/.*$/, ' ')
+             .replace(/['ˈˌ].*$/, ' ')
+             .replace(/\b\S*[əɪɛʊɔæʌɑʃʒθðŋ]\S*\b/gi, ' ');
+        return s.replace(/[^a-zA-Z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+      };
+
+      const cleanKey = str => stripPhonFromEn(str)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const cleanRoKey = str => String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const mergeUniqueRo = (ro1, ro2) => {
+        const seenNorm = new Map();
+        `${ro1 || ''},${ro2 || ''}`.split(/[,;/]/).forEach(part => {
+          const clean = part.trim().replace(/\s+/g, ' ');
+          const key = cleanRoKey(clean);
+          if (!clean || !key) return;
+          if (!seenNorm.has(key)) {
+            seenNorm.set(key, clean);
+          } else {
+            const prev = seenNorm.get(key);
+            if (/[ăâîșțĂÂÎȘȚ]/.test(clean) && !/[ăâîșțĂÂÎȘȚ]/.test(prev)) {
+              seenNorm.set(key, clean);
+            }
+          }
+        });
+        return Array.from(seenNorm.values()).join(', ');
+      };
+
       const seen = new Map();
+      const unique = [];
       let changed = false;
 
-      const extractBaseEn = raw => {
-        let s = String(raw || '').trim();
-        s = s.replace(/\([^)]*\)/g, ' ').replace(/\/[^\/]*\//g, ' ');
-        s = s.replace(/\s+[^\x00-\x7F]+.*$/, '');
-        return s.replace(/\s+/g, ' ').trim();
-      };
+      cards.forEach(c => {
+        const cleanEn = stripPhonFromEn(c.en);
+        if (cleanEn && cleanEn !== c.en) { c.en = cleanEn; changed = true; }
+        const key = cleanKey(c.en);
+        if (!key) { unique.push(c); return; }
 
-      const mergeRo = (r1, r2) => {
-        const map = new Map();
-        `${r1 || ''},${r2 || ''}`.split(/[,;/]+/).forEach(p => {
-          const clean = p.trim().replace(/\s+/g, ' ');
-          const k = normStr(clean);
-          if (!clean || !k) return;
-          if (!map.has(k)) map.set(k, clean);
-          else if (/[ăâîșțĂÂÎȘȚ]/.test(clean) && !/[ăâîșțĂÂÎȘȚ]/.test(map.get(k))) map.set(k, clean);
-        });
-        return Array.from(map.values()).join(' / ');
-      };
-
-      for (const c of cards) {
-        const cleanEn = extractBaseEn(c.en);
-        const key = normStr(cleanEn);
-        if (!key) continue;
-        if (cleanEn !== c.en) { c.en = cleanEn; changed = true; }
+        const selfCleanedRo = mergeUniqueRo(c.ro, '');
+        if (selfCleanedRo !== c.ro) { c.ro = selfCleanedRo; changed = true; }
 
         if (!seen.has(key)) {
-          c.ro = mergeRo(c.ro, '');
           seen.set(key, c);
+          unique.push(c);
         } else {
           changed = true;
-          const prev = seen.get(key);
-          prev.ro = mergeRo(prev.ro, c.ro);
-          if (!prev.phon && c.phon) prev.phon = c.phon;
-          if (!prev.ex && c.ex) prev.ex = c.ex;
-          if (c.fav) prev.fav = true;
-          if (c.hardPerm) prev.hardPerm = true;
-          prev.wrongCount = Math.max(prev.wrongCount || 0, c.wrongCount || 0);
+          const orig = seen.get(key);
+          orig.ro = mergeUniqueRo(orig.ro, c.ro);
+          if (c.phon && (!orig.phon || (/\/[a-z]+\//.test(orig.phon) && !/\/[a-z]+\//.test(c.phon)))) orig.phon = c.phon;
+          if (!orig.ex && c.ex) orig.ex = c.ex;
+          if (c.fav) orig.fav = true;
+          if (c.hardPerm) orig.hardPerm = true;
+          orig.wrongCount = Math.max(orig.wrongCount || 0, c.wrongCount || 0);
         }
-      }
+      });
 
       if (changed) {
         cards.length = 0;
-        seen.forEach(v => cards.push(v));
+        unique.forEach(u => cards.push(u));
         saveDatabase();
         const curKey = getActiveListKey();
         if (!loadSavedListProgress(curKey)) rebuildQueue();
       }
     })();
+
+
 
     const _origOpenAllWords = window.openAllWordsModal;
     window.openAllWordsModal = function() {
