@@ -2894,7 +2894,7 @@ async function processBulkText() {
       let awTimer = null;
       awFilterIn.oninput = () => { clearTimeout(awTimer); awTimer = setTimeout(renderAllWordsList, 140); };
     }
-    // ==================== 11. BUCLĂ FAVORITE DIN 7 ÎN 7 & EDITARE INSTANTANEE ====================
+    // ==================== 11. BUCLĂ FAVORITE DIN 7 ÎN 7 + INDICATOR VIZUAL & EDITARE RAPIDĂ ====================
     let favLoopEnabled = localStorage.getItem('fc_fav_loop') !== '0';
     let favLoopSteps = 0;
     let favLoopOrder = JSON.parse(localStorage.getItem('fc_fav_loop_order') || '[]');
@@ -2902,18 +2902,9 @@ async function processBulkText() {
 
     const btnLoop = document.createElement('button');
     btnLoop.id = 'btnFavLoop';
-    const updateLoopBtn = () => {
-      btnLoop.textContent = favLoopEnabled ? '🔁 Buclă Fav ON' : '🔁 Buclă Fav OFF';
-      btnLoop.style.cssText = `padding:8px 10px;border:none;border-radius:10px;font-weight:bold;font-size:12px;cursor:pointer;background:${favLoopEnabled ? '#16a34a' : '#e2e8f0'};color:${favLoopEnabled ? '#fff' : '#1e293b'};`;
-    };
-    updateLoopBtn();
-    btnLoop.onclick = () => {
-      favLoopEnabled = !favLoopEnabled;
-      localStorage.setItem('fc_fav_loop', favLoopEnabled ? '1' : '0');
-      updateLoopBtn();
-    };
-    const shuffleBtn = document.querySelector('button[onclick*="shuffleQueue"]');
-    if (shuffleBtn && shuffleBtn.parentElement) shuffleBtn.parentElement.appendChild(btnLoop);
+    const loopStatusTag = document.createElement('span');
+    loopStatusTag.id = 'favLoopStatusTag';
+    loopStatusTag.style.cssText = 'display:inline-block;margin-left:6px;padding:4px 8px;border-radius:8px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;vertical-align:middle;';
 
     const syncFavLoopQueue = () => {
       const currentFavIds = cards.filter(c => c.fav).map(c => c.id);
@@ -2924,6 +2915,33 @@ async function processBulkText() {
       localStorage.setItem('fc_fav_loop_order', JSON.stringify(favLoopOrder));
     };
 
+    const updateLoopBtn = () => {
+      syncFavLoopQueue();
+      btnLoop.textContent = favLoopEnabled ? '🔁 Buclă Fav ON' : '🔁 Buclă Fav OFF';
+      btnLoop.style.cssText = `padding:8px 10px;border:none;border-radius:10px;font-weight:bold;font-size:12px;cursor:pointer;background:${favLoopEnabled ? '#16a34a' : '#e2e8f0'};color:${favLoopEnabled ? '#fff' : '#1e293b'};`;
+      if (!favLoopEnabled || !favLoopOrder.length) {
+        loopStatusTag.style.display = 'none';
+      } else {
+        const nextC = cards.find(c => c.id === favLoopOrder[0]);
+        const rem = Math.max(1, 7 - favLoopSteps);
+        loopStatusTag.style.display = 'inline-block';
+        loopStatusTag.textContent = nextC ? `▶ Urm: ${nextC.en} (peste ${rem})` : '';
+      }
+    };
+
+    btnLoop.onclick = () => {
+      favLoopEnabled = !favLoopEnabled;
+      localStorage.setItem('fc_fav_loop', favLoopEnabled ? '1' : '0');
+      updateLoopBtn();
+    };
+
+    const shuffleBtn = document.querySelector('button[onclick*="shuffleQueue"]');
+    if (shuffleBtn && shuffleBtn.parentElement) {
+      shuffleBtn.parentElement.appendChild(btnLoop);
+      shuffleBtn.parentElement.appendChild(loopStatusTag);
+    }
+    updateLoopBtn();
+
     const _origMarkAnswer = window.markAnswer;
     if (typeof _origMarkAnswer === 'function') {
       window.markAnswer = function(known) {
@@ -2933,9 +2951,9 @@ async function processBulkText() {
 
         _origMarkAnswer(known);
 
-        if (!favLoopEnabled || favOnlyMode || hardOnlyLevel > 0) return;
+        if (!favLoopEnabled || favOnlyMode || hardOnlyLevel > 0) { updateLoopBtn(); return; }
         syncFavLoopQueue();
-        if (!favLoopOrder.length) return;
+        if (!favLoopOrder.length) { updateLoopBtn(); return; }
 
         if (wasFromLoop && answeredCard && answeredCard.fav) {
           favLoopOrder = favLoopOrder.filter(id => id !== answeredCard.id);
@@ -2944,24 +2962,65 @@ async function processBulkText() {
           localStorage.setItem('fc_fav_loop_order', JSON.stringify(favLoopOrder));
         }
 
-        if (!known) return;
-        favLoopSteps++;
-        if (favLoopSteps < 7) return;
-        favLoopSteps = 0;
-
-        const upcomingIds = new Set(queue.slice(qIndex, qIndex + 10).map(c => c.id));
-        const nextFavId = favLoopOrder.find(id => !upcomingIds.has(id));
-        if (nextFavId) {
-          const favCard = cards.find(c => c.id === nextFavId && c.fav);
-          if (favCard) {
-            activeLoopCardId = favCard.id;
-            queue.splice(Math.min(qIndex + 1, queue.length), 0, favCard);
+        if (known) {
+          favLoopSteps++;
+          if (favLoopSteps >= 7) {
+            favLoopSteps = 0;
+            const upcomingIds = new Set(queue.slice(qIndex, qIndex + 10).map(c => c.id));
+            const nextFavId = favLoopOrder.find(id => !upcomingIds.has(id));
+            if (nextFavId) {
+              const favCard = cards.find(c => c.id === nextFavId && c.fav);
+              if (favCard) {
+                activeLoopCardId = favCard.id;
+                queue.splice(Math.min(qIndex + 1, queue.length), 0, favCard);
+              }
+            }
           }
         }
+        updateLoopBtn();
       };
     }
 
-    // Optimizare viteză la salvarea editării (fără blocarea ecranului pe 10.500 cuvinte)
+    // Evidențiere în „Toată lista”: Verde = Următorul în buclă, Roșu = Ultimul din buclă
+    const highlightLoopCardsInList = () => {
+      syncFavLoopQueue();
+      const lc = document.getElementById('allWordsContainer');
+      if (!lc || !favLoopOrder.length) return;
+      const firstCard = cards.find(c => c.id === favLoopOrder[0]);
+      const lastCard = favLoopOrder.length > 1 ? cards.find(c => c.id === favLoopOrder[favLoopOrder.length - 1]) : null;
+      const firstKey = firstCard ? normStr(firstCard.en) : '';
+      const lastKey = lastCard ? normStr(lastCard.en) : '';
+
+      Array.from(lc.children).forEach(row => {
+        const strong = row.querySelector('strong');
+        if (!strong) return;
+        const txt = normStr(strong.textContent.replace(/^\d+\.\s*/, ''));
+        row.querySelectorAll('.loop-pos-badge').forEach(b => b.remove());
+        if (firstKey && txt === firstKey) {
+          row.style.background = '#dcfce7';
+          row.style.borderRadius = '8px';
+          strong.insertAdjacentHTML('afterend', ' <span class="loop-pos-badge" style="background:#16a34a;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;font-weight:700;">▶ URMĂTORUL</span>');
+        } else if (lastKey && txt === lastKey) {
+          row.style.background = '#fee2e2';
+          row.style.borderRadius = '8px';
+          strong.insertAdjacentHTML('afterend', ' <span class="loop-pos-badge" style="background:#dc2626;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;font-weight:700;">⏹ ULTIMUL</span>');
+        } else {
+          row.style.background = '';
+        }
+      });
+    };
+
+    const awModalEl = document.getElementById('allWordsModal');
+    if (awModalEl) {
+      awModalEl.addEventListener('click', () => setTimeout(highlightLoopCardsInList, 50));
+    }
+    const _origOpenAllWords2 = window.openAllWordsModal;
+    window.openAllWordsModal = function() {
+      if (typeof _origOpenAllWords2 === 'function') _origOpenAllWords2();
+      setTimeout(highlightLoopCardsInList, 80);
+    };
+
+    // Optimizare viteză la salvarea editării
     window.saveEditedWord = async function() {
       if (editingId === null) return;
       const card = cards.find(c => c.id === editingId);
@@ -2991,10 +3050,15 @@ async function processBulkText() {
         renderCurrentCard();
         const awModal = document.getElementById('allWordsModal');
         if (awModal && awModal.style.display === 'flex' && typeof renderAllWordsList === 'function') {
-          requestAnimationFrame(() => renderAllWordsList());
+          requestAnimationFrame(() => { renderAllWordsList(); highlightLoopCardsInList(); });
         }
       }
     };
+
+
+
+
+
 
     refreshTopStats();
     renderCurrentCard();
