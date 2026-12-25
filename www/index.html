@@ -3154,6 +3154,154 @@ async function processBulkText() {
       }
     })();
 
+    // ==================== 12. POZIȚIE EXACTĂ PE LISTE, CULORI MODAL, POZIȚIE EDITARE & BLOCARE SWIPE LATERAL ====================
+    (function applyFinalPolish() {
+      // 1. Poziție exactă pe ID-ul cardului la comutarea între liste (Toate / Greșite / ≥2x / Favorite)
+      const _prevSaveProg = window.saveCurrentListProgress;
+      window.saveCurrentListProgress = function() {
+        if (typeof _prevSaveProg === 'function') _prevSaveProg();
+        try {
+          const key = getActiveListKey();
+          if (key && !key.startsWith('test_') && queue.length > 0 && queue[0]) {
+            const mem = readPosMem();
+            mem[key + '_id'] = queue[0].id;
+            localStorage.setItem(POS_MEM_KEY, JSON.stringify(mem));
+          }
+        } catch (e) {}
+      };
+
+      const _prevLoadProg = window.loadSavedListProgress;
+      window.loadSavedListProgress = function(key) {
+        try {
+          if (key && !key.startsWith('test_')) {
+            const mem = readPosMem();
+            const savedId = mem[key + '_id'];
+            const pool = getFilteredPool();
+            if (pool.length && savedId !== undefined && savedId !== null) {
+              const exactIdx = pool.findIndex(c => c.id === savedId);
+              if (exactIdx !== -1) {
+                queue = pool.slice(exactIdx);
+                historyStack = [];
+                updateUndoButton();
+                isFlipped = false;
+                renderCurrentCard();
+                return true;
+              }
+            }
+          }
+        } catch (e) {}
+        return typeof _prevLoadProg === 'function' ? _prevLoadProg(key) : false;
+      };
+
+      // 2. Coborâm puțin fereastra „Editează cuvântul” sub ceas și cameră
+      const editModal = document.getElementById('editModal');
+      if (editModal) {
+        editModal.style.alignItems = 'flex-start';
+        editModal.style.paddingTop = '52px';
+      }
+
+      // 3. Culori constante (Toate=Albastru/Verde, Fav=Galben/Verde) + memorie ultimul tab în „Toată lista”
+      const _prevOpenAllModal = window.openAllWordsModal;
+      window.openAllWordsModal = function() {
+        if (typeof _prevOpenAllModal === 'function') _prevOpenAllModal();
+        setTimeout(() => {
+          const modal = document.getElementById('allWordsModal');
+          if (!modal) return;
+          const allTab = document.getElementById('btnModalAll');
+          const favBtn = document.getElementById('btnModalFav');
+          const hardRow = document.getElementById('injectedHardTabs');
+          const b1 = hardRow ? hardRow.children[0] : null;
+          const b2 = hardRow ? hardRow.children[1] : null;
+          const sortAscBtn = document.getElementById('btnModalFirst');
+          const sortDescBtn = document.getElementById('btnModalLast');
+
+          let savedTab = localStorage.getItem('fc_aw_last_tab') || 'all';
+          let savedSort = localStorage.getItem('fc_modal_jump') || 'first';
+
+          const paintAllButtons = () => {
+            if (allTab) {
+              allTab.style.setProperty('background', savedTab === 'all' ? '#16a34a' : '#2563eb', 'important');
+              allTab.style.setProperty('color', '#fff', 'important');
+            }
+            if (favBtn) {
+              favBtn.style.setProperty('background', savedTab === 'fav' ? '#16a34a' : '#eab308', 'important');
+              favBtn.style.setProperty('color', '#fff', 'important');
+            }
+            if (b1) {
+              b1.style.setProperty('background', savedTab === 'h1' ? '#16a34a' : '#dc2626', 'important');
+              b1.style.setProperty('color', '#fff', 'important');
+            }
+            if (b2) {
+              b2.style.setProperty('background', savedTab === 'h2' ? '#16a34a' : '#2563eb', 'important');
+              b2.style.setProperty('color', '#fff', 'important');
+            }
+            if (sortAscBtn) {
+              sortAscBtn.style.setProperty('background', savedSort === 'first' ? '#16a34a' : '#e2e8f0', 'important');
+              sortAscBtn.style.setProperty('color', savedSort === 'first' ? '#fff' : '#1e293b', 'important');
+            }
+            if (sortDescBtn) {
+              sortDescBtn.style.setProperty('background', savedSort === 'last' ? '#16a34a' : '#e2e8f0', 'important');
+              sortDescBtn.style.setProperty('color', savedSort === 'last' ? '#fff' : '#1e293b', 'important');
+            }
+          };
+
+          const applySavedTabState = () => {
+            if (savedTab === 'fav') {
+              if (typeof setAllWordsTab === 'function') setAllWordsTab(true);
+            } else {
+              if (typeof setAllWordsTab === 'function') setAllWordsTab(false);
+              const lc = document.getElementById('allWordsContainer');
+              if (lc) {
+                const allowed = (savedTab === 'h1' || savedTab === 'h2') ? new Set(
+                  cards.filter(c => savedTab === 'h1' ? (c.wrongCount || 0) >= 1 : Boolean(c.hardPerm)).map(c => normStr(c.en))
+                ) : null;
+                Array.from(lc.children).forEach(el => {
+                  if (!allowed) { el.style.display = ''; return; }
+                  const st = el.querySelector('strong');
+                  const txt = normStr((st ? st.textContent : el.textContent).replace(/^\d+\.\s*/, ''));
+                  el.style.display = allowed.has(txt) ? '' : 'none';
+                });
+              }
+            }
+            paintAllButtons();
+            const lc = document.getElementById('allWordsContainer');
+            if (lc) {
+              if (savedSort === 'last') lc.scrollTop = lc.scrollHeight;
+              else lc.scrollTop = 0;
+            }
+          };
+
+          if (!modal.dataset.polishBound) {
+            modal.dataset.polishBound = '1';
+            if (allTab) allTab.addEventListener('click', () => { savedTab = 'all'; localStorage.setItem('fc_aw_last_tab', 'all'); setTimeout(paintAllButtons, 40); });
+            if (favBtn) favBtn.addEventListener('click', () => { savedTab = 'fav'; localStorage.setItem('fc_aw_last_tab', 'fav'); setTimeout(paintAllButtons, 40); });
+            if (b1) b1.addEventListener('click', () => {
+              savedTab = (savedTab === 'h1') ? 'all' : 'h1';
+              localStorage.setItem('fc_aw_last_tab', savedTab);
+              setTimeout(applySavedTabState, 40);
+            });
+            if (b2) b2.addEventListener('click', () => {
+              savedTab = (savedTab === 'h2') ? 'all' : 'h2';
+              localStorage.setItem('fc_aw_last_tab', savedTab);
+              setTimeout(applySavedTabState, 40);
+            });
+            if (sortAscBtn) sortAscBtn.addEventListener('click', () => { savedSort = 'first'; localStorage.setItem('fc_modal_jump', 'first'); setTimeout(paintAllButtons, 40); });
+            if (sortDescBtn) sortDescBtn.addEventListener('click', () => { savedSort = 'last'; localStorage.setItem('fc_modal_jump', 'last'); setTimeout(paintAllButtons, 40); });
+          }
+
+          applySavedTabState();
+        }, 80);
+      };
+
+      // 4. Blocare alunecare laterală (swipe stânga/dreapta) în ferestrele overlay
+      const noHorizStyle = document.createElement('style');
+      noHorizStyle.textContent = `
+        div[style*="fixed"] { overflow-x: hidden !important; max-width: 100vw !important; }
+        div[style*="fixed"] * { max-width: 100%; box-sizing: border-box; }
+        div[style*="overflow-y:auto"], div[style*="overflow-y: auto"] { overflow-x: hidden !important; touch-action: pan-y !important; }
+      `;
+      document.head.appendChild(noHorizStyle);
+    })();
 
 
 
