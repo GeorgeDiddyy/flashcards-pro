@@ -3128,6 +3128,30 @@ async function processBulkText() {
       }
     };
 
+    // Optimizare fereastră „Editează cuvântul”: poziționare sus (peste tastatură) + câmp Română multi-rând
+    (function enhanceEditModalUI() {
+      const editModal = document.getElementById('editModal');
+      if (editModal) {
+        editModal.style.alignItems = 'flex-start';
+        editModal.style.paddingTop = '14px';
+        const cardBox = editModal.querySelector('.modal-card');
+        if (cardBox) {
+          cardBox.style.maxHeight = '86vh';
+          cardBox.style.overflowY = 'auto';
+          cardBox.style.padding = '14px 16px';
+        }
+      }
+      const roIn = document.getElementById('editRoInput');
+      if (roIn && roIn.tagName === 'INPUT') {
+        const ta = document.createElement('textarea');
+        ta.id = 'editRoInput';
+        ta.rows = 3;
+        ta.placeholder = roIn.placeholder || '';
+        ta.className = roIn.className;
+        ta.style.cssText = roIn.style.cssText + ';width:100%;min-height:68px;max-height:130px;resize:vertical;line-height:1.35;font-family:inherit;font-size:15px;padding:10px 12px;box-sizing:border-box;overflow-y:auto;white-space:normal;';
+        roIn.replaceWith(ta);
+      }
+    })();
 
 
 
