@@ -2892,7 +2892,8 @@ async function processBulkText() {
     };
     // Optimizare viteză randare în „Toată lista” (0 lag pe 10.000+ cuvinte)
     const perfStyle = document.createElement('style');
-    perfStyle.textContent = '#allWordsContainer > div { content-visibility: auto; contain-intrinsic-size: 64px; } #allWordsContainer, .modal-card, .syn-article-scroll { overscroll-behavior: contain !important; -webkit-overflow-scrolling: touch; } body:has(.modal-backdrop[style*="flex"]) { overflow: hidden !important; touch-action: none; } .modal-backdrop[style*="flex"] .modal-card { touch-action: pan-y; }';
+    perfStyle.textContent = '#allWordsContainer > div { content-visibility: auto; contain-intrinsic-size: 64px; } #allWordsContainer, .modal-card, .syn-article-scroll { overscroll-behavior: contain !important; -webkit-overflow-scrolling: touch; }';
+      
     document.head.appendChild(perfStyle);
     
     const awFilterIn = document.getElementById('allWordsFilter');
