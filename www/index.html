@@ -2909,13 +2909,20 @@ async function processBulkText() {
     const btnLoop = document.createElement('button');
     btnLoop.id = 'btnFavLoop';
 
+    const loopInfoBox = document.createElement('div');
+    loopInfoBox.id = 'favLoopInfoBox';
+    loopInfoBox.style.cssText = 'display:inline-flex;flex-direction:column;gap:4px;margin-left:6px;vertical-align:middle;';
+
     const loopNextTag = document.createElement('span');
     loopNextTag.id = 'favLoopNextTag';
-    loopNextTag.style.cssText = 'display:inline-block;margin-left:6px;padding:4px 8px;border-radius:8px;background:#dcfce7;border:1px solid #16a34a;color:#166534;font-size:11px;font-weight:700;vertical-align:middle;';
+    loopNextTag.style.cssText = 'display:block;padding:4px 8px;border-radius:8px;background:#dcfce7;border:1px solid #16a34a;color:#166534;font-size:11px;font-weight:700;line-height:1.25;';
 
     const loopLastTag = document.createElement('span');
     loopLastTag.id = 'favLoopLastTag';
-    loopLastTag.style.cssText = 'display:inline-block;margin-left:5px;padding:4px 8px;border-radius:8px;background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:11px;font-weight:700;vertical-align:middle;';
+    loopLastTag.style.cssText = 'display:block;padding:4px 8px;border-radius:8px;background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-size:11px;font-weight:700;line-height:1.25;';
+
+    loopInfoBox.appendChild(loopNextTag);
+    loopInfoBox.appendChild(loopLastTag);
 
     const syncFavLoopQueue = () => {
       const currentFavIds = cards.filter(c => c.fav).map(c => c.id);
@@ -2925,19 +2932,26 @@ async function processBulkText() {
       currentFavIds.forEach(id => { if (!inOrder.has(id)) favLoopOrder.push(id); });
       localStorage.setItem('fc_fav_loop_order', JSON.stringify(favLoopOrder));
     };
+
     const updateLoopBtn = () => {
       syncFavLoopQueue();
       btnLoop.textContent = favLoopEnabled ? '🔁 Buclă Fav ON' : '🔁 Buclă Fav OFF';
-      btnLoop.style.cssText = `padding:8px 10px;border:none;border-radius:10px;font-weight:bold;font-size:12px;cursor:pointer;background:${favLoopEnabled ? '#16a34a' : '#e2e8f0'};color:${favLoopEnabled ? '#fff' : '#1e293b'};`;
-      if (!favLoopEnabled || !favLoopOrder.length) {
-        loopNextTag.style.display = 'none';
-        loopLastTag.style.display = 'none';
-      } else {
+      btnLoop.style.cssText = `padding:8px 10px;border:none;border-radius:10px;font-weight:bold;font-size:12px;cursor:pointer;background:${favLoopEnabled ? '#16a34a' : '#e2e8f0'};color:${favLoopEnabled ? '#fff' : '#1e293b'};vertical-align:middle;`;
+
+      if (!favLoopEnabled) {
+        loopInfoBox.style.display = 'none';
+        return;
+      }
+
+      let hasAnyBadge = false;
+
+      // 1. Sus (Verde): Următorul cuvânt din Bucla Favorite
+      if (favLoopOrder.length > 0) {
         const isOnCardNow = queue[0] && queue[0].id === activeLoopCardId;
         const nextC = cards.find(c => c.id === favLoopOrder[0]);
-        const lastC = favLoopOrder.length > 1 ? cards.find(c => c.id === favLoopOrder[favLoopOrder.length - 1]) : null;
         const rem = Math.max(1, 7 - favLoopSteps);
-        loopNextTag.style.display = 'inline-block';
+        loopNextTag.style.display = 'block';
+        hasAnyBadge = true;
         if (isOnCardNow) {
           loopNextTag.style.background = '#16a34a';
           loopNextTag.style.color = '#fff';
@@ -2945,15 +2959,29 @@ async function processBulkText() {
         } else {
           loopNextTag.style.background = '#dcfce7';
           loopNextTag.style.color = '#166534';
-          loopNextTag.textContent = nextC ? `▶ Urm: ${nextC.en} (peste ${rem})` : '';
+          loopNextTag.textContent = nextC ? `▶ Fav: ${nextC.en} (peste ${rem})` : '';
         }
-        if (lastC) {
-          loopLastTag.style.display = 'inline-block';
-          loopLastTag.textContent = `⏹ Ultim: ${lastC.en}`;
-        } else {
-          loopLastTag.style.display = 'none';
+      } else {
+        loopNextTag.style.display = 'none';
+      }
+
+      // 2. Jos (Roșu): Cel mai apropiat cuvânt greșit din coadă și peste câte carduri revine
+      let wrongIdx = -1;
+      for (let i = 1; i < Math.min(queue.length, 25); i++) {
+        if (queue[i] && (queue[i].wrongCount || 0) > 0 && queue[i].id !== activeLoopCardId) {
+          wrongIdx = i;
+          break;
         }
       }
+      if (wrongIdx > 0) {
+        loopLastTag.style.display = 'block';
+        loopLastTag.textContent = `❌ Greșit: ${queue[wrongIdx].en} (peste ${wrongIdx})`;
+        hasAnyBadge = true;
+      } else {
+        loopLastTag.style.display = 'none';
+      }
+
+      loopInfoBox.style.display = hasAnyBadge ? 'inline-flex' : 'none';
     };
 
     btnLoop.onclick = () => {
@@ -2971,10 +2999,10 @@ async function processBulkText() {
     const shuffleBtn = document.querySelector('button[onclick*="shuffleQueue"]');
     if (shuffleBtn && shuffleBtn.parentElement) {
       shuffleBtn.parentElement.appendChild(btnLoop);
-      shuffleBtn.parentElement.appendChild(loopNextTag);
-      shuffleBtn.parentElement.appendChild(loopLastTag);
+      shuffleBtn.parentElement.appendChild(loopInfoBox);
     }
     updateLoopBtn();
+
 
     const handleFavLoopStep = (known, answeredCard, wasFromLoop) => {
       if (!favLoopEnabled || favOnlyMode || hardMinErrors > 0) { updateLoopBtn(); return; }
