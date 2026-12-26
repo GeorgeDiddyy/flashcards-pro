@@ -3457,6 +3457,49 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 15. ETICHETĂ GALBENĂ „DEJA ÎN FLASHCARDS” ÎN DICȚIONAR ====================
+    (function markExistingCardsInDict() {
+      const dictRes = document.getElementById('offlineDictResults');
+      if (!dictRes) return;
+
+      const highlightExisting = () => {
+        if (!Array.isArray(cards) || !cards.length) return;
+        const myEnSet = new Set(cards.map(c => normStr(c.en)));
+        const myRoSet = new Set(cards.map(c => normStr(c.ro)));
+
+        Array.from(dictRes.children).forEach(row => {
+          if (row.dataset.fcChecked) return;
+          row.dataset.fcChecked = '1';
+
+          const rawText = row.innerText || '';
+          const lines = rawText.split('\n').map(s => s.trim()).filter(Boolean);
+          if (lines.length < 2) return;
+
+          const titlePart = normStr(lines[0].replace(/Principal|Online|Offline|•/gi, '').trim());
+          const subPart = normStr(lines[1]);
+
+          // Verificăm dacă oricare variantă separată prin virgulă există deja în flashcards
+          const candidates = [titlePart, subPart]
+            .flatMap(s => s.split(/[,;]/))
+            .map(s => s.trim())
+            .filter(s => s.length >= 2);
+
+          const alreadyHave = candidates.some(w => myEnSet.has(w) || myRoSet.has(w));
+          if (alreadyHave) {
+            row.style.background = '#fef9c3';
+            row.style.borderColor = '#eab308';
+            const badge = document.createElement('span');
+            badge.textContent = '⭐ Deja în Flashcards';
+            badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#facc15;color:#713f12;font-size:11px;font-weight:800;vertical-align:middle;';
+            const firstDiv = row.querySelector('div');
+            if (firstDiv) firstDiv.appendChild(badge);
+          }
+        });
+      };
+
+      const obs = new MutationObserver(() => setTimeout(highlightExisting, 60));
+      obs.observe(dictRes, { childList: true, subtree: true });
+    })();
 
 
 
