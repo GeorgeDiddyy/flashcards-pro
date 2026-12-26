@@ -3459,27 +3459,53 @@ async function processBulkText() {
 
     // ==================== 15. ETICHETĂ GALBENĂ + BLOCARE DUPLICAT + ADĂUGARE ULTIMUL DIN DICȚIONAR ====================
     (function fixDictBadgeLockAndAppendLast() {
-      // 1. Redirecționăm permanent orice adăugare din dicționar la FINALUL bazei (cards.push)
-      const _origUnshift = cards.unshift.bind(cards);
-      cards.unshift = function(...items) {
-        // Dacă se adaugă un card nou (obiect cu .en și .ro) cât timp suntem pe pagina de dicționar, îl punem ULTIMUL
-        if (items.length === 1 && items[0] && typeof items[0] === 'object' && 'en' in items[0]) {
-          return cards.push(...items);
+      // 1. Suprascriem direct sendDictEntryToFlashcards ca să adauge ULTIMUL (cards.push) și să verifice orice duplicat EN/RO
+      window.sendDictEntryToFlashcards = async function(word, def, btnEl) {
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳...'; }
+        const pair = normalizePair(word, def);
+        const enFull = (pair.en || '').trim(), roFull = (pair.ro || '').trim();
+        if (!enFull || !roFull) { if (btnEl) { btnEl.disabled = false; btnEl.textContent = '➕ Învață'; } return; }
+
+        const splitT = s => String(s || '').split(/[,;\/]/).map(x => normStr(x)).filter(Boolean);
+        const enT = splitT(enFull), roT = splitT(roFull);
+        const exists = cards.some(c => {
+          const ce = splitT(c.en), cr = splitT(c.ro);
+          return enT.some(t => ce.includes(t)) || roT.some(t => cr.includes(t));
+        });
+
+        if (exists) {
+          if (btnEl) {
+            btnEl.textContent = '✓ În listă';
+            btnEl.style.setProperty('background', '#94a3b8', 'important');
+            btnEl.style.setProperty('color', '#fff', 'important');
+          }
+          return;
         }
-        return _origUnshift(...items);
+
+        const phon = await fetchPhoneticAPI(enFull.split(/[,;\/]/)[0].trim()) || pair.phon || '';
+        const nc = { id: Date.now(), en: enFull, ro: roFull, phon: phon, wrongCount: 0, fav: false, hardPerm: false };
+        cards.push(nc); // Intră ULTIMUL în baza de date!
+        if (!favOnlyMode) queue.push(nc);
+        saveDatabase();
+        renderCurrentCard();
+        if (btnEl) {
+          btnEl.textContent = '✓ Adăugat';
+          btnEl.style.setProperty('background', '#16a34a', 'important');
+          btnEl.style.setProperty('color', '#fff', 'important');
+        }
       };
 
-      // 2. Verificare continuă în dicționar (galben + blocare buton) & culoare constantă în „Toată lista”
+      // 2. Verificare continuă pe #dictModuleResults (galben + blocare buton) & culoare constantă în „Toată lista”
       setInterval(() => {
-        const dictRes = document.getElementById('offlineDictResults');
+        const dictRes = document.getElementById('dictModuleResults');
         if (dictRes && Array.isArray(cards) && cards.length) {
-          Array.from(dictRes.children).forEach(row => {
+          dictRes.querySelectorAll('.search-item').forEach(row => {
             const fullTxt = normStr(row.innerText || '');
             if (!fullTxt || fullTxt.length < 3) return;
 
             const cleanTxt = fullTxt
-              .replace(/principal|online|offline|invata|învață|adaugat|adăugat|deja in flashcards|in lista|în listă/g, ' ')
-              .replace(/[•·✓⭐]/g, ' ');
+              .replace(/principal|online|offline|adaugat de tine|adăugat de tine|invata|învață|adaugat|adăugat|deja in flashcards|in flashcards|în flashcards|in lista|în listă/g, ' ')
+              .replace(/[•·✓⭐➕]/g, ' ');
             const parts = cleanTxt.split(/[\n,;]+/).map(s => s.trim()).filter(s => s.length >= 2);
 
             const alreadyHave = cards.some(c => {
@@ -3491,19 +3517,20 @@ async function processBulkText() {
             if (alreadyHave) {
               row.style.setProperty('background', '#fef9c3', 'important');
               row.style.setProperty('border', '1.5px solid #eab308', 'important');
-              if (!row.querySelector('.fc-in-list-badge')) {
+              const firstDiv = row.querySelector('div');
+              if (firstDiv && !firstDiv.querySelector('.fc-in-list-badge')) {
                 const badge = document.createElement('span');
                 badge.className = 'fc-in-list-badge';
                 badge.textContent = '⭐ Deja în Flashcards';
                 badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#facc15;color:#713f12;font-size:11px;font-weight:800;vertical-align:middle;';
-                const firstDiv = row.querySelector('div');
-                if (firstDiv) firstDiv.appendChild(badge);
+                firstDiv.appendChild(badge);
               }
-              const addBtn = row.querySelector('button');
+              const addBtn = row.querySelector('button.btn-sm');
               if (addBtn && !addBtn.disabled) {
                 addBtn.disabled = true;
                 addBtn.textContent = '✓ În listă';
                 addBtn.style.setProperty('background', '#94a3b8', 'important');
+                addBtn.style.setProperty('color', '#fff', 'important');
                 addBtn.style.setProperty('cursor', 'not-allowed', 'important');
               }
             }
@@ -3526,6 +3553,7 @@ async function processBulkText() {
         }
       }, 300);
     })();
+
 
 
 
