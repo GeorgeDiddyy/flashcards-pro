@@ -3457,35 +3457,29 @@ async function processBulkText() {
       };
     })();
 
-    // ==================== 15. ETICHETĂ GALBENĂ + CULOARE „TOATE” + ADĂUGARE ULTIMUL DIN DICȚIONAR ====================
-    (function fixDictBadgeModalColorAndAppendLast() {
-      // 1. Când apeși „+ Învață” din dicționar, cuvântul intră ULTIMUL în bază (cards.push în loc de unshift)
-      const dictResEl = document.getElementById('offlineDictResults');
-      if (dictResEl && !dictResEl.dataset.appendLastBound) {
-        dictResEl.dataset.appendLastBound = '1';
-        dictResEl.addEventListener('click', (e) => {
-          const btn = e.target && e.target.closest('button');
-          if (!btn) return;
-          const origUnshift = cards.unshift;
-          cards.unshift = function(...items) {
-            return cards.push(...items);
-          };
-          setTimeout(() => { cards.unshift = origUnshift; }, 50);
-        }, true);
-      }
+    // ==================== 15. ETICHETĂ GALBENĂ + BLOCARE DUPLICAT + ADĂUGARE ULTIMUL DIN DICȚIONAR ====================
+    (function fixDictBadgeLockAndAppendLast() {
+      // 1. Redirecționăm permanent orice adăugare din dicționar la FINALUL bazei (cards.push)
+      const _origUnshift = cards.unshift.bind(cards);
+      cards.unshift = function(...items) {
+        // Dacă se adaugă un card nou (obiect cu .en și .ro) cât timp suntem pe pagina de dicționar, îl punem ULTIMUL
+        if (items.length === 1 && items[0] && typeof items[0] === 'object' && 'en' in items[0]) {
+          return cards.push(...items);
+        }
+        return _origUnshift(...items);
+      };
 
-      // 2. Verificare continuă în dicționar (galben „Deja în Flashcards”) + culoare verde pe „Toate”
+      // 2. Verificare continuă în dicționar (galben + blocare buton) & culoare constantă în „Toată lista”
       setInterval(() => {
         const dictRes = document.getElementById('offlineDictResults');
         if (dictRes && Array.isArray(cards) && cards.length) {
           Array.from(dictRes.children).forEach(row => {
             const fullTxt = normStr(row.innerText || '');
             if (!fullTxt || fullTxt.length < 3) return;
-            if (row.dataset.fcMarkedYellow === '1') return;
 
             const cleanTxt = fullTxt
-              .replace(/principal|online|offline|invata|învață|adaugat|adăugat/g, ' ')
-              .replace(/[•·]/g, ' ');
+              .replace(/principal|online|offline|invata|învață|adaugat|adăugat|deja in flashcards|in lista|în listă/g, ' ')
+              .replace(/[•·✓⭐]/g, ' ');
             const parts = cleanTxt.split(/[\n,;]+/).map(s => s.trim()).filter(s => s.length >= 2);
 
             const alreadyHave = cards.some(c => {
@@ -3495,7 +3489,6 @@ async function processBulkText() {
             });
 
             if (alreadyHave) {
-              row.dataset.fcMarkedYellow = '1';
               row.style.setProperty('background', '#fef9c3', 'important');
               row.style.setProperty('border', '1.5px solid #eab308', 'important');
               if (!row.querySelector('.fc-in-list-badge')) {
@@ -3505,6 +3498,13 @@ async function processBulkText() {
                 badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#facc15;color:#713f12;font-size:11px;font-weight:800;vertical-align:middle;';
                 const firstDiv = row.querySelector('div');
                 if (firstDiv) firstDiv.appendChild(badge);
+              }
+              const addBtn = row.querySelector('button');
+              if (addBtn && !addBtn.disabled) {
+                addBtn.disabled = true;
+                addBtn.textContent = '✓ În listă';
+                addBtn.style.setProperty('background', '#94a3b8', 'important');
+                addBtn.style.setProperty('cursor', 'not-allowed', 'important');
               }
             }
           });
@@ -3526,6 +3526,7 @@ async function processBulkText() {
         }
       }, 300);
     })();
+
 
 
 
