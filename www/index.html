@@ -3303,6 +3303,139 @@ async function processBulkText() {
       document.head.appendChild(noHorizStyle);
     })();
 
+    // ==================== 13. TEST PERSONALIZAT (DIN LISTA VERDE ACTIVĂ) + CĂSUȚĂ NUMERICĂ & REVENIRE ====================
+    (function setupCustomTestBox() {
+      const modeSel = document.getElementById('modeSelect');
+      if (!modeSel) return;
+
+      // Adăugăm opțiunea „✏️ Test: Nr. personalizat...” chiar sub Mod Normal
+      if (!modeSel.querySelector('option[value="custom"]')) {
+        const opt = document.createElement('option');
+        opt.value = 'custom';
+        opt.textContent = '✏️ Test: Nr. personalizat...';
+        modeSel.insertBefore(opt, modeSel.options[1] || null);
+      }
+
+      // Căsuță numerică curată (apare doar când alegi „Nr. personalizat”)
+      const customBox = document.createElement('div');
+      customBox.id = 'customTestCountBox';
+      customBox.style.cssText = 'display:none;width:100%;margin-top:6px;gap:6px;align-items:center;';
+      customBox.innerHTML = `
+        <input type="number" id="customTestCountInput" inputmode="numeric" min="1" placeholder="Ex: 27" style="flex:1;padding:9px 12px;border:2px solid #2563eb;border-radius:10px;font-size:15px;font-weight:700;outline:none;">
+        <button type="button" id="btnStartCustomTest" style="background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;">▶ Pornește</button>
+      `;
+      if (modeSel.parentElement) modeSel.parentElement.insertAdjacentElement('afterend', customBox);
+
+      const numIn = document.getElementById('customTestCountInput');
+      const startBtn = document.getElementById('btnStartCustomTest');
+
+      let activeTestLimit = 0;
+      let hasSavedPreTest = false;
+
+      const savePreTestOnce = () => {
+        if (hasSavedPreTest) return;
+        saveCurrentListProgress();
+        hasSavedPreTest = true;
+      };
+
+      const restoreAfterTest = () => {
+        modeSel.value = 'all';
+        customBox.style.display = 'none';
+        activeTestLimit = 0;
+        hasSavedPreTest = false;
+        const k = getActiveListKey();
+        if (!loadSavedListProgress(k)) rebuildQueue();
+        if (typeof updateHardCount === 'function') updateHardCount();
+      };
+
+      const runTestFromActivePool = (count) => {
+        const pool = getFilteredPool(); // Ia automat din Greșite / ≥2x / Favorite (care e verde) sau Toată baza!
+        if (!pool.length) {
+          alert('Lista activă nu are niciun cuvânt!');
+          restoreAfterTest();
+          return;
+        }
+        savePreTestOnce();
+        const copy = [...pool];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        const take = Math.min(count, copy.length);
+        activeTestLimit = take;
+        queue = copy.slice(0, take);
+        historyStack = [];
+        updateUndoButton();
+        isFlipped = false;
+        renderCurrentCard();
+      };
+
+      startBtn.onclick = () => {
+        const pool = getFilteredPool();
+        const n = parseInt((numIn.value || '').trim(), 10);
+        if (isNaN(n) || n < 1) {
+          alert('Scrie un număr valid (ex: 27).');
+          numIn.focus();
+          return;
+        }
+        runTestFromActivePool(Math.min(n, pool.length));
+      };
+      numIn.onkeydown = e => { if (e.key === 'Enter') startBtn.click(); };
+
+      window.changeMode = function() {
+        const val = modeSel.value;
+        if (val === 'all') {
+          customBox.style.display = 'none';
+          restoreAfterTest();
+          return;
+        }
+        if (val === 'custom') {
+          const maxAvail = getFilteredPool().length;
+          if (!maxAvail) {
+            alert('Lista activă este goală!');
+            modeSel.value = 'all';
+            return;
+          }
+          numIn.max = String(maxAvail);
+          numIn.placeholder = `Scrie nr. cuvinte (1 – ${maxAvail})...`;
+          numIn.value = '';
+          customBox.style.display = 'flex';
+          setTimeout(() => numIn.focus(), 50);
+          return;
+        }
+        customBox.style.display = 'none';
+        runTestFromActivePool(parseInt(val, 10) || 20);
+      };
+
+      // Contor real 1/27 -> 27/27 în timpul testului + revenire automată când se termină
+      const _prevRenderTest = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRenderTest === 'function') _prevRenderTest();
+        if (modeSel.value !== 'all' && activeTestLimit > 0 && counter) {
+          if (!queue.length) {
+            restoreAfterTest();
+            return;
+          }
+          const curStep = Math.max(1, Math.min(activeTestLimit, activeTestLimit - queue.length + 1));
+          counter.textContent = curStep + '/' + activeTestLimit;
+        }
+      };
+
+      // Dacă schimbi între Toată baza / Greșite / ≥2x / Favorite, iese curat din test
+      ['btnHardOnly', 'btnHard2Only', 'btnFavOnly'].forEach(btnId => {
+        const b = document.getElementById(btnId);
+        if (b) {
+          b.addEventListener('click', () => {
+            if (modeSel.value !== 'all' || customBox.style.display !== 'none') {
+              modeSel.value = 'all';
+              customBox.style.display = 'none';
+              activeTestLimit = 0;
+              hasSavedPreTest = false;
+            }
+          }, true);
+        }
+      });
+    })();
 
 
 
