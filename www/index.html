@@ -3457,47 +3457,59 @@ async function processBulkText() {
       };
     })();
 
-    // ==================== 15. ETICHETĂ GALBENĂ ÎN DICȚIONAR + CULOARE CONSTANTĂ „TOATE” ====================
-    (function fixDictBadgeAndModalAllColor() {
-      // 1. Verificare continuă în dicționar (prinde și rezultatele Online care vin cu întârziere)
+    // ==================== 15. ETICHETĂ GALBENĂ + CULOARE „TOATE” + ADĂUGARE ULTIMUL DIN DICȚIONAR ====================
+    (function fixDictBadgeModalColorAndAppendLast() {
+      // 1. Când apeși „+ Învață” din dicționar, cuvântul intră ULTIMUL în bază (cards.push în loc de unshift)
+      const dictResEl = document.getElementById('offlineDictResults');
+      if (dictResEl && !dictResEl.dataset.appendLastBound) {
+        dictResEl.dataset.appendLastBound = '1';
+        dictResEl.addEventListener('click', (e) => {
+          const btn = e.target && e.target.closest('button');
+          if (!btn) return;
+          const origUnshift = cards.unshift;
+          cards.unshift = function(...items) {
+            return cards.push(...items);
+          };
+          setTimeout(() => { cards.unshift = origUnshift; }, 50);
+        }, true);
+      }
+
+      // 2. Verificare continuă în dicționar (galben „Deja în Flashcards”) + culoare verde pe „Toate”
       setInterval(() => {
         const dictRes = document.getElementById('offlineDictResults');
-        if (!dictRes || !Array.isArray(cards) || !cards.length) return;
+        if (dictRes && Array.isArray(cards) && cards.length) {
+          Array.from(dictRes.children).forEach(row => {
+            const fullTxt = normStr(row.innerText || '');
+            if (!fullTxt || fullTxt.length < 3) return;
+            if (row.dataset.fcMarkedYellow === '1') return;
 
-        Array.from(dictRes.children).forEach(row => {
-          const fullTxt = normStr(row.innerText || '');
-          if (!fullTxt || fullTxt.length < 3) return;
-          // Dacă a fost deja marcat cu galben, nu mai facem nimic
-          if (row.dataset.fcMarkedYellow === '1') return;
+            const cleanTxt = fullTxt
+              .replace(/principal|online|offline|invata|învață|adaugat|adăugat/g, ' ')
+              .replace(/[•·]/g, ' ');
+            const parts = cleanTxt.split(/[\n,;]+/).map(s => s.trim()).filter(s => s.length >= 2);
 
-          // Extragem cuvintele din rând (fără etichetele de sistem)
-          const cleanTxt = fullTxt
-            .replace(/principal|online|offline|invata|învață|adaugat|adăugat/g, ' ')
-            .replace(/[•·]/g, ' ');
-          const parts = cleanTxt.split(/[\n,;]+/).map(s => s.trim()).filter(s => s.length >= 2);
+            const alreadyHave = cards.some(c => {
+              const cEn = normStr(c.en);
+              const cRo = normStr(c.ro);
+              return parts.some(p => p === cEn || p === cRo);
+            });
 
-          const alreadyHave = cards.some(c => {
-            const cEn = normStr(c.en);
-            const cRo = normStr(c.ro);
-            return parts.some(p => p === cEn || p === cRo);
-          });
-
-          if (alreadyHave) {
-            row.dataset.fcMarkedYellow = '1';
-            row.style.setProperty('background', '#fef9c3', 'important');
-            row.style.setProperty('border', '1.5px solid #eab308', 'important');
-            if (!row.querySelector('.fc-in-list-badge')) {
-              const badge = document.createElement('span');
-              badge.className = 'fc-in-list-badge';
-              badge.textContent = '⭐ Deja în Flashcards';
-              badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#facc15;color:#713f12;font-size:11px;font-weight:800;vertical-align:middle;';
-              const firstDiv = row.querySelector('div');
-              if (firstDiv) firstDiv.appendChild(badge);
+            if (alreadyHave) {
+              row.dataset.fcMarkedYellow = '1';
+              row.style.setProperty('background', '#fef9c3', 'important');
+              row.style.setProperty('border', '1.5px solid #eab308', 'important');
+              if (!row.querySelector('.fc-in-list-badge')) {
+                const badge = document.createElement('span');
+                badge.className = 'fc-in-list-badge';
+                badge.textContent = '⭐ Deja în Flashcards';
+                badge.style.cssText = 'display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#facc15;color:#713f12;font-size:11px;font-weight:800;vertical-align:middle;';
+                const firstDiv = row.querySelector('div');
+                if (firstDiv) firstDiv.appendChild(badge);
+              }
             }
-          }
-        });
+          });
+        }
 
-        // 2. Păstrăm culoarea verde pe „Toate” în „Toată lista” chiar și când scrii în căutare
         const modal = document.getElementById('allWordsModal');
         if (modal && modal.style.display !== 'none') {
           const savedTab = localStorage.getItem('fc_aw_last_tab') || 'all';
