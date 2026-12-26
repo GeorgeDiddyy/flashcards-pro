@@ -3437,6 +3437,25 @@ async function processBulkText() {
       });
     })();
 
+    // ==================== 14. RELUARE AUTOMATĂ DE LA ÎNCEPUT LA TERMINAREA ORICĂREI LISTE ====================
+    (function autoLoopAllListsAtEnd() {
+      const modeSel = document.getElementById('modeSelect');
+      const _prevRenderLoopEnd = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        const isNormalList = !modeSel || modeSel.value === 'all';
+        if (isNormalList && queue.length === 0) {
+          const pool = getFilteredPool();
+          if (pool.length > 0) {
+            queue = [...pool];
+            historyStack = [];
+            updateUndoButton();
+            isFlipped = false;
+            saveCurrentListProgress();
+          }
+        }
+        if (typeof _prevRenderLoopEnd === 'function') _prevRenderLoopEnd();
+      };
+    })();
 
 
 
