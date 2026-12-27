@@ -3554,7 +3554,7 @@ async function processBulkText() {
       }, 300);
     })();
 
-    // ==================== 16. SALVARE INSTANTANEE A CARDULUI CURENT LA FIECARE RANDARE (ZERO DECALAJ LA REDESCHIDERE) ====================
+    // ==================== 16. SALVARE ȘI RESTAURARE EXACTĂ LA PORNIRE (PĂSTREAZĂ CUVÂNTUL GREȘIT PESTE 5 CARDURI) ====================
     (function ensureExactCardOnReopen() {
       const _prevRenderSaveExact = window.renderCurrentCard;
       window.renderCurrentCard = function() {
@@ -3562,7 +3562,6 @@ async function processBulkText() {
         const modeSel = document.getElementById('modeSelect');
         const isNormal = !modeSel || modeSel.value === 'all';
         if (isNormal && Array.isArray(queue) && queue.length > 0 && queue[0]) {
-          // Nu suprascriem poziția listei principale cu un card temporar din Bucla Favorite
           if (typeof activeLoopCardId !== 'undefined' && queue[0].id === activeLoopCardId) return;
           try {
             const key = getActiveListKey();
@@ -3570,13 +3569,50 @@ async function processBulkText() {
             const idxInPool = pool.findIndex(c => c.id === queue[0].id);
             const mem = readPosMem();
             mem[key + '_id'] = queue[0].id;
+            mem[key + '_q15'] = queue.slice(0, 15).map(c => c.id);
             if (idxInPool !== -1) mem[key] = idxInPool + 1;
             mem.lastKey = key;
             localStorage.setItem(POS_MEM_KEY, JSON.stringify(mem));
           } catch (e) {}
         }
       };
+
+      const _prevLoadExact = window.loadSavedListProgress;
+      window.loadSavedListProgress = function(key) {
+        const ok = typeof _prevLoadExact === 'function' ? _prevLoadExact(key) : false;
+        try {
+          if (ok && key && !key.startsWith('test_')) {
+            const mem = readPosMem();
+            const q15 = mem[key + '_q15'];
+            if (Array.isArray(q15) && q15.length > 1) {
+              const poolMap = new Map(getFilteredPool().map(c => [c.id, c]));
+              const head = [];
+              const used = new Set();
+              q15.forEach(id => {
+                if (poolMap.has(id) && !used.has(id)) {
+                  head.push(poolMap.get(id));
+                  used.add(id);
+                }
+              });
+              if (head.length > 0) {
+                const rest = queue.filter(c => !used.has(c.id));
+                queue = head.concat(rest);
+                isFlipped = false;
+                if (typeof _prevRenderSaveExact === 'function') _prevRenderSaveExact();
+              }
+            }
+          }
+        } catch (e) {}
+        return ok;
+      };
+
+      // Aplicăm imediat restaurarea exactă la pornire (după ce toate secțiunile 1–16 sunt încărcate)
+      const initKey = getActiveListKey();
+      if (initKey && !initKey.startsWith('test_')) {
+        loadSavedListProgress(initKey);
+      }
     })();
+
 
 
 
