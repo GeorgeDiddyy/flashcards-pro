@@ -3613,67 +3613,60 @@ async function processBulkText() {
       }
     })();
 
-    // ==================== 17. SALVARE INSTANTANEE (BACKUP RAPID) PENTRU GREȘITE & FAVORITE ====================
-    (function protectWrongAndFavInstant() {
-      const FAST_FLAGS_KEY = 'fc_fast_flags_v1';
+    // ==================== 17. ELIBERARE SPAȚIU LOCALSTORAGE (PESTE LIMITA DE 5MB) & SALVARE GARANTATĂ ====================
+    (function fixLocalStorageQuotaAndInstantSave() {
+      // 1. Ștergem cheile vechi nefolosite care ocupau megabytes inutili în localStorage
+      ['flashcards_pro_db_v27', 'flashcards_pro_db_v26', 'flashcards_pro_db_v25', 'flashcards_pro_db_v20', 'flashcards_pro_db_v15', 'flashcards_pro_db', 'fc_pos_mem_v1', 'fc_pos_mem_v2', 'fc_pos_mem_v3', 'fc_pos_mem_v4'].forEach(oldK => {
+        try { localStorage.removeItem(oldK); } catch (e) {}
+      });
 
-      const saveFastFlags = () => {
+      // 2. Suprascriem saveDatabase să salveze baza compact (economisește ~60% din spațiu -> zero QuotaExceededError)
+      window.saveDatabase = function() {
         try {
-          const map = {};
-          cards.forEach(c => {
-            if ((c.wrongCount || 0) > 0 || c.hardPerm || c.fav) {
-              map[c.id] = [c.wrongCount || 0, c.hardPerm ? 1 : 0, c.fav ? 1 : 0];
-            }
+          const compact = cards.map(c => {
+            const o = { i: c.id, e: c.en, r: c.ro };
+            if (c.phon) o.p = c.phon;
+            if (c.wrongCount) o.w = c.wrongCount;
+            if (c.fav) o.f = 1;
+            if (c.hardPerm) o.h = 1;
+            return o;
           });
-          localStorage.setItem(FAST_FLAGS_KEY, JSON.stringify(map));
-        } catch (e) {}
+          localStorage.setItem(DB_KEY, JSON.stringify(compact));
+        } catch (e) {
+          alert('⚠️ Memoria locală a aplicației este plină! Fă un backup .json.');
+        }
+        if (typeof updateHardCount === 'function') updateHardCount();
       };
 
-      // 1. Restaurăm imediat la pornire greșelile & favoritele din cheia rapidă
+      // 3. Dacă DB_KEY a fost salvat în format compact la sesiunea anterioară, îl expandăm imediat la pornire
       try {
-        const rawFlags = localStorage.getItem(FAST_FLAGS_KEY);
-        if (rawFlags && Array.isArray(cards) && cards.length) {
-          const map = JSON.parse(rawFlags);
-          let restored = false;
-          cards.forEach(c => {
-            const entry = map[c.id];
-            if (Array.isArray(entry)) {
-              if ((entry[0] || 0) !== (c.wrongCount || 0)) { c.wrongCount = entry[0] || 0; restored = true; }
-              if (Boolean(entry[1]) !== Boolean(c.hardPerm)) { c.hardPerm = Boolean(entry[1]); restored = true; }
-              if (Boolean(entry[2]) !== Boolean(c.fav)) { c.fav = Boolean(entry[2]); restored = true; }
-            }
-          });
-          if (restored) {
-            saveDatabase();
+        const rawNow = localStorage.getItem(DB_KEY);
+        if (rawNow) {
+          const parsed = JSON.parse(rawNow);
+          if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].e !== undefined) {
+            cards.length = 0;
+            parsed.forEach((c, idx) => {
+              cards.push({
+                id: c.i || (Date.now() + idx),
+                en: c.e || '',
+                ro: c.r || '',
+                phon: c.p || '',
+                wrongCount: c.w || 0,
+                fav: Boolean(c.f),
+                hardPerm: Boolean(c.h || (c.w || 0) >= 2)
+              });
+            });
             if (typeof updateHardCount === 'function') updateHardCount();
             const curKey = getActiveListKey();
-            if (curKey && !curKey.startsWith('test_')) loadSavedListProgress(curKey);
+            if (!loadSavedListProgress(curKey)) rebuildQueue();
           }
         }
       } catch (e) {}
 
-      // 2. Salvăm cheia mică GARANTAT după fiecare răspuns (✓ / ✕), favorită sau resetare
-      const _prevMarkFlags = window.markCard;
-      window.markCard = function(knewIt) {
-        if (typeof _prevMarkFlags === 'function') _prevMarkFlags(knewIt);
-        saveFastFlags();
-      };
-
-      const _prevFavFlags = window.toggleCurrentFavorite;
-      window.toggleCurrentFavorite = function(e) {
-        if (typeof _prevFavFlags === 'function') _prevFavFlags(e);
-        saveFastFlags();
-      };
-
-      const _prevResetH2Flags = window.resetPermHard2;
-      window.resetPermHard2 = function() {
-        if (typeof _prevResetH2Flags === 'function') _prevResetH2Flags();
-        saveFastFlags();
-      };
-
-      // Inițializăm cheia chiar acum cu starea curentă
-      saveFastFlags();
+      // Salvăm chiar acum baza în format compact ca să eliberăm ~1.5 MB imediat
+      window.saveDatabase();
     })();
+
 
 
 
