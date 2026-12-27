@@ -3629,7 +3629,7 @@ async function processBulkText() {
         } catch (e) {}
       };
 
-      // Restaurăm imediat la pornire orice greșeală/favorită salvată în cheia rapidă
+      // 1. Restaurăm imediat la pornire greșelile & favoritele din cheia rapidă
       try {
         const rawFlags = localStorage.getItem(FAST_FLAGS_KEY);
         if (rawFlags && Array.isArray(cards) && cards.length) {
@@ -3638,9 +3638,9 @@ async function processBulkText() {
           cards.forEach(c => {
             const entry = map[c.id];
             if (Array.isArray(entry)) {
-              if ((entry[0] || 0) > (c.wrongCount || 0)) { c.wrongCount = entry[0]; restored = true; }
-              if (entry[1] && !c.hardPerm) { c.hardPerm = true; restored = true; }
-              if (entry[2] && !c.fav) { c.fav = true; restored = true; }
+              if ((entry[0] || 0) !== (c.wrongCount || 0)) { c.wrongCount = entry[0] || 0; restored = true; }
+              if (Boolean(entry[1]) !== Boolean(c.hardPerm)) { c.hardPerm = Boolean(entry[1]); restored = true; }
+              if (Boolean(entry[2]) !== Boolean(c.fav)) { c.fav = Boolean(entry[2]); restored = true; }
             }
           });
           if (restored) {
@@ -3652,13 +3652,29 @@ async function processBulkText() {
         }
       } catch (e) {}
 
-      // Salvăm cheia mică instantaneu la fiecare marcaj (✓ / ✕ / ⭐)
-      const _prevSaveDbFlags = window.saveDatabase;
-      window.saveDatabase = function() {
+      // 2. Salvăm cheia mică GARANTAT după fiecare răspuns (✓ / ✕), favorită sau resetare
+      const _prevMarkFlags = window.markCard;
+      window.markCard = function(knewIt) {
+        if (typeof _prevMarkFlags === 'function') _prevMarkFlags(knewIt);
         saveFastFlags();
-        if (typeof _prevSaveDbFlags === 'function') _prevSaveDbFlags();
       };
+
+      const _prevFavFlags = window.toggleCurrentFavorite;
+      window.toggleCurrentFavorite = function(e) {
+        if (typeof _prevFavFlags === 'function') _prevFavFlags(e);
+        saveFastFlags();
+      };
+
+      const _prevResetH2Flags = window.resetPermHard2;
+      window.resetPermHard2 = function() {
+        if (typeof _prevResetH2Flags === 'function') _prevResetH2Flags();
+        saveFastFlags();
+      };
+
+      // Inițializăm cheia chiar acum cu starea curentă
+      saveFastFlags();
     })();
+
 
 
 
