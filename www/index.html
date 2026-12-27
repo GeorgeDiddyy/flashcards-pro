@@ -3554,6 +3554,29 @@ async function processBulkText() {
       }, 300);
     })();
 
+    // ==================== 16. SALVARE INSTANTANEE A CARDULUI CURENT LA FIECARE RANDARE (ZERO DECALAJ LA REDESCHIDERE) ====================
+    (function ensureExactCardOnReopen() {
+      const _prevRenderSaveExact = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRenderSaveExact === 'function') _prevRenderSaveExact();
+        const modeSel = document.getElementById('modeSelect');
+        const isNormal = !modeSel || modeSel.value === 'all';
+        if (isNormal && Array.isArray(queue) && queue.length > 0 && queue[0]) {
+          // Nu suprascriem poziția listei principale cu un card temporar din Bucla Favorite
+          if (typeof activeLoopCardId !== 'undefined' && queue[0].id === activeLoopCardId) return;
+          try {
+            const key = getActiveListKey();
+            const pool = getFilteredPool();
+            const idxInPool = pool.findIndex(c => c.id === queue[0].id);
+            const mem = readPosMem();
+            mem[key + '_id'] = queue[0].id;
+            if (idxInPool !== -1) mem[key] = idxInPool + 1;
+            mem.lastKey = key;
+            localStorage.setItem(POS_MEM_KEY, JSON.stringify(mem));
+          } catch (e) {}
+        }
+      };
+    })();
 
 
 
