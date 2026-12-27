@@ -3613,6 +3613,52 @@ async function processBulkText() {
       }
     })();
 
+    // ==================== 17. SALVARE INSTANTANEE (BACKUP RAPID) PENTRU GREȘITE & FAVORITE ====================
+    (function protectWrongAndFavInstant() {
+      const FAST_FLAGS_KEY = 'fc_fast_flags_v1';
+
+      const saveFastFlags = () => {
+        try {
+          const map = {};
+          cards.forEach(c => {
+            if ((c.wrongCount || 0) > 0 || c.hardPerm || c.fav) {
+              map[c.id] = [c.wrongCount || 0, c.hardPerm ? 1 : 0, c.fav ? 1 : 0];
+            }
+          });
+          localStorage.setItem(FAST_FLAGS_KEY, JSON.stringify(map));
+        } catch (e) {}
+      };
+
+      // Restaurăm imediat la pornire orice greșeală/favorită salvată în cheia rapidă
+      try {
+        const rawFlags = localStorage.getItem(FAST_FLAGS_KEY);
+        if (rawFlags && Array.isArray(cards) && cards.length) {
+          const map = JSON.parse(rawFlags);
+          let restored = false;
+          cards.forEach(c => {
+            const entry = map[c.id];
+            if (Array.isArray(entry)) {
+              if ((entry[0] || 0) > (c.wrongCount || 0)) { c.wrongCount = entry[0]; restored = true; }
+              if (entry[1] && !c.hardPerm) { c.hardPerm = true; restored = true; }
+              if (entry[2] && !c.fav) { c.fav = true; restored = true; }
+            }
+          });
+          if (restored) {
+            saveDatabase();
+            if (typeof updateHardCount === 'function') updateHardCount();
+            const curKey = getActiveListKey();
+            if (curKey && !curKey.startsWith('test_')) loadSavedListProgress(curKey);
+          }
+        }
+      } catch (e) {}
+
+      // Salvăm cheia mică instantaneu la fiecare marcaj (✓ / ✕ / ⭐)
+      const _prevSaveDbFlags = window.saveDatabase;
+      window.saveDatabase = function() {
+        saveFastFlags();
+        if (typeof _prevSaveDbFlags === 'function') _prevSaveDbFlags();
+      };
+    })();
 
 
 
