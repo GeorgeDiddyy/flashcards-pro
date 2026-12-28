@@ -3682,6 +3682,113 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 20. SORTARE „TOP GREȘITE” ÎN TOATĂ LISTA (DE LA CEL MAI GREȘIT ÎN JOS) ====================
+    (function setupTopWrongSortInModal() {
+      let topWrongMode = false;
+
+      const _prevOpenModalTopW = window.openAllWordsModal;
+      window.openAllWordsModal = function() {
+        topWrongMode = false;
+        if (typeof _prevOpenModalTopW === 'function') _prevOpenModalTopW();
+
+        setTimeout(() => {
+          const hardRow = document.getElementById('injectedHardTabs');
+          if (!hardRow || document.getElementById('btnModalTopWrong')) return;
+
+          // Facem rândul cu 3 coloane egale: 🎯 Greșite | 🔥 ≥2x | 📊 Top Greșite
+          hardRow.style.gridTemplateColumns = '1fr 1fr 1fr';
+
+          const btnTopW = document.createElement('button');
+          btnTopW.id = 'btnModalTopWrong';
+          btnTopW.type = 'button';
+          btnTopW.textContent = '📊 Top Greșite';
+          btnTopW.style.cssText = 'padding:8px 4px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;';
+
+          const paintTopWBtn = () => {
+            btnTopW.style.setProperty('background', topWrongMode ? '#16a34a' : '#7c3aed', 'important');
+            btnTopW.style.setProperty('color', '#fff', 'important');
+          };
+
+          btnTopW.onclick = () => {
+            topWrongMode = !topWrongMode;
+            paintTopWBtn();
+
+            const box = document.getElementById('allWordsContainer');
+            const countEl = document.getElementById('allWordsCount');
+            if (!box) return;
+
+            if (!topWrongMode) {
+              if (typeof renderAllWordsList === 'function') renderAllWordsList();
+              return;
+            }
+
+            // Dezactivăm culoarea verde de pe celelalte tab-uri când Top Greșite e activ
+            const allTab = document.getElementById('btnModalAll');
+            const favBtn = document.getElementById('btnModalFav');
+            const b1 = hardRow.children[0];
+            const b2 = hardRow.children[1];
+            if (allTab) allTab.style.setProperty('background', '#2563eb', 'important');
+            if (favBtn) favBtn.style.setProperty('background', '#eab308', 'important');
+            if (b1) b1.style.setProperty('background', '#dc2626', 'important');
+            if (b2) b2.style.setProperty('background', '#2563eb', 'important');
+
+            const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+            const sortedWrong = cards
+              .filter(c => (c.wrongCount || 0) > 0 || c.hardPerm)
+              .filter(c => !q || normStr(c.en).includes(q) || normStr(c.ro).includes(q))
+              .sort((a, b) => {
+                const diff = (b.wrongCount || 0) - (a.wrongCount || 0);
+                if (diff !== 0) return diff;
+                return (b.hardPerm ? 1 : 0) - (a.hardPerm ? 1 : 0);
+              });
+
+            if (countEl) countEl.textContent = sortedWrong.length;
+            if (!sortedWrong.length) {
+              box.innerHTML = '<div style="padding:12px;color:#64748b;text-align:center;">Nu ai încă cuvinte greșite.</div>';
+              return;
+            }
+
+            box.innerHTML = sortedWrong.map((c, idx) => {
+              const w = c.wrongCount || 0;
+              const badgeTxt = w > 0 ? `❌ ${w}x` : '🔥 ≥2x';
+              const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
+              return `<div class="search-item" style="background:${idx === 0 ? '#fef2f2' : '#fff'};border-radius:8px;">
+                <div>
+                  <strong>${idx + 1}. ${escapeHtml(c.en)}</strong>
+                  <span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:800;">${badgeTxt}</span>
+                  ${c.phon ? `<span style="color:#64748b;font-size:12px;"> ${escapeHtml(c.phon)}</span>` : ''}
+                  <div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div>
+                </div>
+                <div class="search-item-actions">
+                  <button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalTopWrong').click(); document.getElementById('btnModalTopWrong').click();">${c.fav ? '⭐' : '☆'}</button>
+                  <button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button>
+                  <button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button>
+                  <button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalTopWrong').click(); document.getElementById('btnModalTopWrong').click();">✕</button>
+                </div>
+              </div>`;
+            }).join('');
+            box.scrollTop = 0;
+          };
+
+          // Dacă apeși pe alt tab din modal, dezactivăm Top Greșite
+          [document.getElementById('btnModalAll'), document.getElementById('btnModalFav'), hardRow.children[0], hardRow.children[1]].forEach(el => {
+            if (el) el.addEventListener('click', () => { topWrongMode = false; paintTopWBtn(); }, true);
+          });
+
+          // Dacă scrii în caseta de căutare cât timp e activ Top Greșite, filtrează păstrând ordinea descrescătoare
+          const filterIn = document.getElementById('allWordsFilter');
+          if (filterIn) {
+            filterIn.addEventListener('input', () => {
+              if (topWrongMode) {
+                setTimeout(() => { topWrongMode = false; btnTopW.click(); }, 160);
+              }
+            });
+          }
+
+          hardRow.appendChild(btnTopW);
+        }, 90);
+      };
+    })();
 
 
 
