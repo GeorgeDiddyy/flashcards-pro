@@ -4167,6 +4167,52 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 25. BUTON „▶ EXERSEAZĂ SEIFUL 💎 ≥10x” PE CARDURILE PRINCIPALE ====================
+    (function setupPracticeVault10xButton() {
+      const getMaxVal = (c) => {
+        let m = {};
+        try { m = JSON.parse(localStorage.getItem('fc_max_wrong_map_v1') || '{}') || {}; } catch (e) {}
+        return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
+      };
+
+      const _prevOpenModal25 = window.openAllWordsModal;
+      window.openAllWordsModal = function() {
+        if (typeof _prevOpenModal25 === 'function') _prevOpenModal25();
+
+        setTimeout(() => {
+          const btnVault = document.getElementById('btnModalVault10');
+          const box = document.getElementById('allWordsContainer');
+          if (!btnVault || !box) return;
+
+          btnVault.addEventListener('click', () => {
+            setTimeout(() => {
+              const vaultList = cards
+                .filter(c => getMaxVal(c) >= 10)
+                .sort((a, b) => getMaxVal(b) - getMaxVal(a));
+
+              if (!vaultList.length || document.getElementById('btnStartVaultSession')) return;
+
+              const startBar = document.createElement('div');
+              startBar.id = 'btnStartVaultSession';
+              startBar.style.cssText = 'margin-bottom:10px;';
+              startBar.innerHTML = `<button type="button" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 8px rgba(2,132,199,0.28);">▶ Exersează Seiful 💎 ≥10x pe carduri (${vaultList.length})</button>`;
+
+              startBar.querySelector('button').onclick = () => {
+                queue = [...vaultList];
+                isFlipped = false;
+                if (typeof closeModal === 'function') closeModal('allWordsModal');
+                if (typeof renderCurrentCard === 'function') renderCurrentCard();
+                if (typeof showQuickToast === 'function') {
+                  showQuickToast(`💎 Exersezi Seiful (${vaultList.length} cuvinte critice)`, '#0284c7');
+                }
+              };
+
+              box.insertBefore(startBar, box.firstChild);
+            }, 30);
+          });
+        }, 150);
+      };
+    })();
 
 
 
