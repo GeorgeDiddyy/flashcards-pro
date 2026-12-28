@@ -3883,6 +3883,139 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 22. BUTON ȘTERGERE RAPIDĂ PENTRU CUVINTELE CU BULINĂ VERDE 🟢 (ȘTIUTE DIN PRIMA) ====================
+    (function addDeleteFirstTryKnownButton() {
+      const clearAllBtn = document.querySelector('button[onclick*="clearAllDatabase"]');
+      if (!clearAllBtn || document.getElementById('btnDeleteGreenDots')) return;
+
+      const btnDelGreen = document.createElement('button');
+      btnDelGreen.id = 'btnDeleteGreenDots';
+      btnDelGreen.type = 'button';
+      btnDelGreen.className = 'btn-danger-full';
+      btnDelGreen.style.cssText = 'background:#15803d;color:#fff;border:none;margin-top:6px;';
+      btnDelGreen.textContent = '🟢 Șterge cuvintele știute din prima (🟢)';
+
+      btnDelGreen.onclick = () => {
+        let okSet = new Set();
+        try { okSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
+
+        const toDelete = cards.filter(c => okSet.has(c.id) && (c.wrongCount || 0) === 0 && !c.hardPerm && !c.fav);
+        if (!toDelete.length) {
+          alert('Nu ai cuvinte cu bulină verde 🟢 de șters (cuvintele Favorite sau din ≥2x sunt protejate automat).');
+          return;
+        }
+
+        if (!confirm(`Ștergi definitiv cele ${toDelete.length} cuvinte știute din prima (🟢)?\n\n(Cuvintele ⭐ Favorite, 🎯 Greșite și 🔥 ≥2x rămân 100% intacte!)`)) return;
+
+        const delIds = new Set(toDelete.map(c => c.id));
+        cards = cards.filter(c => !delIds.has(c.id));
+        queue = queue.filter(c => !delIds.has(c.id));
+        historyStack = [];
+        updateUndoButton();
+
+        delIds.forEach(id => okSet.delete(id));
+        try { localStorage.setItem('fc_first_try_known_ids', JSON.stringify(Array.from(okSet))); } catch (e) {}
+
+        saveDatabase();
+        renderCurrentCard();
+        saveCurrentListProgress();
+        alert(`✅ Au fost șterse ${toDelete.length} cuvinte știute din prima!`);
+      };
+
+      clearAllBtn.insertAdjacentElement('afterend', btnDelGreen);
+    })();
+
+    // ==================== 23. CONTOR RECORD MAXIM DE GREȘELI PENTRU LISTA ≥2x (🔥 max Nx) ====================
+    (function trackMaxWrongForHard2x() {
+      const MAX_W_KEY = 'fc_max_wrong_map_v1';
+      const loadMaxMap = () => {
+        try { return JSON.parse(localStorage.getItem(MAX_W_KEY) || '{}') || {}; }
+        catch (e) { return {}; }
+      };
+      const saveMaxMap = (m) => {
+        try { localStorage.setItem(MAX_W_KEY, JSON.stringify(m)); }
+        catch (e) {}
+      };
+
+      const maxMap = loadMaxMap();
+      let mapChanged = false;
+      if (Array.isArray(cards)) {
+        cards.forEach(c => {
+          const curW = c.wrongCount || 0;
+          const prevMax = maxMap[c.id] || 0;
+          const baseMin = c.hardPerm ? 2 : 0;
+          const best = Math.max(curW, prevMax, baseMin);
+          if (best > 0 && best !== prevMax) {
+            maxMap[c.id] = best;
+            mapChanged = true;
+          }
+        });
+        if (mapChanged) saveMaxMap(maxMap);
+      }
+
+      const _prevMarkMaxW = window.markCard;
+      window.markCard = function(knewIt) {
+        const currentCard = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+        if (typeof _prevMarkMaxW === 'function') _prevMarkMaxW(knewIt);
+        if (currentCard && !knewIt) {
+          const w = currentCard.wrongCount || 0;
+          const m = loadMaxMap();
+          if (w > (m[currentCard.id] || 0)) {
+            m[currentCard.id] = w;
+            saveMaxMap(m);
+          }
+        }
+      };
+
+      const _prevRenderMaxW = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRenderMaxW === 'function') _prevRenderMaxW();
+        const badge = document.getElementById('cardWrongCounterBadge');
+        if (!badge || !Array.isArray(queue) || !queue[0]) return;
+        const cur = queue[0];
+        const m = loadMaxMap();
+        const maxVal = Math.max(cur.wrongCount || 0, m[cur.id] || 0, cur.hardPerm ? 2 : 0);
+        if ((cur.wrongCount || 0) === 0 && cur.hardPerm && maxVal >= 2) {
+          badge.style.display = 'inline-block';
+          badge.textContent = `🔥 ≥2x (max ${maxVal}x)`;
+        } else if ((cur.wrongCount || 0) > 0 && maxVal > (cur.wrongCount || 0)) {
+          badge.textContent = `❌ Greșit: ${cur.wrongCount}x (max ${maxVal}x)${cur.hardPerm ? ' • 🔥 ≥2x' : ''}`;
+        }
+      };
+
+      const enrichHard2Tags = (box) => {
+        if (!box) return;
+        const m = loadMaxMap();
+        const byEn = new Map();
+        cards.forEach(c => {
+          if (c.hardPerm || (m[c.id] || 0) >= 2) byEn.set(normStr(c.en), c);
+        });
+        Array.from(box.children).forEach(row => {
+          const tag = row.querySelector('.aw-wrong-tag');
+          const strong = row.querySelector('strong');
+          if (!tag || !strong) return;
+          const wTxt = normStr(strong.textContent.replace(/^\d+\.\s*/, ''));
+          const c = byEn.get(wTxt);
+          if (!c) return;
+          const maxVal = Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
+          if (tag.textContent.includes('≥2x') && maxVal >= 2) {
+            tag.textContent = `🔥 max ${maxVal}x`;
+          }
+        });
+      };
+
+      const _prevRenderAllMaxW = window.renderAllWordsList;
+      window.renderAllWordsList = function() {
+        if (typeof _prevRenderAllMaxW === 'function') _prevRenderAllMaxW();
+        enrichHard2Tags(document.getElementById('allWordsContainer'));
+      };
+
+      const _prevSearchMaxW = window.handleSearch;
+      window.handleSearch = function() {
+        if (typeof _prevSearchMaxW === 'function') _prevSearchMaxW();
+        enrichHard2Tags(document.getElementById('searchResults'));
+      };
+    })();
 
 
 
