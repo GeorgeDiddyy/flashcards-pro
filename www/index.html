@@ -3634,8 +3634,8 @@ async function processBulkText() {
       };
     })();
 
-    // ==================== 19. BIFĂ VERDE ✅ DOAR CÂND UN CUVÂNT GREȘIT AJUNGE DE LA ≥1 LA 0 PRIN „ȘTIUT” ====================
-    (function showGreenCheckOnlyWhenCuredFromWrong() {
+    // ==================== 19. CUVÂNT VERDE PE CARD CÂND ESTE RECUPERAT DE LA GREȘIT LA 0 ====================
+    (function colorWordGreenWhenCuredFromWrong() {
       const CURED_KEY = 'fc_cured_from_wrong_ids';
       const getCuredSet = () => {
         try { return new Set(JSON.parse(localStorage.getItem(CURED_KEY) || '[]')); }
@@ -3646,34 +3646,30 @@ async function processBulkText() {
         catch (e) {}
       };
 
-      const syncGreenCheckBadge = () => {
-        const cardBox = document.getElementById('flashcard');
-        if (!cardBox) return;
+      const applyGreenWordColor = () => {
+        const wordEl = document.getElementById('mainWord');
+        if (!wordEl) return;
 
-        let greenCheckBadge = document.getElementById('cardMasteredGreenCheck');
-        if (!greenCheckBadge) {
-          greenCheckBadge = document.createElement('div');
-          greenCheckBadge.id = 'cardMasteredGreenCheck';
-          greenCheckBadge.textContent = '✅';
-          greenCheckBadge.title = 'Vindecat (greșit anterior, acum 0)';
-          greenCheckBadge.style.cssText = 'position:absolute;right:12px;bottom:52px;z-index:25;width:34px;height:34px;border-radius:10px;background:#dcfce7;border:1.5px solid #16a34a;display:none;align-items:center;justify-content:center;font-size:17px;box-shadow:0 2px 6px rgba(22,163,74,0.2);pointer-events:none;';
-          cardBox.appendChild(greenCheckBadge);
-        }
+        // Ștergem vechea bifă plutitoare dacă a rămas în DOM
+        const oldBadge = document.getElementById('cardMasteredGreenCheck');
+        if (oldBadge) oldBadge.remove();
 
         if (!Array.isArray(queue) || queue.length === 0 || !queue[0]) {
-          greenCheckBadge.style.setProperty('display', 'none', 'important');
+          wordEl.style.removeProperty('color');
           return;
         }
 
         const cur = queue[0];
         const w = cur.wrongCount || 0;
-        const curedSet = getCuredSet();
-        const showIt = (w === 0 && curedSet.has(cur.id));
-        greenCheckBadge.style.setProperty('display', showIt ? 'flex' : 'none', 'important');
+        const isCured = (w === 0 && getCuredSet().has(cur.id));
+
+        if (isCured) {
+          wordEl.style.setProperty('color', '#16a34a', 'important');
+        } else {
+          wordEl.style.removeProperty('color');
+        }
       };
 
-      // Când apeși ✓ (knewIt) pe un card care avea wrongCount >= 1 și ajunge la 0 -> îl adăugăm în CURED_KEY
-      // Când apeși ✕ (knewIt === false) -> îl scoatem din CURED_KEY
       const _prevMarkCured = window.markCard;
       window.markCard = function(knewIt) {
         const answered = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
@@ -3687,21 +3683,26 @@ async function processBulkText() {
           if (knewIt && prevW >= 1 && newW === 0) {
             curedSet.add(answered.id);
             saveCuredSet(curedSet);
+            if (typeof showQuickToast === 'function') {
+              showQuickToast('✅ Recuperat (0 greșeli): ' + answered.en, '#16a34a');
+            }
           } else if (!knewIt || newW > 0) {
             if (curedSet.delete(answered.id)) saveCuredSet(curedSet);
           }
         }
-        syncGreenCheckBadge();
+        applyGreenWordColor();
       };
 
-      const _prevRenderGreenCheck = window.renderCurrentCard;
+      const _prevRenderGreenWord = window.renderCurrentCard;
       window.renderCurrentCard = function() {
-        if (typeof _prevRenderGreenCheck === 'function') _prevRenderGreenCheck();
-        syncGreenCheckBadge();
+        if (typeof _prevRenderGreenWord === 'function') _prevRenderGreenWord();
+        applyGreenWordColor();
       };
 
-      setTimeout(syncGreenCheckBadge, 80);
+      setTimeout(applyGreenWordColor, 80);
     })();
+
+
 
 
 
