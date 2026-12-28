@@ -4314,8 +4314,8 @@ async function processBulkText() {
       setTimeout(syncCompactFavAndVaultLabels, 100);
     })();
 
-    // ==================== 26. INSIGNĂ COMPACTĂ PE CARD (❌ N / 🔥 N) CU NUMĂR VERDE LA SCĂDERE ȘI ROȘU LA CREȘTERE ====================
-    (function setupCleanDynamicCounterBadge() {
+    // ==================== 26. CONTOR UNIC (🎯 N) PE CARD, ÎN LISTĂ ȘI LA CĂUTARE (NUMĂR ROȘU LA CREȘTERE / VERDE LA SCĂDERE) ====================
+    (function setupUnifiedCardCounterBadge() {
       const DIR_KEY = 'fc_wrong_dir_map_v1'; // 1 = urcat (roșu), -1 = scăzut (verde)
       const loadDirMap = () => {
         try { return JSON.parse(localStorage.getItem(DIR_KEY) || '{}') || {}; }
@@ -4324,6 +4324,12 @@ async function processBulkText() {
       const saveDirMap = (m) => {
         try { localStorage.setItem(DIR_KEY, JSON.stringify(m)); }
         catch (e) {}
+      };
+
+      const getMaxVal = (c) => {
+        let m = {};
+        try { m = JSON.parse(localStorage.getItem('fc_max_wrong_map_v1') || '{}') || {}; } catch (e) {}
+        return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
       };
 
       const _prevMarkDir = window.markCard;
@@ -4346,7 +4352,8 @@ async function processBulkText() {
         }
       };
 
-      const paintCleanBadge = () => {
+      // 1. Actualizare insignă pe cardul principal
+      const paintUnifiedBadge = () => {
         const badge = document.getElementById('cardWrongCounterBadge');
         if (!badge) return;
         if (!Array.isArray(queue) || queue.length === 0 || !queue[0]) {
@@ -4356,33 +4363,94 @@ async function processBulkText() {
 
         const cur = queue[0];
         const w = cur.wrongCount || 0;
-        const isHard2 = Boolean(cur.hardPerm);
+        const inHistory = Boolean(cur.hardPerm) || getMaxVal(cur) >= 10;
 
-        if (w <= 0 && !isHard2) {
+        if (w <= 0 && !inHistory) {
           badge.style.display = 'none';
           return;
         }
 
         const dirMap = loadDirMap();
-        const isGreen = (dirMap[cur.id] === -1);
-        const icon = isHard2 ? '🔥' : '❌';
+        const isGreen = (dirMap[cur.id] === -1) || (w === 0 && inHistory);
         const numColor = isGreen ? '#16a34a' : '#dc2626';
 
         badge.style.display = 'inline-block';
         badge.style.setProperty('background', '#f8fafc', 'important');
         badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
         badge.style.setProperty('color', '#0f172a', 'important');
-        badge.innerHTML = `${icon} <span style="color:${numColor};font-weight:900;font-size:13px;">${w}</span>`;
+        badge.innerHTML = `🎯 <span style="color:${numColor};font-weight:900;font-size:13px;">${w}</span>`;
+      };
+
+      // 2. Actualizare unitară și în „Toată lista” + „Caută și Editează”
+      const unifyListTags = (box) => {
+        if (!box) return;
+        const dirMap = loadDirMap();
+        const byEn = new Map();
+        for (let i = 0; i < cards.length; i++) {
+          const c = cards[i];
+          if ((c.wrongCount || 0) > 0 || c.hardPerm || getMaxVal(c) >= 10) {
+            byEn.set(normStr(c.en), c);
+          }
+        }
+
+        const rows = box.children;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const strong = row.querySelector('strong');
+          if (!strong) continue;
+          const wordTxt = normStr(strong.textContent.replace(/^\d+\.\s*/, ''));
+          const c = byEn.get(wordTxt);
+          if (!c) continue;
+
+          const w = c.wrongCount || 0;
+          const inHistory = Boolean(c.hardPerm) || getMaxVal(c) >= 10;
+          if (w <= 0 && !inHistory) continue;
+
+          const isGreen = (dirMap[c.id] === -1) || (w === 0 && inHistory);
+          const numColor = isGreen ? '#16a34a' : '#dc2626';
+
+          let tag = row.querySelector('.aw-wrong-tag');
+          if (!tag) {
+            tag = document.createElement('span');
+            tag.className = 'aw-wrong-tag';
+            strong.insertAdjacentElement('afterend', tag);
+          }
+          tag.style.cssText = 'display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;vertical-align:middle;';
+          tag.innerHTML = `🎯 <span style="color:${numColor};font-weight:900;">${w}</span>`;
+        }
       };
 
       const _prevRenderClean26 = window.renderCurrentCard;
       window.renderCurrentCard = function() {
         if (typeof _prevRenderClean26 === 'function') _prevRenderClean26();
-        paintCleanBadge();
+        paintUnifiedBadge();
       };
 
-      setTimeout(paintCleanBadge, 80);
+      const _prevRenderAll26 = window.renderAllWordsList;
+      window.renderAllWordsList = function() {
+        if (typeof _prevRenderAll26 === 'function') _prevRenderAll26();
+        unifyListTags(document.getElementById('allWordsContainer'));
+      };
+
+      const _prevSearch26 = window.handleSearch;
+      window.handleSearch = function() {
+        if (typeof _prevSearch26 === 'function') _prevSearch26();
+        unifyListTags(document.getElementById('searchResults'));
+      };
+
+      // Actualizăm și tab-urile interne din modal (Top Greșite / Seif 💎) după randare
+      const modalContainer = document.getElementById('allWordsContainer');
+      if (modalContainer && !modalContainer.dataset.unify26Obs) {
+        modalContainer.dataset.unify26Obs = '1';
+        new MutationObserver(() => unifyListTags(modalContainer)).observe(modalContainer, { childList: true });
+      }
+
+      setTimeout(paintUnifiedBadge, 80);
     })();
+
+
+
+
 
 
 
