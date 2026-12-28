@@ -614,18 +614,6 @@ apple - măr"></textarea>
       try {
         const parsed = JSON.parse(raw);
         cards = parsed.map((c, idx) => {
-                      if (c.e !== undefined || c.r !== undefined) {
-            return {
-              id: c.i || (Date.now() + idx),
-              en: c.e || '',
-              ro: c.r || '',
-              phon: c.p || '',
-              wrongCount: c.w || 0,
-              fav: Boolean(c.f),
-              hardPerm: Boolean(c.h || (c.w || 0) >= 2)
-            };
-                      }
-            
           if (c.en !== undefined && c.ro !== undefined) {
             return {
               id: c.id || (Date.now() + idx),
@@ -3565,93 +3553,6 @@ async function processBulkText() {
         }
       }, 300);
     })();
-
-    // ==================== 16. SALVARE ȘI RESTAURARE EXACTĂ LA PORNIRE (PĂSTREAZĂ CUVÂNTUL GREȘIT PESTE 5 CARDURI) ====================
-    (function ensureExactCardOnReopen() {
-      const _prevRenderSaveExact = window.renderCurrentCard;
-      window.renderCurrentCard = function() {
-        if (typeof _prevRenderSaveExact === 'function') _prevRenderSaveExact();
-        const modeSel = document.getElementById('modeSelect');
-        const isNormal = !modeSel || modeSel.value === 'all';
-        if (isNormal && Array.isArray(queue) && queue.length > 0 && queue[0]) {
-          if (typeof activeLoopCardId !== 'undefined' && queue[0].id === activeLoopCardId) return;
-          try {
-            const key = getActiveListKey();
-            const pool = getFilteredPool();
-            const idxInPool = pool.findIndex(c => c.id === queue[0].id);
-            const mem = readPosMem();
-            mem[key + '_id'] = queue[0].id;
-            mem[key + '_q15'] = queue.slice(0, 15).map(c => c.id);
-            if (idxInPool !== -1) mem[key] = idxInPool + 1;
-            mem.lastKey = key;
-            localStorage.setItem(POS_MEM_KEY, JSON.stringify(mem));
-          } catch (e) {}
-        }
-      };
-
-      const _prevLoadExact = window.loadSavedListProgress;
-      window.loadSavedListProgress = function(key) {
-        const ok = typeof _prevLoadExact === 'function' ? _prevLoadExact(key) : false;
-        try {
-          if (ok && key && !key.startsWith('test_')) {
-            const mem = readPosMem();
-            const q15 = mem[key + '_q15'];
-            if (Array.isArray(q15) && q15.length > 1) {
-              const poolMap = new Map(getFilteredPool().map(c => [c.id, c]));
-              const head = [];
-              const used = new Set();
-              q15.forEach(id => {
-                if (poolMap.has(id) && !used.has(id)) {
-                  head.push(poolMap.get(id));
-                  used.add(id);
-                }
-              });
-              if (head.length > 0) {
-                const rest = queue.filter(c => !used.has(c.id));
-                queue = head.concat(rest);
-                isFlipped = false;
-                if (typeof _prevRenderSaveExact === 'function') _prevRenderSaveExact();
-              }
-            }
-          }
-        } catch (e) {}
-        return ok;
-      };
-
-      // Aplicăm imediat restaurarea exactă la pornire (după ce toate secțiunile 1–16 sunt încărcate)
-      const initKey = getActiveListKey();
-      if (initKey && !initKey.startsWith('test_')) {
-        loadSavedListProgress(initKey);
-      }
-    })();
-
-    // ==================== 17. ELIBERARE SPAȚIU LOCALSTORAGE & CITIRE SIGURĂ FORMAT COMPACT ====================
-    (function fixLocalStorageQuotaAndInstantSave() {
-      ['flashcards_pro_db_v27', 'flashcards_pro_db_v26', 'flashcards_pro_db_v25', 'flashcards_pro_db_v20', 'flashcards_pro_db_v15', 'flashcards_pro_db', 'fc_pos_mem_v1', 'fc_pos_mem_v2', 'fc_pos_mem_v3', 'fc_pos_mem_v4'].forEach(oldK => {
-        try { localStorage.removeItem(oldK); } catch (e) {}
-      });
-
-      // Suprascriem saveDatabase să salveze compact DOAR dacă există cuvinte valide (nu goale!)
-      window.saveDatabase = function() {
-        try {
-          if (!Array.isArray(cards) || cards.length === 0) return;
-          const validCards = cards.filter(c => (c.en && c.en.trim()) || (c.ro && c.ro.trim()));
-          if (validCards.length === 0) return;
-          const compact = validCards.map(c => {
-            const o = { i: c.id, e: c.en, r: c.ro };
-            if (c.phon) o.p = c.phon;
-            if (c.wrongCount) o.w = c.wrongCount;
-            if (c.fav) o.f = 1;
-            if (c.hardPerm) o.h = 1;
-            return o;
-          });
-          localStorage.setItem(DB_KEY, JSON.stringify(compact));
-        } catch (e) {}
-        if (typeof updateHardCount === 'function') updateHardCount();
-      };
-    })();
-
-
 
 
 
