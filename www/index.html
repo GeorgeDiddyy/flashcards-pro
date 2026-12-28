@@ -3814,6 +3814,74 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 21. PUNCT VERDE 🟢 ÎN „TOATĂ LISTA” PENTRU CUVINTELE ȘTIUTE DIN PRIMA ====================
+    (function markFirstTryKnownWordsInList() {
+      const FIRST_OK_KEY = 'fc_first_try_known_ids';
+      const getFirstOkSet = () => {
+        try { return new Set(JSON.parse(localStorage.getItem(FIRST_OK_KEY) || '[]')); }
+        catch (e) { return new Set(); }
+      };
+      const saveFirstOkSet = (set) => {
+        try { localStorage.setItem(FIRST_OK_KEY, JSON.stringify(Array.from(set))); }
+        catch (e) {}
+      };
+
+      // Când apeși ✓ pe un cuvânt care nu a fost greșit niciodată (wrongCount === 0 și nu e în hardPerm / recuperate)
+      const _prevMarkFirstOk = window.markCard;
+      window.markCard = function(knewIt) {
+        const answered = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+        const wasClean = answered && (answered.wrongCount || 0) === 0 && !answered.hardPerm;
+
+        if (typeof _prevMarkFirstOk === 'function') _prevMarkFirstOk(knewIt);
+
+        if (answered) {
+          const okSet = getFirstOkSet();
+          if (knewIt && wasClean) {
+            okSet.add(answered.id);
+            saveFirstOkSet(okSet);
+          } else if (!knewIt) {
+            // Dacă l-ai greșit ulterior, nu mai este „știut din prima”
+            if (okSet.delete(answered.id)) saveFirstOkSet(okSet);
+          }
+        }
+      };
+
+      // Afișăm punctul verde 🟢 în „Toată lista de cuvinte” (instant O(1), fără lag)
+      const _prevRenderAllFirstOk = window.renderAllWordsList;
+      window.renderAllWordsList = function() {
+        if (typeof _prevRenderAllFirstOk === 'function') _prevRenderAllFirstOk();
+        const box = document.getElementById('allWordsContainer');
+        if (!box) return;
+
+        const okSet = getFirstOkSet();
+        if (okSet.size === 0) return;
+
+        const firstOkEnSet = new Set();
+        for (let i = 0; i < cards.length; i++) {
+          const c = cards[i];
+          if (okSet.has(c.id) && (c.wrongCount || 0) === 0) {
+            firstOkEnSet.add(normStr(c.en));
+          }
+        }
+        if (firstOkEnSet.size === 0) return;
+
+        const rows = box.children;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const strong = row.querySelector('strong');
+          if (!strong || row.querySelector('.aw-first-ok-dot')) continue;
+          const wordTxt = normStr(strong.textContent.replace(/^\d+\.\s*/, ''));
+          if (firstOkEnSet.has(wordTxt)) {
+            const dot = document.createElement('span');
+            dot.className = 'aw-first-ok-dot';
+            dot.textContent = '🟢';
+            dot.title = 'Știut din prima';
+            dot.style.cssText = 'display:inline-block;margin-left:6px;font-size:11px;vertical-align:middle;';
+            strong.insertAdjacentElement('afterend', dot);
+          }
+        }
+      };
+    })();
 
 
 
