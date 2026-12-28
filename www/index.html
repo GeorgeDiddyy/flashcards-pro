@@ -3634,53 +3634,41 @@ async function processBulkText() {
       };
     })();
 
-    // ==================== 19. BIFĂ VERDE ✅ DEASUPRA ICONIȚEI POZĂ CÂND CONTORUL GREȘELI AJUNGE PE 0 ====================
+    // ==================== 19. BIFĂ VERDE ✅ DEASUPRA ICONIȚEI POZĂ CÂND CONTORUL GREȘELI ESTE PE 0 ====================
     (function showGreenCheckAbovePhotoWhenZero() {
-      const cardBox = document.getElementById('flashcard');
-      let greenCheckBadge = document.getElementById('cardMasteredGreenCheck');
-      if (cardBox && !greenCheckBadge) {
-        greenCheckBadge = document.createElement('div');
-        greenCheckBadge.id = 'cardMasteredGreenCheck';
-        greenCheckBadge.textContent = '✅';
-        greenCheckBadge.title = 'Contor greșeli: 0 (Știut)';
-        greenCheckBadge.style.cssText = 'display:none;position:absolute;right:12px;bottom:52px;z-index:20;width:34px;height:34px;border-radius:10px;background:#dcfce7;border:1px solid #86efac;align-items:center;justify-content:center;font-size:17px;box-shadow:0 2px 6px rgba(22,163,74,0.15);pointer-events:none;';
-        cardBox.appendChild(greenCheckBadge);
-      }
+      const syncGreenCheckBadge = () => {
+        const cardBox = document.getElementById('flashcard');
+        if (!cardBox) return;
 
-      // Marcăm cuvintele pe care le-ai știut măcar o dată (sau care au coborât de la greșite la 0)
-      const _prevMarkMastered = window.markCard;
-      window.markCard = function(knewIt) {
-        const answered = Array.isArray(queue) && queue.length > 0 ? queue[0] : null;
-        if (typeof _prevMarkMastered === 'function') _prevMarkMastered(knewIt);
-        if (answered && knewIt && (answered.wrongCount || 0) === 0) {
-          answered._zeroConfirmed = true;
-          try {
-            const zSet = new Set(JSON.parse(localStorage.getItem('fc_zero_ok_ids') || '[]'));
-            zSet.add(answered.id);
-            localStorage.setItem('fc_zero_ok_ids', JSON.stringify(Array.from(zSet)));
-          } catch (e) {}
+        let greenCheckBadge = document.getElementById('cardMasteredGreenCheck');
+        if (!greenCheckBadge) {
+          greenCheckBadge = document.createElement('div');
+          greenCheckBadge.id = 'cardMasteredGreenCheck';
+          greenCheckBadge.textContent = '✅';
+          greenCheckBadge.title = 'Contor greșeli: 0';
+          greenCheckBadge.style.cssText = 'position:absolute;right:12px;bottom:52px;z-index:25;width:34px;height:34px;border-radius:10px;background:#dcfce7;border:1.5px solid #16a34a;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 2px 6px rgba(22,163,74,0.2);pointer-events:none;';
+          cardBox.appendChild(greenCheckBadge);
         }
+
+        if (!Array.isArray(queue) || queue.length === 0 || !queue[0]) {
+          greenCheckBadge.style.setProperty('display', 'none', 'important');
+          return;
+        }
+
+        const w = queue[0].wrongCount || 0;
+        greenCheckBadge.style.setProperty('display', w === 0 ? 'flex' : 'none', 'important');
       };
 
       const _prevRenderGreenCheck = window.renderCurrentCard;
       window.renderCurrentCard = function() {
         if (typeof _prevRenderGreenCheck === 'function') _prevRenderGreenCheck();
-        if (!greenCheckBadge) return;
-        if (!Array.isArray(queue) || queue.length === 0 || !queue[0]) {
-          greenCheckBadge.style.display = 'none';
-          return;
-        }
-        const cur = queue[0];
-        let isZeroOk = Boolean(cur._zeroConfirmed);
-        if (!isZeroOk && (cur.wrongCount || 0) === 0) {
-          try {
-            const zSet = new Set(JSON.parse(localStorage.getItem('fc_zero_ok_ids') || '[]'));
-            if (zSet.has(cur.id)) { cur._zeroConfirmed = true; isZeroOk = true; }
-          } catch (e) {}
-        }
-        greenCheckBadge.style.display = ((cur.wrongCount || 0) === 0 && isZeroOk) ? 'flex' : 'none';
+        syncGreenCheckBadge();
       };
+
+      // Apelăm imediat și la pornire
+      setTimeout(syncGreenCheckBadge, 80);
     })();
+
 
     // ==================== 20. SORTARE „TOP GREȘITE” ÎN TOATĂ LISTA (DE LA CEL MAI GREȘIT ÎN JOS) ====================
     (function setupTopWrongSortInModal() {
