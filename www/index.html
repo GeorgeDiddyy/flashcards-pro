@@ -4314,6 +4314,75 @@ async function processBulkText() {
       setTimeout(syncCompactFavAndVaultLabels, 100);
     })();
 
+    // ==================== 26. INSIGNĂ COMPACTĂ PE CARD (❌ N / 🔥 N) CU NUMĂR VERDE LA SCĂDERE ȘI ROȘU LA CREȘTERE ====================
+    (function setupCleanDynamicCounterBadge() {
+      const DIR_KEY = 'fc_wrong_dir_map_v1'; // 1 = urcat (roșu), -1 = scăzut (verde)
+      const loadDirMap = () => {
+        try { return JSON.parse(localStorage.getItem(DIR_KEY) || '{}') || {}; }
+        catch (e) { return {}; }
+      };
+      const saveDirMap = (m) => {
+        try { localStorage.setItem(DIR_KEY, JSON.stringify(m)); }
+        catch (e) {}
+      };
+
+      const _prevMarkDir = window.markCard;
+      window.markCard = function(knewIt) {
+        const answered = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+        const prevW = answered ? (answered.wrongCount || 0) : 0;
+
+        if (typeof _prevMarkDir === 'function') _prevMarkDir(knewIt);
+
+        if (answered) {
+          const newW = answered.wrongCount || 0;
+          const m = loadDirMap();
+          if (!knewIt || newW > prevW) {
+            m[answered.id] = 1; // A urcat -> roșu
+            saveDirMap(m);
+          } else if (knewIt && newW < prevW) {
+            m[answered.id] = -1; // A scăzut -> verde
+            saveDirMap(m);
+          }
+        }
+      };
+
+      const paintCleanBadge = () => {
+        const badge = document.getElementById('cardWrongCounterBadge');
+        if (!badge) return;
+        if (!Array.isArray(queue) || queue.length === 0 || !queue[0]) {
+          badge.style.display = 'none';
+          return;
+        }
+
+        const cur = queue[0];
+        const w = cur.wrongCount || 0;
+        const isHard2 = Boolean(cur.hardPerm);
+
+        if (w <= 0 && !isHard2) {
+          badge.style.display = 'none';
+          return;
+        }
+
+        const dirMap = loadDirMap();
+        const isGreen = (dirMap[cur.id] === -1);
+        const icon = isHard2 ? '🔥' : '❌';
+        const numColor = isGreen ? '#16a34a' : '#dc2626';
+
+        badge.style.display = 'inline-block';
+        badge.style.setProperty('background', '#f8fafc', 'important');
+        badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
+        badge.style.setProperty('color', '#0f172a', 'important');
+        badge.innerHTML = `${icon} <span style="color:${numColor};font-weight:900;font-size:13px;">${w}</span>`;
+      };
+
+      const _prevRenderClean26 = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRenderClean26 === 'function') _prevRenderClean26();
+        paintCleanBadge();
+      };
+
+      setTimeout(paintCleanBadge, 80);
+    })();
 
 
 
