@@ -4167,52 +4167,148 @@ async function processBulkText() {
       };
     })();
 
-    // ==================== 25. BUTON „▶ EXERSEAZĂ SEIFUL 💎 ≥10x” PE CARDURILE PRINCIPALE ====================
-    (function setupPracticeVault10xButton() {
+    // ==================== 25. BUTON DIRECT „💎 (N)” LÂNGĂ „⭐ (N)” PE ECRANUL PRINCIPAL + PROTECȚIE POZIȚIE ====================
+    (function setupDirectVaultButtonNextToFav() {
+      window._inVault10xSession = false;
+      let savedMainSnapshot = null;
+
       const getMaxVal = (c) => {
         let m = {};
         try { m = JSON.parse(localStorage.getItem('fc_max_wrong_map_v1') || '{}') || {}; } catch (e) {}
         return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
       };
 
-      const _prevOpenModal25 = window.openAllWordsModal;
-      window.openAllWordsModal = function() {
-        if (typeof _prevOpenModal25 === 'function') _prevOpenModal25();
+      const getVaultList = () => cards
+        .filter(c => getMaxVal(c) >= 10)
+        .sort((a, b) => getMaxVal(b) - getMaxVal(a));
 
-        setTimeout(() => {
-          const btnVault = document.getElementById('btnModalVault10');
-          const box = document.getElementById('allWordsContainer');
-          if (!btnVault || !box) return;
-
-          btnVault.addEventListener('click', () => {
-            setTimeout(() => {
-              const vaultList = cards
-                .filter(c => getMaxVal(c) >= 10)
-                .sort((a, b) => getMaxVal(b) - getMaxVal(a));
-
-              if (!vaultList.length || document.getElementById('btnStartVaultSession')) return;
-
-              const startBar = document.createElement('div');
-              startBar.id = 'btnStartVaultSession';
-              startBar.style.cssText = 'margin-bottom:10px;';
-              startBar.innerHTML = `<button type="button" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 3px 8px rgba(2,132,199,0.28);">▶ Exersează Seiful 💎 ≥10x pe carduri (${vaultList.length})</button>`;
-
-              startBar.querySelector('button').onclick = () => {
-                queue = [...vaultList];
-                isFlipped = false;
-                if (typeof closeModal === 'function') closeModal('allWordsModal');
-                if (typeof renderCurrentCard === 'function') renderCurrentCard();
-                if (typeof showQuickToast === 'function') {
-                  showQuickToast(`💎 Exersezi Seiful (${vaultList.length} cuvinte critice)`, '#0284c7');
-                }
-              };
-
-              box.insertBefore(startBar, box.firstChild);
-            }, 30);
-          });
-        }, 150);
+      // Găsim butonul galben de Favorite de pe ecranul principal (indiferent ce ID are)
+      const findMainFavBtn = () => {
+        return Array.from(document.querySelectorAll('button')).find(b =>
+          !b.closest('.modal-overlay') &&
+          b.id !== 'btnMainVault10' &&
+          (b.textContent.includes('Favorite (') || (b.textContent.includes('⭐') && b.textContent.includes('/')))
+        );
       };
+
+      // 1. Înghețăm salvarea poziției listei principale cât timp suntem în sesiunea Seif 💎
+      const _prevSavePos25 = window.saveCurrentListProgress;
+      window.saveCurrentListProgress = function() {
+        if (window._inVault10xSession) return;
+        if (typeof _prevSavePos25 === 'function') _prevSavePos25();
+      };
+
+      const exitVaultAndRestoreMain = () => {
+        if (!window._inVault10xSession) return;
+        window._inVault10xSession = false;
+        const btnV = document.getElementById('btnMainVault10');
+        if (btnV) btnV.style.removeProperty('outline');
+        if (savedMainSnapshot) {
+          try { localStorage.setItem(POS_MEM_KEY, savedMainSnapshot); } catch (e) {}
+          savedMainSnapshot = null;
+        }
+      };
+
+      const modeSel = document.getElementById('modeSelect');
+      if (modeSel && !modeSel.dataset.vault25Bound) {
+        modeSel.dataset.vault25Bound = '1';
+        modeSel.addEventListener('change', () => {
+          if (window._inVault10xSession) {
+            exitVaultAndRestoreMain();
+            if (modeSel.value === 'all' && typeof loadSavedListProgress === 'function') {
+              loadSavedListProgress('all');
+            }
+          }
+        }, true);
+      }
+
+      // 2. Montăm butonul „💎 (3)” imediat lângă „⭐ (1/396)”
+      const mountVaultBtn = () => {
+        const favBtn = findMainFavBtn();
+        if (!favBtn || !favBtn.parentElement) return;
+
+        // Compactăm textul din „⭐ Favorite (1/396)” în „⭐ (1/396)”
+        if (favBtn.textContent.includes('Favorite')) {
+          favBtn.textContent = favBtn.textContent.replace(/Favorite\s*/gi, '').trim();
+        }
+
+        if (document.getElementById('btnMainVault10')) return;
+
+        const parentRow = favBtn.parentElement;
+        parentRow.style.display = 'flex';
+        parentRow.style.alignItems = 'stretch';
+        parentRow.style.gap = '4px';
+
+        favBtn.style.flex = '1';
+        favBtn.style.minWidth = '0';
+        favBtn.style.paddingLeft = '4px';
+        favBtn.style.paddingRight = '4px';
+
+        const btnVault = document.createElement('button');
+        btnVault.id = 'btnMainVault10';
+        btnVault.type = 'button';
+        btnVault.title = 'Seiful permanent cu cuvinte ≥10 greșeli';
+        btnVault.style.cssText = 'flex:0.85;min-width:0;padding:8px 4px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;';
+
+        btnVault.onclick = () => {
+          if (window._inVault10xSession) {
+            exitVaultAndRestoreMain();
+            if (typeof showQuickToast === 'function') showQuickToast('↩ Revenire la lista principală', '#2563eb');
+            if (typeof loadSavedListProgress === 'function' && loadSavedListProgress('all')) return;
+            if (typeof rebuildQueue === 'function') rebuildQueue();
+            return;
+          }
+
+          const vList = getVaultList();
+          if (!vList.length) {
+            alert('Nu ai încă cuvinte cu ≥10 greșeli în Seiful 💎.');
+            return;
+          }
+
+          try { savedMainSnapshot = localStorage.getItem(POS_MEM_KEY); } catch (e) {}
+          window._inVault10xSession = true;
+          btnVault.style.setProperty('outline', '2.5px solid #0f172a', 'important');
+
+          queue = [...vList];
+          isFlipped = false;
+          if (typeof renderCurrentCard === 'function') renderCurrentCard();
+          if (typeof showQuickToast === 'function') {
+            showQuickToast(`💎 Seif activ (${vList.length} cuvinte) • Apasă iar 💎 ca să revii`, '#0284c7');
+          }
+        };
+
+        parentRow.appendChild(btnVault);
+      };
+
+      const syncCompactFavAndVaultLabels = () => {
+        mountVaultBtn();
+        const vb = document.getElementById('btnMainVault10');
+        if (vb && Array.isArray(cards)) {
+          const cnt = cards.filter(c => getMaxVal(c) >= 10).length;
+          vb.textContent = `💎 (${cnt})`;
+        }
+      };
+
+      const _prevRenderVaultEnd = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (window._inVault10xSession && Array.isArray(queue) && queue.length === 0) {
+          exitVaultAndRestoreMain();
+          if (typeof showQuickToast === 'function') {
+            showQuickToast('🎉 Ai terminat Seiful! Revenire la poziția principală...', '#16a34a');
+          }
+          if (typeof loadSavedListProgress === 'function' && loadSavedListProgress('all')) {
+            syncCompactFavAndVaultLabels();
+            return;
+          }
+        }
+        if (typeof _prevRenderVaultEnd === 'function') _prevRenderVaultEnd();
+        syncCompactFavAndVaultLabels();
+      };
+
+      setInterval(syncCompactFavAndVaultLabels, 500);
+      setTimeout(syncCompactFavAndVaultLabels, 100);
     })();
+
 
 
 
