@@ -3554,7 +3554,7 @@ async function processBulkText() {
       }, 300);
     })();
 
-    // ==================== 18. AFIȘARE CONTOR GREȘELI PE CARD & ÎN LISTĂ (❌ Greșit: Nx) ====================
+    // ==================== 18. AFIȘARE CONTOR GREȘELI PE CARD, ÎN LISTĂ ȘI LA CĂUTARE (ZERO LAG) ====================
     (function showCardWrongCounterBadge() {
       const cardBody = document.querySelector('.card-body');
       let wrongBadge = document.getElementById('cardWrongCounterBadge');
@@ -3585,17 +3585,30 @@ async function processBulkText() {
         }
       };
 
-      const _prevRenderAllWordsWrong = window.renderAllWordsList;
-      window.renderAllWordsList = function() {
-        if (typeof _prevRenderAllWordsWrong === 'function') _prevRenderAllWordsWrong();
-        const box = document.getElementById('allWordsContainer');
+      const buildWrongMap = () => {
+        const wrongMap = new Map();
+        for (let i = 0; i < cards.length; i++) {
+          const c = cards[i];
+          if ((c.wrongCount || 0) > 0 || c.hardPerm) {
+            wrongMap.set(normStr(c.en), c);
+          }
+        }
+        return wrongMap;
+      };
+
+      const injectTagsInContainer = (box) => {
         if (!box) return;
-        Array.from(box.children).forEach(row => {
+        const wrongMap = buildWrongMap();
+        if (wrongMap.size === 0) return;
+
+        const rows = box.children;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
           const strong = row.querySelector('strong');
-          if (!strong || row.querySelector('.aw-wrong-tag')) return;
+          if (!strong || row.querySelector('.aw-wrong-tag')) continue;
           const wordTxt = normStr(strong.textContent.replace(/^\d+\.\s*/, ''));
-          const found = cards.find(c => normStr(c.en) === wordTxt);
-          if (found && ((found.wrongCount || 0) > 0 || found.hardPerm)) {
+          const found = wrongMap.get(wordTxt);
+          if (found) {
             const tag = document.createElement('span');
             tag.className = 'aw-wrong-tag';
             const w = found.wrongCount || 0;
@@ -3603,7 +3616,21 @@ async function processBulkText() {
             tag.style.cssText = 'display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:800;';
             strong.insertAdjacentElement('afterend', tag);
           }
-        });
+        }
+      };
+
+      // 1. În „Toată lista de cuvinte” (instant O(1))
+      const _prevRenderAllWordsWrong = window.renderAllWordsList;
+      window.renderAllWordsList = function() {
+        if (typeof _prevRenderAllWordsWrong === 'function') _prevRenderAllWordsWrong();
+        injectTagsInContainer(document.getElementById('allWordsContainer'));
+      };
+
+      // 2. În „🔍 Caută și Editează în baza de cuvinte” (max 40 rezultate -> instant)
+      const _prevHandleSearchWrong = window.handleSearch;
+      window.handleSearch = function() {
+        if (typeof _prevHandleSearchWrong === 'function') _prevHandleSearchWrong();
+        injectTagsInContainer(document.getElementById('searchResults'));
       };
     })();
 
