@@ -4171,6 +4171,7 @@ async function processBulkText() {
     (function setupDirectVaultButtonNextToFav() {
       window._inVault10xSession = false;
       let savedMainSnapshot = null;
+      let savedMainQueue = null;
 
       const getMaxVal = (c) => {
         let m = {};
@@ -4182,7 +4183,6 @@ async function processBulkText() {
         .filter(c => getMaxVal(c) >= 10)
         .sort((a, b) => getMaxVal(b) - getMaxVal(a));
 
-      // Găsim butonul galben de Favorite de pe ecranul principal (indiferent ce ID are)
       const findMainFavBtn = () => {
         return Array.from(document.querySelectorAll('button')).find(b =>
           !b.closest('.modal-overlay') &&
@@ -4207,6 +4207,13 @@ async function processBulkText() {
           try { localStorage.setItem(POS_MEM_KEY, savedMainSnapshot); } catch (e) {}
           savedMainSnapshot = null;
         }
+        if (Array.isArray(savedMainQueue) && savedMainQueue.length > 0) {
+          queue = [...savedMainQueue];
+          savedMainQueue = null;
+          isFlipped = false;
+          if (typeof renderCurrentCard === 'function') renderCurrentCard();
+          if (typeof _prevSavePos25 === 'function') _prevSavePos25();
+        }
       };
 
       const modeSel = document.getElementById('modeSelect');
@@ -4214,10 +4221,11 @@ async function processBulkText() {
         modeSel.dataset.vault25Bound = '1';
         modeSel.addEventListener('change', () => {
           if (window._inVault10xSession) {
-            exitVaultAndRestoreMain();
-            if (modeSel.value === 'all' && typeof loadSavedListProgress === 'function') {
-              loadSavedListProgress('all');
-            }
+            window._inVault10xSession = false;
+            savedMainQueue = null;
+            savedMainSnapshot = null;
+            const btnV = document.getElementById('btnMainVault10');
+            if (btnV) btnV.style.removeProperty('outline');
           }
         }, true);
       }
@@ -4227,7 +4235,6 @@ async function processBulkText() {
         const favBtn = findMainFavBtn();
         if (!favBtn || !favBtn.parentElement) return;
 
-        // Compactăm textul din „⭐ Favorite (1/396)” în „⭐ (1/396)”
         if (favBtn.textContent.includes('Favorite')) {
           favBtn.textContent = favBtn.textContent.replace(/Favorite\s*/gi, '').trim();
         }
@@ -4251,11 +4258,10 @@ async function processBulkText() {
         btnVault.style.cssText = 'flex:0.85;min-width:0;padding:8px 4px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;';
 
         btnVault.onclick = () => {
+          // Dacă ești deja în Seif și apeși iar pe 💎, revii exact la cardul și coada salvată!
           if (window._inVault10xSession) {
             exitVaultAndRestoreMain();
-            if (typeof showQuickToast === 'function') showQuickToast('↩ Revenire la lista principală', '#2563eb');
-            if (typeof loadSavedListProgress === 'function' && loadSavedListProgress('all')) return;
-            if (typeof rebuildQueue === 'function') rebuildQueue();
+            if (typeof showQuickToast === 'function') showQuickToast('↩ Revenire exactă la lista principală', '#2563eb');
             return;
           }
 
@@ -4266,6 +4272,7 @@ async function processBulkText() {
           }
 
           try { savedMainSnapshot = localStorage.getItem(POS_MEM_KEY); } catch (e) {}
+          savedMainQueue = Array.isArray(queue) ? [...queue] : null;
           window._inVault10xSession = true;
           btnVault.style.setProperty('outline', '2.5px solid #0f172a', 'important');
 
@@ -4294,12 +4301,10 @@ async function processBulkText() {
         if (window._inVault10xSession && Array.isArray(queue) && queue.length === 0) {
           exitVaultAndRestoreMain();
           if (typeof showQuickToast === 'function') {
-            showQuickToast('🎉 Ai terminat Seiful! Revenire la poziția principală...', '#16a34a');
+            showQuickToast('🎉 Ai terminat Seiful! Revenire exactă la poziția principală...', '#16a34a');
           }
-          if (typeof loadSavedListProgress === 'function' && loadSavedListProgress('all')) {
-            syncCompactFavAndVaultLabels();
-            return;
-          }
+          syncCompactFavAndVaultLabels();
+          return;
         }
         if (typeof _prevRenderVaultEnd === 'function') _prevRenderVaultEnd();
         syncCompactFavAndVaultLabels();
@@ -4308,6 +4313,12 @@ async function processBulkText() {
       setInterval(syncCompactFavAndVaultLabels, 500);
       setTimeout(syncCompactFavAndVaultLabels, 100);
     })();
+
+
+
+
+    
+
 
 
 
