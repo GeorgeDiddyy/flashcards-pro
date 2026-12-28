@@ -4017,6 +4017,155 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 24. SEIF PERMANENT 💎 ≥10x + CURĂȚARE REZOLVATE (0) + FIX TAB VERDE ÎN LISTĂ ====================
+    (function setupVault10xAndCuredCleaner() {
+      const getMaxVal = (c) => {
+        let m = {};
+        try { m = JSON.parse(localStorage.getItem('fc_max_wrong_map_v1') || '{}') || {}; } catch (e) {}
+        return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
+      };
+
+      const isVault10x = (c) => getMaxVal(c) >= 10;
+
+      // 1. Buton „🧹 Șterge rezolvatele (0)” sub butonul verde de buline (protejează ⭐ Favorite și 💎 ≥10x)
+      const greenDotBtn = document.getElementById('btnDeleteGreenDots') || document.querySelector('button[onclick*="clearAllDatabase"]');
+      if (greenDotBtn && !document.getElementById('btnDeleteCuredZero')) {
+        const btnDelCured = document.createElement('button');
+        btnDelCured.id = 'btnDeleteCuredZero';
+        btnDelCured.type = 'button';
+        btnDelCured.className = 'btn-danger-full';
+        btnDelCured.style.cssText = 'background:#0d9488;color:#fff;border:none;margin-top:6px;';
+        btnDelCured.textContent = '🧹 Șterge rezolvatele aduse la 0 (sub 10x)';
+
+        btnDelCured.onclick = () => {
+          let curedSet = new Set();
+          try { curedSet = new Set(JSON.parse(localStorage.getItem('fc_cured_from_wrong_ids') || '[]')); } catch (e) {}
+
+          // Eligibile: au fost greșite anterior (în curedSet sau hardPerm), acum au wrongCount === 0, NU sunt Favorite și NU sunt în Seiful 💎 ≥10x
+          const toDelete = cards.filter(c => {
+            const wasWrongBefore = curedSet.has(c.id) || c.hardPerm;
+            return wasWrongBefore && (c.wrongCount || 0) === 0 && !c.fav && !isVault10x(c);
+          });
+
+          if (!toDelete.length) {
+            alert('Nu ai cuvinte rezolvate (0 greșeli, sub 10x) de șters.\n\n(Cuvintele ⭐ Favorite și cele din Seiful 💎 ≥10x sunt protejate automat!)');
+            return;
+          }
+
+          if (!confirm(`Ștergi definitiv cele ${toDelete.length} cuvinte recuperate (aduse la 0 greșeli)?\n\n(⭐ Favoritele, 🎯 Greșitele active și Seiful 💎 ≥10x rămân 100% intacte!)`)) return;
+
+          const delIds = new Set(toDelete.map(c => c.id));
+          cards = cards.filter(c => !delIds.has(c.id));
+          queue = queue.filter(c => !delIds.has(c.id));
+          historyStack = [];
+          updateUndoButton();
+
+          delIds.forEach(id => curedSet.delete(id));
+          try { localStorage.setItem('fc_cured_from_wrong_ids', JSON.stringify(Array.from(curedSet))); } catch (e) {}
+
+          saveDatabase();
+          renderCurrentCard();
+          saveCurrentListProgress();
+          alert(`✅ Au fost șterse ${toDelete.length} cuvinte recuperate!`);
+        };
+
+        greenDotBtn.insertAdjacentElement('afterend', btnDelCured);
+      }
+
+      // 2. În „Toată lista”: adăugăm filtrul „💎 ≥10x” + reparăm culoarea verde de pe „Toate” când e activ „📊 Top Greșite”
+      const _prevOpenModal24 = window.openAllWordsModal;
+      window.openAllWordsModal = function() {
+        if (typeof _prevOpenModal24 === 'function') _prevOpenModal24();
+
+        setTimeout(() => {
+          const hardRow = document.getElementById('injectedHardTabs');
+          const topWrongBtn = document.getElementById('btnModalTopWrong');
+          if (!hardRow || !topWrongBtn) return;
+
+          // Fix tab verde: când apeși „📊 Top Greșite”, „Toate” trece imediat în albastru
+          if (!topWrongBtn.dataset.fixTabBound) {
+            topWrongBtn.dataset.fixTabBound = '1';
+            topWrongBtn.addEventListener('click', () => {
+              localStorage.setItem('fc_aw_last_tab', 'topwrong');
+              const allTab = document.getElementById('btnModalAll');
+              if (allTab) allTab.style.setProperty('background', '#2563eb', 'important');
+              const b10 = document.getElementById('btnModalVault10');
+              if (b10) b10.style.setProperty('background', '#0284c7', 'important');
+            }, true);
+          }
+
+          if (document.getElementById('btnModalVault10')) return;
+
+          // Facem rândul cu 4 coloane: 🎯 Greșite | 🔥 ≥2x | 💎 ≥10x | 📊 Top Greșite
+          hardRow.style.gridTemplateColumns = '1fr 1fr 1fr 1.15fr';
+
+          const vaultCount = cards.filter(c => isVault10x(c)).length;
+          const btnVault = document.createElement('button');
+          btnVault.id = 'btnModalVault10';
+          btnVault.type = 'button';
+          btnVault.textContent = `💎 ≥10x (${vaultCount})`;
+          btnVault.style.cssText = 'padding:8px 3px;border:none;border-radius:10px;background:#0284c7;color:#fff;font-weight:bold;font-size:11.5px;cursor:pointer;white-space:nowrap;';
+
+          btnVault.onclick = () => {
+            localStorage.setItem('fc_aw_last_tab', 'vault10');
+            const allTab = document.getElementById('btnModalAll');
+            const favBtn = document.getElementById('btnModalFav');
+            if (allTab) allTab.style.setProperty('background', '#2563eb', 'important');
+            if (favBtn) favBtn.style.setProperty('background', '#eab308', 'important');
+            if (hardRow.children[0]) hardRow.children[0].style.setProperty('background', '#dc2626', 'important');
+            if (hardRow.children[1]) hardRow.children[1].style.setProperty('background', '#2563eb', 'important');
+            topWrongBtn.style.setProperty('background', '#7c3aed', 'important');
+            btnVault.style.setProperty('background', '#16a34a', 'important');
+
+            const box = document.getElementById('allWordsContainer');
+            const countEl = document.getElementById('allWordsCount');
+            if (!box) return;
+
+            const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+            const vaultList = cards
+              .filter(c => isVault10x(c))
+              .filter(c => !q || normStr(c.en).includes(q) || normStr(c.ro).includes(q))
+              .sort((a, b) => getMaxVal(b) - getMaxVal(a));
+
+            if (countEl) countEl.textContent = vaultList.length;
+            if (!vaultList.length) {
+              box.innerHTML = '<div style="padding:12px;color:#64748b;text-align:center;">Nu ai încă cuvinte cu ≥10 greșeli în Seif.</div>';
+              return;
+            }
+
+            box.innerHTML = vaultList.map((c, idx) => {
+              const curW = c.wrongCount || 0;
+              const maxW = getMaxVal(c);
+              const badgeTxt = curW > 0 ? `❌ ${curW}x (max ${maxW}x)` : `💎 max ${maxW}x (0 activ)`;
+              const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
+              return `<div class="search-item" style="background:#f0f9ff;border-left:3px solid #0284c7;border-radius:8px;">
+                <div>
+                  <strong>${idx + 1}. ${escapeHtml(c.en)}</strong>
+                  <span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:800;">${badgeTxt}</span>
+                  ${c.phon ? `<span style="color:#64748b;font-size:12px;"> ${escapeHtml(c.phon)}</span>` : ''}
+                  <div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div>
+                </div>
+                <div class="search-item-actions">
+                  <button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalVault10').click();">${c.fav ? '⭐' : '☆'}</button>
+                  <button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button>
+                  <button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button>
+                  <button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalVault10').click();">✕</button>
+                </div>
+              </div>`;
+            }).join('');
+            box.scrollTop = 0;
+          };
+
+          [document.getElementById('btnModalAll'), document.getElementById('btnModalFav'), hardRow.children[0], hardRow.children[1]].forEach(el => {
+            if (el) el.addEventListener('click', () => {
+              btnVault.style.setProperty('background', '#0284c7', 'important');
+            }, true);
+          });
+
+          hardRow.insertBefore(btnVault, topWrongBtn);
+        }, 120);
+      };
+    })();
 
 
 
