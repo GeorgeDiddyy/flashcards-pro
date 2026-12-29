@@ -4447,14 +4447,14 @@ async function processBulkText() {
 
       const isVault5 = (c) => getMaxVal(c) >= 5;
 
-      const isWordGreenKnown = (c) => {
+            const isWordGreenKnown = (c) => {
         if (!c || (c.wrongCount || 0) > 0) return false;
-        let firstSet = new Set(), curedSet = new Set();
+        let firstSet = new Set();
         try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
-        try { curedSet = new Set(JSON.parse(localStorage.getItem('fc_cured_from_wrong_ids') || '[]')); } catch (e) {}
         const km = loadMap(KNOWN_KEY);
-        return firstSet.has(c.id) || curedSet.has(c.id) || (km[c.id] || 0) >= 3;
+        return firstSet.has(c.id) || (km[c.id] || 0) >= 3;
       };
+
 
       const _prevMark27 = window.markCard;
       window.markCard = function(knewIt) {
@@ -4637,14 +4637,14 @@ async function processBulkText() {
         return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
       };
       const isVault5 = (c) => getMaxVal(c) >= 5;
-      const isWordGreenKnown = (c) => {
+            const isWordGreenKnown = (c) => {
         if (!c || (c.wrongCount || 0) > 0) return false;
-        let firstSet = new Set(), curedSet = new Set();
+        let firstSet = new Set();
         try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
-        try { curedSet = new Set(JSON.parse(localStorage.getItem('fc_cured_from_wrong_ids') || '[]')); } catch (e) {}
         const km = loadMap(KNOWN_KEY);
-        return firstSet.has(c.id) || curedSet.has(c.id) || (km[c.id] || 0) >= 3;
+        return firstSet.has(c.id) || (km[c.id] || 0) >= 3;
       };
+
 
       const _prevOpenModal28 = window.openAllWordsModal;
       window.openAllWordsModal = function() {
