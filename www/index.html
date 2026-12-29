@@ -5249,7 +5249,114 @@ async function processBulkText() {
       setTimeout(() => { recolorPurpleLoopBtn(); paintLoopMarks(); }, 120);
     })();
 
-       
+      // ==================== 33. CONTOR „🟢 ȘTIUTE: AZI / TOTAL” (RESETARE AUTOMATĂ LA 00:00) ====================
+    (function setupDailyAndTotalGreenCounter() {
+      const DAILY_GREEN_KEY = 'fc_daily_green_ids_v1';
+
+      const getTodayKey = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+
+      const loadDailyGreenSet = () => {
+        try {
+          const raw = JSON.parse(localStorage.getItem(DAILY_GREEN_KEY) || '{}');
+          if (raw && raw.date === getTodayKey() && Array.isArray(raw.ids)) {
+            return new Set(raw.ids);
+          }
+        } catch (e) {}
+        return new Set();
+      };
+
+      const saveDailyGreenSet = (set) => {
+        try {
+          localStorage.setItem(DAILY_GREEN_KEY, JSON.stringify({
+            date: getTodayKey(),
+            ids: Array.from(set)
+          }));
+        } catch (e) {}
+      };
+
+      const isGreenWord = (c) => {
+        if (!c || (c.wrongCount || 0) > 0) return false;
+        let firstSet = new Set();
+        let km = {};
+        try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
+        try { km = JSON.parse(localStorage.getItem('fc_known_streak_map_v1') || '{}') || {}; } catch (e) {}
+        return firstSet.has(c.id) || (km[c.id] || 0) >= 3;
+      };
+
+      // Când un cuvânt devine verde azi, îl adăugăm în lista zilei curente; dacă îl greșești azi, îl scoatem
+      const _prevMark33 = window.markCard;
+      window.markCard = function(knewIt) {
+        const answered = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+        const wasGreenBefore = answered ? isGreenWord(answered) : false;
+
+        if (typeof _prevMark33 === 'function') _prevMark33(knewIt);
+
+        if (answered) {
+          const isGreenAfter = isGreenWord(answered);
+          const todaySet = loadDailyGreenSet();
+          if (!wasGreenBefore && isGreenAfter) {
+            todaySet.add(answered.id);
+            saveDailyGreenSet(todaySet);
+          } else if (!isGreenAfter && todaySet.delete(answered.id)) {
+            saveDailyGreenSet(todaySet);
+          }
+        }
+        updateDailyGreenDisplay();
+      };
+
+      const updateDailyGreenDisplay = () => {
+        if (!Array.isArray(cards)) return;
+        const greenCards = cards.filter(c => isGreenWord(c));
+        const greenIds = new Set(greenCards.map(c => c.id));
+        const todaySet = loadDailyGreenSet();
+
+        // Numărăm doar cuvintele făcute verzi azi care sunt încă în baza de date și verzi
+        let todayCount = 0;
+        todaySet.forEach(id => { if (greenIds.has(id)) todayCount++; });
+        const totalGreen = greenCards.length;
+
+        const recEl = document.getElementById('btnStreakRecordTop');
+        if (recEl) {
+          recEl.style.color = '#16a34a';
+          recEl.textContent = `🟢 Știute: ${todayCount}/${totalGreen}`;
+        }
+
+        const statsBox = document.getElementById('statsRevSummary');
+        if (statsBox && statsBox.children[1]) {
+          const valDiv = statsBox.children[1].querySelector('div:last-child');
+          if (valDiv) valDiv.textContent = `${todayCount}/${totalGreen}`;
+        }
+      };
+
+      const _prevRender33 = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRender33 === 'function') _prevRender33();
+        updateDailyGreenDisplay();
+      };
+
+      const _prevStats33 = window.openStatsModal;
+      window.openStatsModal = function() {
+        if (typeof _prevStats33 === 'function') _prevStats33();
+        setTimeout(updateDailyGreenDisplay, 30);
+      };
+
+      // Verificăm periodic și trecerea peste ora 00:00 (miezul nopții)
+      let lastCheckedDay = getTodayKey();
+      setInterval(() => {
+        const curDay = getTodayKey();
+        if (curDay !== lastCheckedDay) {
+          lastCheckedDay = curDay;
+          saveDailyGreenSet(new Set());
+        }
+        updateDailyGreenDisplay();
+      }, 1000);
+
+      setTimeout(updateDailyGreenDisplay, 150);
+    })();
+     
 
 
 
