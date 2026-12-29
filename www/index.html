@@ -5357,6 +5357,74 @@ async function processBulkText() {
       setTimeout(updateDailyGreenDisplay, 150);
     })();
      
+    // ==================== 34. CONTOR ZILNIC LÂNGĂ SEMNELE ⭐ / 🔄 / 🎯 (RESETARE LA 00:00) ====================
+    (function setupDailyLoopBadgesCounter() {
+      const DAILY_LOOP_KEY = 'fc_daily_loop_counts_v1';
+
+      const getTodayStr = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+
+      const loadCounts = () => {
+        try {
+          const raw = JSON.parse(localStorage.getItem(DAILY_LOOP_KEY) || '{}');
+          if (raw && raw.date === getTodayStr()) {
+            return { date: raw.date, fav: raw.fav || 0, loop3: raw.loop3 || 0, req5: raw.req5 || 0 };
+          }
+        } catch (e) {}
+        return { date: getTodayStr(), fav: 0, loop3: 0, req5: 0 };
+      };
+
+      const saveCounts = (obj) => {
+        try { localStorage.setItem(DAILY_LOOP_KEY, JSON.stringify(obj)); } catch (e) {}
+      };
+
+      let lastCountedSignature = '';
+
+      const updateRightSignWithDailyCount = () => {
+        const rightSign = document.getElementById('cardLangRightSign');
+        if (!rightSign || rightSign.style.display === 'none' || !Array.isArray(queue) || !queue[0]) return;
+
+        const cur = queue[0];
+        const rawIcon = rightSign.textContent.trim().slice(0, 2); // ⭐, 🔄 sau 🎯
+        let typeKey = '';
+        let iconChar = '';
+
+        if (rawIcon.includes('⭐')) { typeKey = 'fav'; iconChar = '⭐'; }
+        else if (rawIcon.includes('🔄')) { typeKey = 'loop3'; iconChar = '🔄'; }
+        else if (rawIcon.includes('🎯')) { typeKey = 'req5'; iconChar = '🎯'; }
+        else return;
+
+        const sig = `${getTodayStr()}_${typeKey}_${cur.id}_${queue.length}`;
+        const counts = loadCounts();
+
+        if (sig !== lastCountedSignature) {
+          lastCountedSignature = sig;
+          counts[typeKey] = (counts[typeKey] || 0) + 1;
+          saveCounts(counts);
+        }
+
+        const num = counts[typeKey] || 1;
+        rightSign.innerHTML = `${iconChar} <span style="font-size:12px;font-weight:900;vertical-align:middle;">${num}</span>`;
+      };
+
+      const _prevRender34 = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRender34 === 'function') _prevRender34();
+        updateRightSignWithDailyCount();
+      };
+
+      setInterval(() => {
+        const c = loadCounts();
+        if (c.date !== getTodayStr()) {
+          saveCounts({ date: getTodayStr(), fav: 0, loop3: 0, req5: 0 });
+          lastCountedSignature = '';
+        }
+      }, 1500);
+
+      setTimeout(updateRightSignWithDailyCount, 180);
+    })();
 
 
 
