@@ -4962,6 +4962,120 @@ async function processBulkText() {
       }
     })();
 
+    // ==================== 29. REDENUMIRE & SCHIMBARE CULOARE A BUTOANELOR ÎN MODUL „⇅ ARANJEAZĂ” ====================
+    (function setupCustomButtonLabelsAndColors() {
+      const STYLE_KEY = 'fc_db_btns_custom_v1';
+      const fileRow = document.querySelector('.file-row');
+      const arrangeBtn = document.getElementById('btnArrangeDbBtns');
+      if (!fileRow || !arrangeBtn) return;
+
+      const PALETTE = [
+        { name: 'Albastru', bg: '#2563eb', fg: '#ffffff' },
+        { name: 'Verde',    bg: '#16a34a', fg: '#ffffff' },
+        { name: 'Turcoaz',  bg: '#0d9488', fg: '#ffffff' },
+        { name: 'Galben',   bg: '#eab308', fg: '#1e293b' },
+        { name: 'Portocaliu', bg: '#ea580c', fg: '#ffffff' },
+        { name: 'Roșu',     bg: '#dc2626', fg: '#ffffff' },
+        { name: 'Mov',      bg: '#7c3aed', fg: '#ffffff' },
+        { name: 'Gri Închis', bg: '#334155', fg: '#ffffff' }
+      ];
+
+      const loadStyles = () => { try { return JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {}; } catch (e) { return {}; } };
+      const saveStyles = (m) => { try { localStorage.setItem(STYLE_KEY, JSON.stringify(m)); } catch (e) {} };
+
+      const applySavedStyles = () => {
+        const st = loadStyles();
+        Array.from(fileRow.querySelectorAll('button')).forEach((b, i) => {
+          const key = b.dataset.btnKey || ('db_btn_' + i);
+          if (!b.dataset.origLabel) b.dataset.origLabel = b.textContent.trim();
+          const cfg = st[key];
+          if (cfg) {
+            if (cfg.label) b.textContent = cfg.label;
+            if (cfg.bg) {
+              b.style.setProperty('background', cfg.bg, 'important');
+              b.style.setProperty('color', cfg.fg || '#ffffff', 'important');
+            }
+          }
+        });
+      };
+
+      setTimeout(applySavedStyles, 260);
+
+      let editMod = document.getElementById('customBtnEditorModal');
+      if (!editMod) {
+        editMod = document.createElement('div');
+        editMod.id = 'customBtnEditorModal';
+        editMod.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;align-items:center;justify-content:center;padding:16px;';
+        editMod.innerHTML = `<div id="customBtnEditorBox" style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:360px;box-shadow:0 20px 35px rgba(0,0,0,0.3);"></div>`;
+        editMod.onclick = (ev) => { if (ev.target === editMod) editMod.style.display = 'none'; };
+        document.body.appendChild(editMod);
+      }
+
+      fileRow.addEventListener('click', (e) => {
+        if (!arrangeBtn.textContent.includes('Gata')) return;
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const key = btn.dataset.btnKey;
+        const orig = btn.dataset.origLabel || btn.textContent.trim();
+        const st = loadStyles();
+        const curCfg = st[key] || { label: btn.textContent.trim(), bg: '', fg: '#ffffff' };
+        let pickedBg = curCfg.bg || '';
+        let pickedFg = curCfg.fg || '#ffffff';
+
+        const box = document.getElementById('customBtnEditorBox');
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:15px;color:#0f172a;">🎨 Personalizează Butonul</strong>
+            <button id="btnCloseCustEd" type="button" style="border:none;background:#e2e8f0;border-radius:8px;padding:4px 9px;font-weight:800;">✕</button>
+          </div>
+          <label style="font-size:12px;font-weight:700;color:#475569;">Text buton:</label>
+          <input id="custBtnTextIn" type="text" value="${(curCfg.label || orig).replace(/"/g, '&quot;')}" style="width:100%;padding:9px;margin:4px 0 10px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;box-sizing:border-box;">
+          <label style="font-size:12px;font-weight:700;color:#475569;">Alege culoarea:</label>
+          <div id="custColorGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 12px;">
+            ${PALETTE.map(p => `<button type="button" class="c-swatch" data-bg="${p.bg}" data-fg="${p.fg}" style="height:34px;border-radius:8px;border:2px solid ${pickedBg === p.bg ? '#0f172a' : 'transparent'};background:${p.bg};color:${p.fg};font-size:11px;font-weight:800;cursor:pointer;">${p.name.slice(0, 4)}</button>`).join('')}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button id="btnResetCustBtn" type="button" style="padding:10px;border:none;border-radius:10px;background:#e2e8f0;color:#334155;font-weight:800;font-size:13px;">↺ Original</button>
+            <button id="btnSaveCustBtn" type="button" style="padding:10px;border:none;border-radius:10px;background:#16a34a;color:#fff;font-weight:800;font-size:13px;">✅ Salvează</button>
+          </div>
+        `;
+        editMod.style.display = 'flex';
+
+        document.getElementById('btnCloseCustEd').onclick = () => { editMod.style.display = 'none'; };
+        box.querySelectorAll('.c-swatch').forEach(sw => {
+          sw.onclick = () => {
+            pickedBg = sw.dataset.bg;
+            pickedFg = sw.dataset.fg;
+            box.querySelectorAll('.c-swatch').forEach(x => x.style.borderColor = 'transparent');
+            sw.style.borderColor = '#0f172a';
+          };
+        });
+
+        document.getElementById('btnSaveCustBtn').onclick = () => {
+          const newLbl = document.getElementById('custBtnTextIn').value.trim() || orig;
+          st[key] = { label: newLbl, bg: pickedBg, fg: pickedFg };
+          saveStyles(st);
+          btn.textContent = newLbl;
+          if (pickedBg) {
+            btn.style.setProperty('background', pickedBg, 'important');
+            btn.style.setProperty('color', pickedFg, 'important');
+          }
+          editMod.style.display = 'none';
+        };
+
+        document.getElementById('btnResetCustBtn').onclick = () => {
+          delete st[key];
+          saveStyles(st);
+          btn.textContent = orig;
+          btn.style.removeProperty('background');
+          btn.style.removeProperty('color');
+          editMod.style.display = 'none';
+        };
+      }, true);
+    })();
 
 
 
