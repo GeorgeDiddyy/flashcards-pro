@@ -5087,12 +5087,12 @@ async function processBulkText() {
       let stepCounter = 0;
       let cursorIdx = 0;
 
-      const favBtn = document.getElementById('btnFavLoopToggle');
+      const favBtn = document.getElementById('btnFavLoop');
       if (favBtn && favBtn.parentElement && !document.getElementById('btnWrongLoopMinToggle')) {
         const wLoopBtn = document.createElement('button');
         wLoopBtn.id = 'btnWrongLoopMinToggle';
         wLoopBtn.type = 'button';
-        wLoopBtn.style.cssText = 'padding:7px 10px;border:none;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;';
+        wLoopBtn.style.cssText = 'padding:8px 10px;border:none;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;margin-left:4px;vertical-align:middle;';
 
         const paintWLoopBtn = () => {
           if (minWrong > 0) {
@@ -5145,6 +5145,7 @@ async function processBulkText() {
       };
     })();
 
+        
 
 
 
