@@ -4543,27 +4543,27 @@ async function processBulkText() {
           wordEl.style.setProperty('padding-bottom', '2px', 'important');
         }
 
-        if (badge) {
+                if (badge) {
           if (w > 0) {
-            const cCol = dm[cur.id] === -1 ? '#16a34a' : '#dc2626';
             badge.style.display = 'inline-block';
             badge.style.setProperty('background', '#f8fafc', 'important');
             badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
-            badge.innerHTML = `🎯 <span style="color:${cCol};font-weight:900;font-size:13px;">${w}</span>`;
+            badge.innerHTML = `🎯 <span style="color:#dc2626;font-weight:900;font-size:13px;">${w}</span>`;
           } else if (kStreak > 0) {
             badge.style.display = 'inline-block';
             badge.style.setProperty('background', '#f8fafc', 'important');
             badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
-            badge.innerHTML = `🎯 <span style="color:#16a34a;font-weight:900;font-size:13px;">${kStreak}</span>`;
+            badge.innerHTML = `✅ <span style="color:#16a34a;font-weight:900;font-size:13px;">${kStreak}</span>`;
           } else if (isVault5(cur) || cur.hardPerm) {
             badge.style.display = 'inline-block';
             badge.style.setProperty('background', '#f8fafc', 'important');
             badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
-            badge.innerHTML = `🎯 <span style="color:#16a34a;font-weight:900;font-size:13px;">0</span>`;
+            badge.innerHTML = `✅ <span style="color:#16a34a;font-weight:900;font-size:13px;">0</span>`;
           } else {
             badge.style.display = 'none';
           }
         }
+
       };
 
       const syncTopBarRevolution = () => {
@@ -4772,10 +4772,13 @@ async function processBulkText() {
               tag.className = 'aw-wrong-tag';
               strong.insertAdjacentElement('afterend', tag);
             }
-            const val = w > 0 ? w : ks;
-            const col = (w > 0 && dm[c.id] !== -1) ? '#dc2626' : '#16a34a';
+                        const isErr = w > 0;
+            const val = isErr ? w : ks;
+            const icon = isErr ? '🎯' : '✅';
+            const col = isErr ? '#dc2626' : '#16a34a';
             tag.style.cssText = 'display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;vertical-align:middle;';
-            tag.innerHTML = `🎯 <span style="color:${col};font-weight:900;">${val}</span>`;
+            tag.innerHTML = `${icon} <span style="color:${col};font-weight:900;">${val}</span>`;
+
           }
         });
       };
