@@ -4592,6 +4592,19 @@ async function processBulkText() {
             if (idx !== -1) pos = idx + 1;
           }
           vb.textContent = `💎 (${pos}/${vPool.length})`;
+                   vb.onclick = (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (!vPool.length) {
+              alert('Nu ai încă cuvinte cu ≥5 greșeli în Seiful 💎.');
+              return;
+            }
+            if (ms) {
+              ms.value = isAct ? 'all' : 'vault10';
+              if (typeof setStudyMode === 'function') setStudyMode();
+            }
+          };
+            
         }
 
 
