@@ -5077,6 +5077,73 @@ async function processBulkText() {
       }, true);
     })();
 
+    // ==================== 30. BUCLĂ AUTOMATĂ CUVINTE GREȘITE (PRAG SELECTABIL: 2+, 3+, 4+, 5+, 6+, OFF) ====================
+    (function setupWrongThresholdLoop() {
+      const CFG_KEY = 'fc_wrong_loop_min_v1';
+      const CYCLE =;
+      let minWrong = parseInt(localStorage.getItem(CFG_KEY) || '3', 10);
+      if (!CYCLE.includes(minWrong)) minWrong = 3;
+
+      let stepCounter = 0;
+      let cursorIdx = 0;
+
+      const favBtn = document.getElementById('btnFavLoopToggle');
+      if (favBtn && favBtn.parentElement && !document.getElementById('btnWrongLoopMinToggle')) {
+        const wLoopBtn = document.createElement('button');
+        wLoopBtn.id = 'btnWrongLoopMinToggle';
+        wLoopBtn.type = 'button';
+        wLoopBtn.style.cssText = 'padding:7px 10px;border:none;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;';
+
+        const paintWLoopBtn = () => {
+          if (minWrong > 0) {
+            wLoopBtn.textContent = `🎯 Buclă ${minWrong}+ ON`;
+            wLoopBtn.style.background = '#2563eb';
+            wLoopBtn.style.color = '#ffffff';
+          } else {
+            wLoopBtn.textContent = '🎯 Buclă OFF';
+            wLoopBtn.style.background = '#e2e8f0';
+            wLoopBtn.style.color = '#475569';
+          }
+        };
+
+        wLoopBtn.onclick = () => {
+          minWrong = CYCLE[(CYCLE.indexOf(minWrong) + 1) % CYCLE.length];
+          localStorage.setItem(CFG_KEY, String(minWrong));
+          paintWLoopBtn();
+        };
+
+        paintWLoopBtn();
+        favBtn.insertAdjacentElement('afterend', wLoopBtn);
+      }
+
+      const _prevMark30 = window.markCard;
+      window.markCard = function(knewIt) {
+        if (typeof _prevMark30 === 'function') _prevMark30(knewIt);
+
+        const ms = document.getElementById('modeSelect');
+        const isNormalMode = !ms || ms.value === 'all';
+        if (!isNormalMode || minWrong <= 0 || !Array.isArray(queue) || queue.length === 0) return;
+
+        stepCounter++;
+        if (stepCounter < 5) return;
+
+        const pool = cards
+          .filter(c => (c.wrongCount || 0) >= minWrong && (!queue[0] || c.id !== queue[0].id))
+          .sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
+
+        if (!pool.length) return;
+
+        stepCounter = 0;
+        const pick = pool[cursorIdx % pool.length];
+        cursorIdx++;
+
+        queue = queue.filter(c => c.id !== pick.id);
+        pick._wasWrongReinserted = true;
+        queue.unshift(pick);
+
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      };
+    })();
 
 
 
