@@ -4526,8 +4526,13 @@ async function processBulkText() {
           wColor = '#16a34a';
         }
 
-        if (wColor) wordEl.style.setProperty('color', wColor, 'important');
-        else wordEl.style.removeProperty('color');
+                if (wColor) {
+          wordEl.style.setProperty('color', wColor, 'important');
+          wordEl.querySelectorAll('*').forEach(ch => ch.style.setProperty('color', wColor, 'important'));
+        } else {
+          wordEl.style.removeProperty('color');
+          wordEl.querySelectorAll('*').forEach(ch => ch.style.removeProperty('color'));
+        }
 
         const nextTag = document.getElementById('favLoopNextTag');
         const isLoop7 = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
