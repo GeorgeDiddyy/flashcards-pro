@@ -4787,8 +4787,11 @@ async function processBulkText() {
 
           const w = c.wrongCount || 0;
           const ks = km[c.id] || 0;
-          if (isWordGreenKnown(c)) strong.style.setProperty('color', '#16a34a', 'important');
-          else if (isVault5(c)) strong.style.setProperty('color', '#0284c7', 'important');
+                    if (isVault5(c)) strong.style.setProperty('color', '#0284c7', 'important');
+          else if (w >= 2 || (w > 0 && c.hardPerm)) strong.style.setProperty('color', '#2563eb', 'important');
+          else if (w === 1) strong.style.setProperty('color', '#dc2626', 'important');
+          else if (isWordGreenKnown(c)) strong.style.setProperty('color', '#16a34a', 'important');
+          else strong.style.removeProperty('color');
 
           let tag = row.querySelector('.aw-wrong-tag');
           if (w > 0 || ks > 0 || isVault5(c) || c.hardPerm) {
