@@ -4433,6 +4433,503 @@ async function processBulkText() {
       setTimeout(paintUnifiedBadge, 80);
     })();
 
+    // ==================== 27. REVOLUȚIE CARD & BARA SUS (CULORI, SUBLINIERE 5/7, SEIF ≥5, ȘTIUTE LA 3x) ====================
+    (function setupRevolutionCardAndTopBar() {
+      const KNOWN_KEY = 'fc_known_streak_map_v1';
+      const DIR_KEY = 'fc_wrong_dir_map_v1';
+      const loadMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
+      const saveMap = (k, m) => { try { localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} };
+
+      const getMaxVal = (c) => {
+        const m = loadMap('fc_max_wrong_map_v1');
+        return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
+      };
+
+      const isVault5 = (c) => getMaxVal(c) >= 5;
+
+      const isWordGreenKnown = (c) => {
+        if (!c || (c.wrongCount || 0) > 0) return false;
+        let firstSet = new Set(), curedSet = new Set();
+        try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
+        try { curedSet = new Set(JSON.parse(localStorage.getItem('fc_cured_from_wrong_ids') || '[]')); } catch (e) {}
+        const km = loadMap(KNOWN_KEY);
+        return firstSet.has(c.id) || curedSet.has(c.id) || (km[c.id] || 0) >= 3;
+      };
+
+      const _prevMark27 = window.markCard;
+      window.markCard = function(knewIt) {
+        const answered = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+        const prevW = answered ? (answered.wrongCount || 0) : 0;
+
+        if (typeof _prevMark27 === 'function') _prevMark27(knewIt);
+
+        if (answered) {
+          const newW = answered.wrongCount || 0;
+          const km = loadMap(KNOWN_KEY);
+          const dm = loadMap(DIR_KEY);
+          if (!knewIt || newW > prevW) {
+            km[answered.id] = 0;
+            dm[answered.id] = 1;
+            answered._wasWrongReinserted = true;
+          } else if (knewIt) {
+            dm[answered.id] = -1;
+            answered._wasWrongReinserted = false;
+            if (prevW > 0) {
+              km[answered.id] = 0;
+            } else {
+              km[answered.id] = (km[answered.id] || 0) + 1;
+              if (km[answered.id] >= 3) {
+                try {
+                  const fs = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+                  fs.add(answered.id);
+                  localStorage.setItem('fc_first_try_known_ids', JSON.stringify(Array.from(fs)));
+                } catch (e) {}
+              }
+            }
+          }
+          saveMap(KNOWN_KEY, km);
+          saveMap(DIR_KEY, dm);
+        }
+      };
+
+      const _prevPool27 = window.getFilteredPool;
+      window.getFilteredPool = function() {
+        const ms = document.getElementById('modeSelect');
+        if (ms && ms.value === 'vault10') {
+          return cards.filter(c => isVault5(c)).sort((a, b) => getMaxVal(b) - getMaxVal(a));
+        }
+        return typeof _prevPool27 === 'function' ? _prevPool27() : cards;
+      };
+
+      const optVault = document.querySelector('#modeSelect option[value="vault10"]');
+      if (optVault) optVault.textContent = '💎 Seif (≥5 greșeli)';
+
+      const paintCardRevolution = () => {
+        const wordEl = document.getElementById('mainWord');
+        const badge = document.getElementById('cardWrongCounterBadge');
+        if (!wordEl || !Array.isArray(queue) || !queue.length || !queue[0]) return;
+
+        const cur = queue[0];
+        const w = cur.wrongCount || 0;
+        const km = loadMap(KNOWN_KEY);
+        const dm = loadMap(DIR_KEY);
+        const kStreak = km[cur.id] || 0;
+
+        let wColor = '';
+        if (isVault5(cur)) {
+          wColor = '#0284c7';
+        } else if (w >= 2 || (w > 0 && cur.hardPerm)) {
+          wColor = '#2563eb';
+        } else if (w === 1) {
+          wColor = '#dc2626';
+        } else if (isWordGreenKnown(cur)) {
+          wColor = '#16a34a';
+        }
+
+        if (wColor) wordEl.style.setProperty('color', wColor, 'important');
+        else wordEl.style.removeProperty('color');
+
+        const nextTag = document.getElementById('favLoopNextTag');
+        const isLoop7 = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
+        const isLoop5 = !isLoop7 && w > 0 && Boolean(cur._wasWrongReinserted);
+
+        wordEl.style.removeProperty('border-bottom');
+        wordEl.style.removeProperty('padding-bottom');
+        if (isLoop7) {
+          wordEl.style.setProperty('border-bottom', '3.5px solid #eab308', 'important');
+          wordEl.style.setProperty('padding-bottom', '2px', 'important');
+        } else if (isLoop5) {
+          wordEl.style.setProperty('border-bottom', '3.5px solid #16a34a', 'important');
+          wordEl.style.setProperty('padding-bottom', '2px', 'important');
+        }
+
+        if (badge) {
+          if (w > 0) {
+            const cCol = dm[cur.id] === -1 ? '#16a34a' : '#dc2626';
+            badge.style.display = 'inline-block';
+            badge.style.setProperty('background', '#f8fafc', 'important');
+            badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
+            badge.innerHTML = `🎯 <span style="color:${cCol};font-weight:900;font-size:13px;">${w}</span>`;
+          } else if (kStreak > 0) {
+            badge.style.display = 'inline-block';
+            badge.style.setProperty('background', '#f8fafc', 'important');
+            badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
+            badge.innerHTML = `🎯 <span style="color:#16a34a;font-weight:900;font-size:13px;">${kStreak}</span>`;
+          } else if (isVault5(cur) || cur.hardPerm) {
+            badge.style.display = 'inline-block';
+            badge.style.setProperty('background', '#f8fafc', 'important');
+            badge.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
+            badge.innerHTML = `🎯 <span style="color:#16a34a;font-weight:900;font-size:13px;">0</span>`;
+          } else {
+            badge.style.display = 'none';
+          }
+        }
+      };
+
+      const syncTopBarRevolution = () => {
+        const bHard = document.getElementById('btnHardOnly');
+        if (bHard) bHard.textContent = bHard.textContent.replace(/Greșite\s*/gi, '').trim();
+
+        const vb = document.getElementById('btnMainVault10');
+        const ms = document.getElementById('modeSelect');
+        if (vb && Array.isArray(cards)) {
+          const vPool = cards.filter(c => isVault5(c)).sort((a, b) => getMaxVal(b) - getMaxVal(a));
+          const isAct = ms && ms.value === 'vault10';
+          let pos = vPool.length > 0 ? 1 : 0;
+          if (isAct && queue[0]) {
+            const idx = vPool.findIndex(c => c.id === queue[0].id);
+            if (idx !== -1) pos = idx + 1;
+          }
+          vb.textContent = `💎 (${pos}/${vPool.length})`;
+        }
+
+        const recEl = document.getElementById('btnStreakRecordTop');
+        if (recEl && Array.isArray(cards)) {
+          const greenTotal = cards.filter(c => isWordGreenKnown(c)).length;
+          recEl.style.color = '#16a34a';
+          recEl.textContent = `🟢 Știute: ${greenTotal}`;
+        }
+      };
+
+      const _prevStats27 = window.openStatsModal;
+      window.openStatsModal = function() {
+        if (typeof _prevStats27 === 'function') _prevStats27();
+        const card = document.querySelector('#statsModal .modal-card');
+        if (!card) return;
+        let box = document.getElementById('statsRevSummary');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'statsRevSummary';
+          box.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;';
+          const grid = card.querySelector('.stat-grid');
+          if (grid) grid.insertAdjacentElement('beforebegin', box);
+        }
+        const greenTotal = cards.filter(c => isWordGreenKnown(c)).length;
+        box.innerHTML = `
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px;text-align:center;">
+            <div style="font-size:11px;color:#1e40af;font-weight:700;">📚 Total cuvinte</div>
+            <div style="font-size:17px;font-weight:900;color:#1d4ed8;">${cards.length}</div>
+          </div>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px;text-align:center;">
+            <div style="font-size:11px;color:#166534;font-weight:700;">🟢 Știute (verzi)</div>
+            <div style="font-size:17px;font-weight:900;color:#15803d;">${greenTotal}</div>
+          </div>
+        `;
+      };
+
+      const _prevRender27 = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRender27 === 'function') _prevRender27();
+        paintCardRevolution();
+        syncTopBarRevolution();
+      };
+
+      setInterval(syncTopBarRevolution, 350);
+      setTimeout(() => { paintCardRevolution(); syncTopBarRevolution(); }, 100);
+    })();
+    // ==================== 28. MODAL COMPACT + FILTRU ☑️ ȘTIUTE + CURĂȚARE SUB 5x + MUTARE CA LA IPHONE ====================
+    (function setupModalCompactAndIphoneDragButtons() {
+      const KNOWN_KEY = 'fc_known_streak_map_v1';
+      const DIR_KEY = 'fc_wrong_dir_map_v1';
+      const loadMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
+      const getMaxVal = (c) => {
+        const m = loadMap('fc_max_wrong_map_v1');
+        return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
+      };
+      const isVault5 = (c) => getMaxVal(c) >= 5;
+      const isWordGreenKnown = (c) => {
+        if (!c || (c.wrongCount || 0) > 0) return false;
+        let firstSet = new Set(), curedSet = new Set();
+        try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
+        try { curedSet = new Set(JSON.parse(localStorage.getItem('fc_cured_from_wrong_ids') || '[]')); } catch (e) {}
+        const km = loadMap(KNOWN_KEY);
+        return firstSet.has(c.id) || curedSet.has(c.id) || (km[c.id] || 0) >= 3;
+      };
+
+      const _prevOpenModal28 = window.openAllWordsModal;
+      window.openAllWordsModal = function() {
+        if (typeof _prevOpenModal28 === 'function') _prevOpenModal28();
+        setTimeout(() => {
+          const favBtn = document.getElementById('btnModalFav');
+          const hardRow = document.getElementById('injectedHardTabs');
+          const bVault = document.getElementById('btnModalVault10');
+          const bTopW = document.getElementById('btnModalTopWrong');
+          if (!favBtn || !hardRow) return;
+
+          favBtn.textContent = `⭐ (${cards.filter(c => c.fav).length})`;
+          if (hardRow.children[0]) hardRow.children[0].textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) >= 1).length})`;
+          if (bVault) bVault.textContent = `💎 ≥5x (${cards.filter(c => isVault5(c)).length})`;
+          if (bTopW) bTopW.textContent = '📊 Top 🎯';
+
+          if (!document.getElementById('btnModalKnownCheck')) {
+            const btnKnown = document.createElement('button');
+            btnKnown.id = 'btnModalKnownCheck';
+            btnKnown.type = 'button';
+            btnKnown.textContent = '☑️';
+            btnKnown.title = 'Filtrează cuvintele știute (verzi)';
+            btnKnown.style.cssText = 'padding:6px 10px;border:1.5px solid #94a3b8;border-radius:8px;background:#e2e8f0;color:#334155;font-weight:800;font-size:14px;cursor:pointer;';
+
+            let knownActive = false;
+            const paintKnownBtn = () => {
+              btnKnown.style.setProperty('background', knownActive ? '#16a34a' : '#e2e8f0', 'important');
+              btnKnown.style.setProperty('color', knownActive ? '#fff' : '#334155', 'important');
+              btnKnown.style.setProperty('border-color', knownActive ? '#15803d' : '#94a3b8', 'important');
+            };
+
+            btnKnown.onclick = () => {
+              knownActive = !knownActive;
+              paintKnownBtn();
+              const box = document.getElementById('allWordsContainer');
+              const countEl = document.getElementById('allWordsCount');
+              if (!box) return;
+              if (!knownActive) {
+                if (typeof renderAllWordsList === 'function') renderAllWordsList();
+                return;
+              }
+              const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+              const list = cards.filter(c => isWordGreenKnown(c)).filter(c => !q || normStr(c.en).includes(q) || normStr(c.ro).includes(q));
+              if (countEl) countEl.textContent = list.length;
+              if (!list.length) {
+                box.innerHTML = '<div style="padding:12px;color:#64748b;text-align:center;">Nu ai încă cuvinte știute (verzi).</div>';
+                return;
+              }
+              box.innerHTML = list.map((c, idx) => {
+                const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
+                return `<div class="search-item" style="background:#f0fdf4;border-left:3px solid #16a34a;border-radius:8px;">
+                  <div>
+                    <strong style="color:#16a34a;">${idx + 1}. ${escapeHtml(c.en)}</strong>
+                    ${c.phon ? `<span style="color:#64748b;font-size:12px;"> ${escapeHtml(c.phon)}</span>` : ''}
+                    <div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div>
+                  </div>
+                  <div class="search-item-actions">
+                    <button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalKnownCheck').click(); document.getElementById('btnModalKnownCheck').click();">${c.fav ? '⭐' : '☆'}</button>
+                    <button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button>
+                    <button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button>
+                    <button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalKnownCheck').click(); document.getElementById('btnModalKnownCheck').click();">✕</button>
+                  </div>
+                </div>`;
+              }).join('');
+            };
+
+            [document.getElementById('btnModalAll'), favBtn, hardRow.children[0], hardRow.children[1], bVault, bTopW].forEach(el => {
+              if (el) el.addEventListener('click', () => { knownActive = false; paintKnownBtn(); }, true);
+            });
+
+            if (favBtn.parentElement) favBtn.parentElement.insertBefore(btnKnown, favBtn.parentElement.lastElementChild);
+          }
+          if (bVault) {
+            bVault.onclick = () => {
+              const box = document.getElementById('allWordsContainer');
+              const countEl = document.getElementById('allWordsCount');
+              if (!box) return;
+              const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+              const vList = cards.filter(c => isVault5(c)).filter(c => !q || normStr(c.en).includes(q) || normStr(c.ro).includes(q)).sort((a, b) => getMaxVal(b) - getMaxVal(a));
+              if (countEl) countEl.textContent = vList.length;
+              box.innerHTML = vList.length ? vList.map((c, idx) => {
+                const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
+                return `<div class="search-item" style="background:#f0f9ff;border-left:3px solid #0284c7;border-radius:8px;">
+                  <div>
+                    <strong style="color:#0284c7;">${idx + 1}. ${escapeHtml(c.en)}</strong>
+                    <span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:800;">🎯 ${c.wrongCount || 0} (max ${getMaxVal(c)})</span>
+                    <div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div>
+                  </div>
+                  <div class="search-item-actions">
+                    <button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${c.fav ? '⭐' : '☆'}</button>
+                    <button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button>
+                    <button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button>
+                    <button class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button>
+                  </div>
+                </div>`;
+              }).join('') : '<div style="padding:12px;color:#64748b;text-align:center;">Nu ai cuvinte cu ≥5 greșeli în Seif.</div>';
+            };
+          }
+        }, 160);
+      };
+
+      const updateAllBadgesAndColors = (box) => {
+        if (!box) return;
+        const km = loadMap(KNOWN_KEY);
+        const dm = loadMap(DIR_KEY);
+        const byEn = new Map();
+        cards.forEach(c => byEn.set(normStr(c.en), c));
+
+        Array.from(box.children).forEach(row => {
+          const strong = row.querySelector('strong');
+          if (!strong) return;
+          const wTxt = normStr(strong.textContent.replace(/^\d+\.\s*/, ''));
+          const c = byEn.get(wTxt);
+          if (!c) return;
+
+          const w = c.wrongCount || 0;
+          const ks = km[c.id] || 0;
+          if (isWordGreenKnown(c)) strong.style.setProperty('color', '#16a34a', 'important');
+          else if (isVault5(c)) strong.style.setProperty('color', '#0284c7', 'important');
+
+          let tag = row.querySelector('.aw-wrong-tag');
+          if (w > 0 || ks > 0 || isVault5(c) || c.hardPerm) {
+            if (!tag) {
+              tag = document.createElement('span');
+              tag.className = 'aw-wrong-tag';
+              strong.insertAdjacentElement('afterend', tag);
+            }
+            const val = w > 0 ? w : ks;
+            const col = (w > 0 && dm[c.id] !== -1) ? '#dc2626' : '#16a34a';
+            tag.style.cssText = 'display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;vertical-align:middle;';
+            tag.innerHTML = `🎯 <span style="color:${col};font-weight:900;">${val}</span>`;
+          }
+        });
+      };
+
+      const awCont = document.getElementById('allWordsContainer');
+      if (awCont) new MutationObserver(() => updateAllBadgesAndColors(awCont)).observe(awCont, { childList: true });
+      const srCont = document.getElementById('searchResults');
+      if (srCont) new MutationObserver(() => updateAllBadgesAndColors(srCont)).observe(srCont, { childList: true });
+
+      const fileRow = document.querySelector('.file-row');
+      if (fileRow) {
+        const btnDelGreen = document.getElementById('btnDeleteGreenDots');
+        if (btnDelGreen) {
+          btnDelGreen.textContent = '☑️ Șterge cuvintele știute (verzi)';
+          btnDelGreen.onclick = () => {
+            const toDelete = cards.filter(c => isWordGreenKnown(c) && !c.fav && !isVault5(c));
+            if (!toDelete.length) {
+              alert('Nu ai cuvinte știute (verzi) de șters.\n\n(Cuvintele ⭐ Favorite și Seiful 💎 ≥5 sunt protejate automat!)');
+              return;
+            }
+            if (!confirm(`Ștergi definitiv toate cele ${toDelete.length} cuvinte știute (verzi)?\n\n(⭐ Favoritele și Seiful 💎 ≥5 rămân 100% protejate!)`)) return;
+            const delIds = new Set(toDelete.map(c => c.id));
+            cards = cards.filter(c => !delIds.has(c.id));
+            queue = queue.filter(c => !delIds.has(c.id));
+            historyStack = [];
+            updateUndoButton();
+            saveDatabase();
+            renderCurrentCard();
+            saveCurrentListProgress();
+            alert(`✅ Au fost șterse ${toDelete.length} cuvinte știute!`);
+          };
+        }
+
+        const btnDelCured = document.getElementById('btnDeleteCuredZero');
+        if (btnDelCured) {
+          btnDelCured.textContent = '🧹 Șterge rezolvatele aduse la 0 (sub 5x)';
+          btnDelCured.onclick = () => {
+            let curedSet = new Set();
+            try { curedSet = new Set(JSON.parse(localStorage.getItem('fc_cured_from_wrong_ids') || '[]')); } catch (e) {}
+            const toDelete = cards.filter(c => (curedSet.has(c.id) || c.hardPerm) && (c.wrongCount || 0) === 0 && !c.fav && !isVault5(c));
+            if (!toDelete.length) {
+              alert('Nu ai cuvinte rezolvate (0 greșeli, sub 5x) de șters.\n\n(Cuvintele ⭐ Favorite și Seiful 💎 ≥5 sunt protejate automat!)');
+              return;
+            }
+            if (!confirm(`Ștergi definitiv cele ${toDelete.length} cuvinte recuperate (sub 5x)?\n\n(⭐ Favoritele și Seiful 💎 ≥5 rămân 100% intacte!)`)) return;
+            const delIds = new Set(toDelete.map(c => c.id));
+            cards = cards.filter(c => !delIds.has(c.id));
+            queue = queue.filter(c => !delIds.has(c.id));
+            historyStack = [];
+            updateUndoButton();
+            delIds.forEach(id => curedSet.delete(id));
+            try { localStorage.setItem('fc_cured_from_wrong_ids', JSON.stringify(Array.from(curedSet))); } catch (e) {}
+            saveDatabase();
+            renderCurrentCard();
+            saveCurrentListProgress();
+            alert(`✅ Au fost șterse ${toDelete.length} cuvinte recuperate!`);
+          };
+        }
+        const ORDER_KEY = 'fc_db_btns_order_v1';
+        const dbBox = fileRow.closest('.box');
+        const h3 = dbBox ? dbBox.querySelector('h3') : null;
+
+        Array.from(fileRow.querySelectorAll('button')).forEach((b, i) => {
+          if (!b.dataset.btnKey) b.dataset.btnKey = 'db_btn_' + (b.id || b.textContent.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18) || i);
+        });
+
+        try {
+          const savedOrder = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
+          if (Array.isArray(savedOrder) && savedOrder.length) {
+            const byKey = new Map();
+            Array.from(fileRow.querySelectorAll('button')).forEach(b => byKey.set(b.dataset.btnKey, b));
+            savedOrder.forEach(k => { const el = byKey.get(k); if (el) fileRow.appendChild(el); });
+          }
+        } catch (e) {}
+
+        const saveBtnOrder = () => {
+          const ord = Array.from(fileRow.querySelectorAll('button')).map(b => b.dataset.btnKey);
+          try { localStorage.setItem(ORDER_KEY, JSON.stringify(ord)); } catch (e) {}
+        };
+
+        if (h3 && !document.getElementById('btnArrangeDbBtns')) {
+          h3.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;';
+          const arrangeBtn = document.createElement('button');
+          arrangeBtn.id = 'btnArrangeDbBtns';
+          arrangeBtn.type = 'button';
+          arrangeBtn.textContent = '⇅ Aranjează';
+          arrangeBtn.style.cssText = 'background:#e2e8f0;color:#1e293b;border:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;';
+          h3.appendChild(arrangeBtn);
+
+          let editOrderMode = false;
+          const jiggleStyle = document.createElement('style');
+          jiggleStyle.textContent = '@keyframes fcJiggle { 0%,100%{transform:rotate(-0.6deg)} 50%{transform:rotate(0.6deg)} } .fc-btn-jiggle { animation: fcJiggle 0.28s infinite ease-in-out; touch-action: none !important; outline: 2px dashed #0284c7 !important; }';
+          document.head.appendChild(jiggleStyle);
+
+          const toggleArrange = (forceState) => {
+            editOrderMode = typeof forceState === 'boolean' ? forceState : !editOrderMode;
+            arrangeBtn.textContent = editOrderMode ? '✅ Gata' : '⇅ Aranjează';
+            arrangeBtn.style.background = editOrderMode ? '#16a34a' : '#e2e8f0';
+            arrangeBtn.style.color = editOrderMode ? '#fff' : '#1e293b';
+            Array.from(fileRow.querySelectorAll('button')).forEach(b => b.classList.toggle('fc-btn-jiggle', editOrderMode));
+          };
+
+          arrangeBtn.onclick = () => toggleArrange();
+
+          let draggedBtn = null;
+          fileRow.addEventListener('touchstart', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            if (editOrderMode) {
+              draggedBtn = btn;
+              btn.style.opacity = '0.7';
+            } else {
+              btn._lpTimer = setTimeout(() => {
+                toggleArrange(true);
+                draggedBtn = btn;
+                btn.style.opacity = '0.7';
+                if (navigator.vibrate) navigator.vibrate(35);
+              }, 450);
+            }
+          }, { passive: true });
+
+          fileRow.addEventListener('touchmove', (e) => {
+            const btn = e.target.closest('button');
+            if (btn && btn._lpTimer) { clearTimeout(btn._lpTimer); btn._lpTimer = null; }
+            if (!editOrderMode || !draggedBtn) return;
+            e.preventDefault();
+            const touchY = e.touches[0].clientY;
+            const siblings = Array.from(fileRow.querySelectorAll('button')).filter(b => b !== draggedBtn);
+            for (const sib of siblings) {
+              const rect = sib.getBoundingClientRect();
+              const midY = rect.top + rect.height / 2;
+              if (touchY < midY) {
+                fileRow.insertBefore(draggedBtn, sib);
+                break;
+              } else if (sib === siblings[siblings.length - 1] && touchY >= midY) {
+                fileRow.appendChild(draggedBtn);
+              }
+            }
+          }, { passive: false });
+
+          const endDrag = (e) => {
+            const btn = e.target.closest('button');
+            if (btn && btn._lpTimer) { clearTimeout(btn._lpTimer); btn._lpTimer = null; }
+            if (draggedBtn) {
+              draggedBtn.style.opacity = '1';
+              draggedBtn = null;
+              saveBtnOrder();
+            }
+          };
+          fileRow.addEventListener('touchend', endDrag);
+          fileRow.addEventListener('touchcancel', endDrag);
+        }
+      }
+    })();
 
 
 
