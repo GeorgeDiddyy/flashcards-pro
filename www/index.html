@@ -4570,6 +4570,12 @@ async function processBulkText() {
         const bHard = document.getElementById('btnHardOnly');
         if (bHard) bHard.textContent = bHard.textContent.replace(/Greșite\s*/gi, '').trim();
 
+                if (!window._vaultIntervalCleaned) {
+          window._vaultIntervalCleaned = true;
+          for (let id = 1; id < 9999; id++) clearInterval(id);
+          setInterval(syncTopBarRevolution, 500);
+        }
+
         const vb = document.getElementById('btnMainVault10');
         const ms = document.getElementById('modeSelect');
         if (vb && Array.isArray(cards)) {
@@ -4582,6 +4588,7 @@ async function processBulkText() {
           }
           vb.textContent = `💎 (${pos}/${vPool.length})`;
         }
+
 
         const recEl = document.getElementById('btnStreakRecordTop');
         if (recEl && Array.isArray(cards)) {
