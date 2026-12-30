@@ -5433,6 +5433,176 @@ async function processBulkText() {
       setTimeout(updateRightSignWithDailyCount, 180);
     })();
 
+    // ==================== 35. ÎNTOARCERE INSTANTANEE CARD (FĂRĂ LAG) + ISTORIC DETALIAT PE ZILE ====================
+    (function setupInstantFlipAndDailyHistory() {
+      // 1. Eliminăm lag-ul rotației 3D (păstrăm designul 3D în relief, dar întoarcerea e instantanee)
+      const fastStyle = document.createElement('style');
+      fastStyle.textContent = `
+        #flashcard {
+          perspective: none !important;
+          transform-style: flat !important;
+          transition: background-color 0.08s ease, border-color 0.08s ease !important;
+        }
+        #flashcard.fc-flip-anim {
+          animation: none !important;
+        }
+        #flashcard:active {
+          transform: translateY(1px) !important;
+        }
+      `;
+      document.head.appendChild(fastStyle);
+
+      // 2. Jurnal detaliat pe zile (câte au fost, repetări, știute, greșite per cuvânt & pe zi)
+      const LOG_KEY = 'fc_daily_detailed_log_v1';
+
+      const getDayKey = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+
+      const loadLog = () => {
+        try { return JSON.parse(localStorage.getItem(LOG_KEY) || '{}') || {}; }
+        catch (e) { return {}; }
+      };
+
+      const saveLog = (obj) => {
+        try { localStorage.setItem(LOG_KEY, JSON.stringify(obj)); }
+        catch (e) {}
+      };
+
+      const _prevMark35 = window.markCard;
+      window.markCard = function(knewIt) {
+        const cur = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+        if (cur) {
+          const day = getDayKey();
+          const log = loadLog();
+          if (!log[day]) {
+            log[day] = { totalOps: 0, okOps: 0, errOps: 0, words: {} };
+          }
+          const entry = log[day];
+          entry.totalOps = (entry.totalOps || 0) + 1;
+          if (knewIt) entry.okOps = (entry.okOps || 0) + 1;
+          else entry.errOps = (entry.errOps || 0) + 1;
+
+          const wKey = String(cur.id);
+          if (!entry.words[wKey]) {
+            entry.words[wKey] = { en: cur.en || '', ro: cur.ro || '', reps: 0, ok: 0, err: 0 };
+          }
+          entry.words[wKey].en = cur.en || entry.words[wKey].en;
+          entry.words[wKey].ro = cur.ro || entry.words[wKey].ro;
+          entry.words[wKey].reps += 1;
+          if (knewIt) entry.words[wKey].ok += 1;
+          else entry.words[wKey].err += 1;
+
+          // Păstrăm ultimele 90 de zile ca să nu încărcăm memoria
+          const allDays = Object.keys(log).sort();
+          while (allDays.length > 90) {
+            delete log[allDays.shift()];
+          }
+          saveLog(log);
+        }
+
+        if (typeof _prevMark35 === 'function') _prevMark35(knewIt);
+      };
+
+      // 3. Adăugăm butonul „📅 Istoric pe Zile” în fereastra „📊 Stats”
+      const _prevStats35 = window.openStatsModal;
+      window.openStatsModal = function() {
+        if (typeof _prevStats35 === 'function') _prevStats35();
+        setTimeout(() => {
+          const card = document.querySelector('#statsModal .modal-card');
+          if (!card || document.getElementById('btnOpenDailyHistory')) return;
+
+          const btnHist = document.createElement('button');
+          btnHist.id = 'btnOpenDailyHistory';
+          btnHist.type = 'button';
+          btnHist.textContent = '📅 Istoric detaliat pe zile';
+          btnHist.style.cssText = 'width:100%;padding:10px;margin:8px 0;border:none;border-radius:10px;background:#0f172a;color:#38bdf8;font-weight:800;font-size:13px;cursor:pointer;';
+
+          const anchor = document.getElementById('statsRevSummary') || card.querySelector('.stat-grid');
+          if (anchor) anchor.insertAdjacentElement('afterend', btnHist);
+          else card.appendChild(btnHist);
+
+          btnHist.onclick = () => {
+            let hMod = document.getElementById('dailyHistoryModal');
+            if (!hMod) {
+              hMod = document.createElement('div');
+              hMod.id = 'dailyHistoryModal';
+              hMod.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:99999;align-items:center;justify-content:center;padding:12px;';
+              hMod.innerHTML = `<div id="dailyHistoryBox" style="background:#ffffff;border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 35px rgba(0,0,0,0.35);"></div>`;
+              hMod.onclick = (ev) => { if (ev.target === hMod) hMod.style.display = 'none'; };
+              document.body.appendChild(hMod);
+            }
+
+            const log = loadLog();
+            const days = Object.keys(log).sort((a, b) => b.localeCompare(a));
+            let selectedDay = days[0] || getDayKey();
+
+            const renderDayView = () => {
+              const box = document.getElementById('dailyHistoryBox');
+              const data = log[selectedDay] || { totalOps: 0, okOps: 0, errOps: 0, words: {} };
+              const wordList = Object.values(data.words || {}).sort((a, b) => (b.err - a.err) || (b.reps - a.reps));
+
+              const dayOptions = days.length
+                ? days.map(d => `<option value="${d}" ${d === selectedDay ? 'selected' : ''}>${d === getDayKey() ? `Azi (${d})` : d}</option>`).join('')
+                : `<option value="${selectedDay}">Azi (${selectedDay})</option>`;
+
+              box.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                  <strong style="font-size:16px;color:#0f172a;">📅 Istoric Activitate pe Zi</strong>
+                  <button id="btnCloseDailyHist" type="button" style="border:none;background:#e2e8f0;border-radius:8px;padding:5px 10px;font-weight:800;">✕</button>
+                </div>
+                <select id="dailyHistDaySelect" style="width:100%;padding:9px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;font-weight:700;margin-bottom:10px;background:#f8fafc;">
+                  ${dayOptions}
+                </select>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;text-align:center;">
+                  <div style="background:#f1f5f9;padding:7px 4px;border-radius:10px;">
+                    <div style="font-size:10px;color:#475569;font-weight:700;">Cuvinte</div>
+                    <div style="font-size:15px;font-weight:900;color:#0f172a;">${wordList.length}</div>
+                  </div>
+                  <div style="background:#eff6ff;padding:7px 4px;border-radius:10px;">
+                    <div style="font-size:10px;color:#1e40af;font-weight:700;">Repetări</div>
+                    <div style="font-size:15px;font-weight:900;color:#2563eb;">${data.totalOps || 0}</div>
+                  </div>
+                  <div style="background:#f0fdf4;padding:7px 4px;border-radius:10px;">
+                    <div style="font-size:10px;color:#166534;font-weight:700;">✓ Știute</div>
+                    <div style="font-size:15px;font-weight:900;color:#16a34a;">${data.okOps || 0}</div>
+                  </div>
+                  <div style="background:#fef2f2;padding:7px 4px;border-radius:10px;">
+                    <div style="font-size:10px;color:#991b1b;font-weight:700;">✕ Greșite</div>
+                    <div style="font-size:15px;font-weight:900;color:#dc2626;">${data.errOps || 0}</div>
+                  </div>
+                </div>
+                <div style="overflow-y:auto;flex:1;border-top:1px solid #e2e8f0;padding-top:6px;">
+                  ${wordList.length ? wordList.map((w, i) => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 6px;border-bottom:1px solid #f1f5f9;font-size:13px;">
+                      <div style="padding-right:8px;">
+                        <strong style="color:#0f172a;">${i + 1}. ${escapeHtml(w.en)}</strong>
+                        <div style="font-size:11px;color:#64748b;">${escapeHtml(w.ro)}</div>
+                      </div>
+                      <div style="display:flex;gap:5px;flex-shrink:0;font-size:11px;font-weight:800;">
+                        <span style="background:#e2e8f0;color:#1e293b;padding:2px 6px;border-radius:6px;">${w.reps}x</span>
+                        <span style="background:#dcfce7;color:#15803d;padding:2px 6px;border-radius:6px;">✓${w.ok}</span>
+                        ${w.err > 0 ? `<span style="background:#fee2e2;color:#b91c1c;padding:2px 6px;border-radius:6px;">✕${w.err}</span>` : ''}
+                      </div>
+                    </div>
+                  `).join('') : '<div style="text-align:center;color:#64748b;padding:24px;">Nu există încă înregistrări pentru această zi.</div>'}
+                </div>
+              `;
+
+              document.getElementById('btnCloseDailyHist').onclick = () => { hMod.style.display = 'none'; };
+              document.getElementById('dailyHistDaySelect').onchange = (e) => {
+                selectedDay = e.target.value;
+                renderDayView();
+              };
+            };
+
+            renderDayView();
+            hMod.style.display = 'flex';
+          };
+        }, 40);
+      };
+    })();
 
 
     
