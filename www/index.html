@@ -5718,8 +5718,14 @@ async function processBulkText() {
           box.insertAdjacentElement('beforebegin', bar);
         }
 
-        // Recunoaștem orice rând din listă (atât .search-item, cât și rândurile din 🎯 (87) sau 🔥 ≥2x (168))
-        const rows = Array.from(box.children).filter(r => r.tagName === 'DIV' && r.querySelector('strong'));
+        // Luăm DOAR rândurile vizibile (excludem rândurile ascunse cu display:none de filtrele 🎯 (87) sau 🔥 ≥2x (168))
+        const rows = Array.from(box.children).filter(r =>
+          r.tagName === 'DIV' &&
+          r.querySelector('strong') &&
+          r.style.display !== 'none' &&
+          !r.hidden
+        );
+
         if (!rows.length) {
           bar.style.display = 'none';
           return;
@@ -5744,7 +5750,6 @@ async function processBulkText() {
           return;
         }
 
-        // Sincronizăm și numărul de sus din titlul „Toată lista (N)” cu numărul real afișat (ex. 87 sau 168)
         const topCountEl = document.getElementById('allWordsCount');
         if (topCountEl) topCountEl.textContent = visibleCards.length;
 
@@ -5784,16 +5789,27 @@ async function processBulkText() {
 
       const awBox = document.getElementById('allWordsContainer');
       if (awBox) {
-        new MutationObserver(() => setTimeout(injectBulkFavBar, 40)).observe(awBox, { childList: true });
+        new MutationObserver(() => setTimeout(injectBulkFavBar, 40)).observe(awBox, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['style', 'hidden', 'class']
+        });
+      }
+
+      const modalEl = document.getElementById('allWordsModal');
+      if (modalEl) {
+        modalEl.addEventListener('click', (e) => {
+          if (e.target.closest('button') && e.target.id !== 'btnBulkFavAction') {
+            setTimeout(injectBulkFavBar, 80);
+          }
+        }, true);
       }
     })();
 
 
         
         
-          
-
-
 
 
     refreshTopStats();
