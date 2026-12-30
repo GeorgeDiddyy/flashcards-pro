@@ -6758,6 +6758,72 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 46. SINCRONIZARE REALĂ MOD SEIF 💎 (DOAR CELE 2 CUVINTE ACTIVE + CULOAREA ALEASĂ) ====================
+    (function fixVaultModeQueueAndColor() {
+      const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+      const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
+
+      const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+      const getPromotedSet = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
+      const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromotedSet().has(c.id);
+
+      // Suprascriem toggleVault10Mode ca să încarce EXCLUSIV cuvintele active din Seif (cele 2: underlying, muster)
+      window.toggleVault10Mode = function() {
+        const ms = document.getElementById('modeSelect');
+        if (!ms) return;
+        const turningOn = ms.value !== 'vault10';
+        if (turningOn) {
+          const vList = cards.filter(c => isVaultActive(c)).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
+          if (!vList.length) {
+            alert('Nu ai niciun cuvânt activ în Seif (5 greșeli).');
+            return;
+          }
+          ms.value = 'vault10';
+          queue = [...vList];
+        } else {
+          ms.value = 'all';
+          if (typeof resetAndBuildQueue === 'function') {
+            resetAndBuildQueue();
+            return;
+          }
+        }
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      };
+
+      const syncVaultButtonAndQueue = () => {
+        const ms = document.getElementById('modeSelect');
+        const vb = document.getElementById('btnMainVault10');
+        if (!ms || !vb || !Array.isArray(cards)) return;
+
+        const cols = loadCols();
+        const cV = cols.vault || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
+        const vList = cards.filter(c => isVaultActive(c)).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
+        const isOn = ms.value === 'vault10';
+
+        // Dacă suntem în modul Seif, ne asigurăm că în coadă sunt DOAR cuvintele active din Seif
+        if (isOn && queue.length > 0 && !isVaultActive(queue[0])) {
+          queue = [...vList];
+          if (typeof renderCurrentCard === 'function') renderCurrentCard();
+        }
+
+        let pos = vList.length > 0 ? 1 : 0;
+        if (isOn && queue[0]) {
+          const idx = vList.findIndex(c => c.id === queue[0].id);
+          if (idx !== -1) pos = idx + 1;
+          const cntEl = document.getElementById('cardCounter');
+          if (cntEl) cntEl.textContent = `${pos}/${vList.length}`;
+        }
+
+        vb.textContent = `💎 (${pos}/${vList.length})`;
+        vb.style.setProperty('background', cV.bg, 'important');
+        vb.style.setProperty('color', cV.fg, 'important');
+        vb.style.setProperty('outline', isOn ? '3px solid #0f172a' : 'none', 'important');
+        vb.style.setProperty('outline-offset', '1px', 'important');
+      };
+
+      setInterval(syncVaultButtonAndQueue, 200);
+      setTimeout(syncVaultButtonAndQueue, 50);
+    })();
 
 
         
