@@ -6172,6 +6172,51 @@ async function processBulkText() {
       setInterval(syncEverything, 300);
       setTimeout(syncEverything, 60);
     })();
+    // ==================== 41. CULOAREA CUVÂNTULUI ȘI ÎN „📅 ISTORIC ACTIVITATE PE ZI” ====================
+    (function colorizeDailyHistoryWords() {
+      const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+      const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
+      const KNOWN_KEY = 'fc_known_streak_map_v1';
+
+      const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+      const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
+
+      const getWordColor = (c) => {
+        if (!c) return '';
+        const s = loadCols();
+        const c1 = (s.err1 && s.err1.textCol) || '#dc2626';
+        const c2 = (s.err2 && s.err2.textCol) || '#2563eb';
+        const cV = (s.vault && s.vault.textCol) || '#78350f';
+        const cF = (s.fav && s.fav.textCol) || '#d97706';
+
+        const w = c.wrongCount || 0;
+        if (w >= 6) return cF;
+        if (w === 5 && !getPromoted().has(c.id)) return cV;
+        if (w >= 2) return c2;
+        if (w === 1) return c1;
+
+        try {
+          const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+          if ((km[c.id] || 0) >= 3) return '#15803d';
+          const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+          if (firstSet.has(c.id)) return '#10b981';
+        } catch (e) {}
+        return '';
+      };
+
+      const paintHistoryBox = () => {
+        const box = document.getElementById('dailyHistoryBox');
+        if (!box || !Array.isArray(cards)) return;
+        box.querySelectorAll('strong').forEach(st => {
+          const enTxt = st.textContent.replace(/^\d+\.\s*/, '').trim();
+          const c = cards.find(item => normStr(item.en) === normStr(enTxt));
+          const col = getWordColor(c);
+          if (col) st.style.setProperty('color', col, 'important');
+        });
+      };
+
+      new MutationObserver(paintHistoryBox).observe(document.body, { childList: true, subtree: true });
+    })();
 
 
     refreshTopStats();
