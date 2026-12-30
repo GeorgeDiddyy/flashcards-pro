@@ -6544,7 +6544,110 @@ async function processBulkText() {
       setTimeout(syncPureRules, 60);
     })();
 
- 
+     // ==================== 44. UNIFICARE TOTALĂ BUTOANE „TOATĂ LISTA” (FĂRĂ LIPSURI LA DESCHIDERE & FĂRĂ FLICKER) ====================
+    (function unifyAllWordsModalTabs() {
+      const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+      const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
+
+      const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+      const getPromotedSet = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
+      const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromotedSet().has(c.id);
+
+      let activeTabId = 'all';
+
+      const paintAllModalTabsClean = () => {
+        const s = loadCols();
+        const c1 = s.err1  || { bg: '#dc2626', fg: '#ffffff' };
+        const c2 = s.err2  || { bg: '#2563eb', fg: '#ffffff' };
+        const cF = s.fav   || { bg: '#eab308', fg: '#1e293b' };
+        const cV = s.vault || { bg: '#78350f', fg: '#ffffff' };
+
+        const btnAll = document.getElementById('btnModalAll');
+        const btnFav = document.getElementById('btnModalFav');
+        const btnKnown = document.getElementById('btnModalKnownOnly');
+        const hardRow = document.getElementById('injectedHardTabs');
+        const btnH1 = hardRow ? hardRow.children[0] : null;
+        const btnH2 = hardRow ? hardRow.children[1] : null;
+        const btnVault = document.getElementById('btnModalVault10');
+        const btnTop = document.getElementById('btnModalTopWrong');
+
+        const map = [
+          { id: 'all',     el: btnAll,   bg: '#2563eb', fg: '#ffffff' },
+          { id: 'fav',     el: btnFav,   bg: cF.bg,     fg: cF.fg },
+          { id: 'known',   el: btnKnown, bg: '#16a34a', fg: '#ffffff' },
+          { id: 'h1',      el: btnH1,    bg: c1.bg,     fg: c1.fg },
+          { id: 'h2',      el: btnH2,    bg: c2.bg,     fg: c2.fg },
+          { id: 'vault10', el: btnVault, bg: cV.bg,     fg: cV.fg },
+          { id: 'top',     el: btnTop,   bg: '#7c3aed', fg: '#ffffff' }
+        ];
+
+        map.forEach(item => {
+          if (!item.el) return;
+          const isSelected = activeTabId === item.id;
+          item.el.style.setProperty('background', item.bg, 'important');
+          item.el.style.setProperty('color', item.fg, 'important');
+          item.el.style.setProperty('opacity', isSelected ? '1' : '0.86', 'important');
+          item.el.style.setProperty('outline', isSelected ? '3px solid #0f172a' : 'none', 'important');
+          item.el.style.setProperty('outline-offset', '1px', 'important');
+          item.el.style.setProperty('transform', isSelected ? 'scale(1.03)' : 'scale(1)', 'important');
+        });
+      };
+
+      const bindCleanTabHandlers = () => {
+        const btnAll = document.getElementById('btnModalAll');
+        const btnFav = document.getElementById('btnModalFav');
+        const btnKnown = document.getElementById('btnModalKnownOnly');
+        const hardRow = document.getElementById('injectedHardTabs');
+        const btnH1 = hardRow ? hardRow.children[0] : null;
+        const btnH2 = hardRow ? hardRow.children[1] : null;
+        const btnVault = document.getElementById('btnModalVault10');
+        const btnTop = document.getElementById('btnModalTopWrong');
+
+        const tabs = [
+          { id: 'all',     el: btnAll },
+          { id: 'fav',     el: btnFav },
+          { id: 'known',   el: btnKnown },
+          { id: 'h1',      el: btnH1 },
+          { id: 'h2',      el: btnH2 },
+          { id: 'vault10', el: btnVault },
+          { id: 'top',     el: btnTop }
+        ];
+
+        tabs.forEach(t => {
+          if (!t.el || t.el.dataset.cleanTab44) return;
+          t.el.dataset.cleanTab44 = '1';
+          t.el.addEventListener('click', () => {
+            activeTabId = t.id;
+            localStorage.setItem('fc_aw_last_tab', t.id);
+            setTimeout(paintAllModalTabsClean, 10);
+            setTimeout(paintAllModalTabsClean, 90);
+          }, true);
+        });
+
+        // Actualizăm contoarele reale pe butoane
+        if (Array.isArray(cards)) {
+          if (btnFav) btnFav.textContent = `⭐ (${cards.filter(c => c.fav).length})`;
+          if (btnH1) btnH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) > 0).length})`;
+          if (btnH2) btnH2.textContent = `🔥 ≥2x (${cards.filter(c => (c.wrongCount || 0) >= 2 || c.hardPerm).length})`;
+          if (btnVault) btnVault.textContent = `💎 ≥5x (${cards.filter(c => isVaultActive(c)).length})`;
+        }
+
+        paintAllModalTabsClean();
+      };
+
+      // La deschiderea ferestrei „Toată lista”, pregătim imediat toate butoanele înainte de afișare
+      const _prevOpenModal44 = window.openAllWordsModal;
+      window.openAllWordsModal = function() {
+        activeTabId = 'all';
+        if (typeof _prevOpenModal44 === 'function') _prevOpenModal44();
+        bindCleanTabHandlers();
+        setTimeout(bindCleanTabHandlers, 30);
+        setTimeout(bindCleanTabHandlers, 120);
+      };
+
+      setInterval(bindCleanTabHandlers, 300);
+    })();
+
 
 
 
