@@ -5704,6 +5704,85 @@ async function processBulkText() {
       new MutationObserver(injectStarsIntoHistoryBox).observe(document.body, { childList: true, subtree: true });
     })();
     
+    // ==================== 38. BUTON „⭐ SELECTEAZĂ TOATE / ☆ DESELECTEAZĂ TOATE FAVORITELE” ÎN LISTĂ ====================
+    (function setupBulkToggleFavoritesInModal() {
+      const injectBulkFavBar = () => {
+        const box = document.getElementById('allWordsContainer');
+        if (!box || !box.parentElement) return;
+
+        let bar = document.getElementById('bulkFavToggleBar');
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.id = 'bulkFavToggleBar';
+          bar.style.cssText = 'margin:6px 0 8px 0;';
+          box.insertAdjacentElement('beforebegin', bar);
+        }
+
+        const rows = Array.from(box.children).filter(r => r.querySelector && r.querySelector('strong'));
+        if (!rows.length) {
+          bar.style.display = 'none';
+          return;
+        }
+
+        const byEn = new Map();
+        if (Array.isArray(cards)) {
+          cards.forEach(c => byEn.set(normStr(c.en), c));
+        }
+
+        const visibleCards = [];
+        rows.forEach(r => {
+          const st = r.querySelector('strong');
+          if (!st) return;
+          const cleanEn = normStr(st.textContent.replace(/^\d+\.\s*/, ''));
+          const c = byEn.get(cleanEn);
+          if (c) visibleCards.push(c);
+        });
+
+        if (!visibleCards.length) {
+          bar.style.display = 'none';
+          return;
+        }
+
+        const allAreFav = visibleCards.every(c => Boolean(c.fav));
+        bar.style.display = 'block';
+        bar.innerHTML = `
+          <button id="btnBulkFavAction" type="button" style="width:100%;padding:9px;border:none;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;background:${allAreFav ? '#e2e8f0' : '#fef08a'};color:${allAreFav ? '#334155' : '#854d0e'};border:1.5px solid ${allAreFav ? '#cbd5e1' : '#facc15'};">
+            ${allAreFav ? `☆ Deselectează toate Favoritele (${visibleCards.length})` : `⭐ Selectează toate ca Favorite (${visibleCards.length})`}
+          </button>
+        `;
+
+        document.getElementById('btnBulkFavAction').onclick = () => {
+          const makeFav = !allAreFav;
+          if (!confirm(makeFav
+            ? `Adaugi toate cele ${visibleCards.length} cuvinte din această listă la ⭐ Favorite?`
+            : `Scoți toate cele ${visibleCards.length} cuvinte din această listă de la ⭐ Favorite?`)) return;
+
+          visibleCards.forEach(c => { c.fav = makeFav; });
+          if (typeof saveDatabase === 'function') saveDatabase();
+          if (typeof renderCurrentCard === 'function') renderCurrentCard();
+          if (typeof saveCurrentListProgress === 'function') saveCurrentListProgress();
+
+          // Reîmprospătăm steluțele din rândurile afișate și contorul ⭐
+          const favBtnTop = document.getElementById('btnModalFav');
+          if (favBtnTop && Array.isArray(cards)) {
+            favBtnTop.textContent = `⭐ (${cards.filter(c => c.fav).length})`;
+          }
+          rows.forEach(r => {
+            const starBtn = r.querySelector('.search-item-actions button');
+            if (starBtn && (starBtn.textContent.includes('⭐') || starBtn.textContent.includes('☆'))) {
+              starBtn.textContent = makeFav ? '⭐' : '☆';
+              starBtn.style.background = makeFav ? '#fef08a' : '#f1f5f9';
+            }
+          });
+          injectBulkFavBar();
+        };
+      };
+
+      const awBox = document.getElementById('allWordsContainer');
+      if (awBox) {
+        new MutationObserver(() => setTimeout(injectBulkFavBar, 30)).observe(awBox, { childList: true });
+      }
+    })();
 
 
 
