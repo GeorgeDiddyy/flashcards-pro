@@ -4656,7 +4656,12 @@ async function processBulkText() {
         const m = loadMap('fc_max_wrong_map_v1');
         return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
       };
-      const isVault5 = (c) => getMaxVal(c) >= 5;
+            const isVault5 = (c) => {
+        let prom = new Set();
+        try { prom = new Set(JSON.parse(localStorage.getItem('fc_promoted_to_fav_ids_v1') || '[]')); } catch (e) {}
+        return (c.wrongCount || 0) === 5 && !prom.has(c.id);
+      };
+
             const isWordGreenKnown = (c) => {
         if (!c || (c.wrongCount || 0) > 0) return false;
         let firstSet = new Set();
@@ -4783,7 +4788,7 @@ async function processBulkText() {
           const w = c.wrongCount || 0;
           const ks = km[c.id] || 0;
                     if (isVault5(c)) strong.style.setProperty('color', '#0284c7', 'important');
-          else if (w >= 2 || (w > 0 && c.hardPerm)) strong.style.setProperty('color', '#2563eb', 'important');
+          else if (w >= 2) strong.style.setProperty('color', '#2563eb', 'important');
           else if (w === 1) strong.style.setProperty('color', '#dc2626', 'important');
           else if (isWordGreenKnown(c)) strong.style.setProperty('color', '#16a34a', 'important');
           else strong.style.removeProperty('color');
