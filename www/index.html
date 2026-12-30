@@ -4608,12 +4608,7 @@ async function processBulkText() {
         }
 
 
-        const recEl = document.getElementById('btnStreakRecordTop');
-        if (recEl && Array.isArray(cards)) {
-          const greenTotal = cards.filter(c => isWordGreenKnown(c)).length;
-          recEl.style.color = '#16a34a';
-          recEl.textContent = `🟢 Știute: ${greenTotal}`;
-        }
+        
       };
 
       const _prevStats27 = window.openStatsModal;
