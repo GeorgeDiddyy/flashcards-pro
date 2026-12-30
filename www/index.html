@@ -6052,25 +6052,43 @@ async function processBulkText() {
         });
       };
 
-      const attachLongPress = (el, catKey, titleText) => {
+            const attachLongPress = (el, catKey, titleText) => {
         if (!el || el.dataset.lpCatBound) return;
         el.dataset.lpCatBound = '1';
 
         let timer = null;
         let fired = false;
+        let startX = 0, startY = 0;
 
-        el.addEventListener('touchstart', () => {
+        el.addEventListener('touchstart', (e) => {
           fired = false;
+          if (e.touches && e.touches[0]) {
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+          }
           timer = setTimeout(() => {
             fired = true;
             if (navigator.vibrate) navigator.vibrate(35);
             openCategoryColorModal(catKey, titleText);
-          }, 500);
+          }, 480);
         }, { passive: true });
 
         el.addEventListener('touchend', () => { if (timer) clearTimeout(timer); }, { passive: true });
-        el.addEventListener('touchmove', () => { if (timer) clearTimeout(timer); }, { passive: true });
-        el.addEventListener('contextmenu', (e) => { e.preventDefault(); openCategoryColorModal(catKey, titleText); });
+        el.addEventListener('touchmove', (e) => {
+          if (!timer || !e.touches || !e.touches[0]) return;
+          const dx = Math.abs(e.touches[0].clientX - startX);
+          const dy = Math.abs(e.touches[0].clientY - startY);
+          if (dx > 12 || dy > 12) {
+            clearTimeout(timer);
+            timer = null;
+          }
+        }, { passive: true });
+
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          openCategoryColorModal(catKey, titleText);
+        });
+
         el.addEventListener('click', (e) => {
           if (fired) {
             e.preventDefault();
@@ -6082,14 +6100,15 @@ async function processBulkText() {
 
       const bindAllButtons = () => {
         attachLongPress(document.getElementById('btnHardOnly'), 'err1', '🎯 Greșite (1x)');
-        attachLongPress(document.getElementById('btnHard2Plus'), 'err2', '🔥 Greșite (2–4x)');
-        attachLongPress(document.getElementById('btnFavLoop'), 'fav', '⭐ Favorite');
+        attachLongPress(document.getElementById('btnHard2Only'), 'err2', '🔥 Greșite (2–4x)');
+        attachLongPress(document.getElementById('btnFavOnly'), 'fav', '⭐ Favorite');
         attachLongPress(document.getElementById('btnMainVault10'), 'vault', '💎 Seif (≥5x)');
       };
 
       setInterval(() => { bindAllButtons(); applyAllCategoryColors(); }, 350);
       setTimeout(() => { bindAllButtons(); applyAllCategoryColors(); }, 100);
     })();
+
 
         
 
