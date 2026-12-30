@@ -6130,6 +6130,137 @@ async function processBulkText() {
       setTimeout(() => { bindAllButtons(); applyAllCategoryColors(); }, 80);
     })();
 
+    // ==================== 41. BUTON DEDICAT „🎨 CULORI” (GARANTAT 100%, FĂRĂ APĂSARE LUNGĂ) ====================
+    (function setupDirectColorCustomizerButton() {
+      const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+      const PALETTE = [
+        { name: 'Roșu Aprins',     bg: '#dc2626', fg: '#ffffff', textCol: '#dc2626' },
+        { name: 'Albastru',        bg: '#2563eb', fg: '#ffffff', textCol: '#2563eb' },
+        { name: 'Galben Auriu',    bg: '#eab308', fg: '#1e293b', textCol: '#d97706' },
+        { name: 'Maro Ciocolatiu', bg: '#78350f', fg: '#ffffff', textCol: '#78350f' },
+        { name: 'Mov Intens',      bg: '#7c3aed', fg: '#ffffff', textCol: '#7c3aed' },
+        { name: 'Portocaliu',      bg: '#ea580c', fg: '#ffffff', textCol: '#ea580c' },
+        { name: 'Turcoaz',         bg: '#0284c7', fg: '#ffffff', textCol: '#0284c7' },
+        { name: 'Verde Închis',    bg: '#15803d', fg: '#ffffff', textCol: '#15803d' },
+        { name: 'Roz Aprins',      bg: '#db2777', fg: '#ffffff', textCol: '#db2777' },
+        { name: 'Negru Cărbune',   bg: '#0f172a', fg: '#ffffff', textCol: '#0f172a' }
+      ];
+
+      const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+      const saveCols = (o) => { try { localStorage.setItem(CAT_COLS_KEY, JSON.stringify(o)); } catch (e) {} };
+
+      // Injectăm stil CSS dinamic cu prioritate maximă pentru butoanele de jos și din listă
+      const injectDynamicCss = () => {
+        const s = loadCols();
+        const c1 = s.err1 || { bg: '#dc2626', fg: '#ffffff', textCol: '#dc2626' };
+        const c2 = s.err2 || { bg: '#2563eb', fg: '#ffffff', textCol: '#2563eb' };
+        const cF = s.fav  || { bg: '#eab308', fg: '#1e293b', textCol: '#d97706' };
+        const cV = s.vault || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
+
+        let stEl = document.getElementById('fcDynamicCatThemeCss');
+        if (!stEl) {
+          stEl = document.createElement('style');
+          stEl.id = 'fcDynamicCatThemeCss';
+          document.head.appendChild(stEl);
+        }
+        stEl.textContent = `
+          #btnHardOnly:not(.active) { background: ${c1.bg} !important; color: ${c1.fg} !important; }
+          #btnHard2Only:not(.active) { background: ${c2.bg} !important; color: ${c2.fg} !important; }
+          #btnFavOnly:not(.active) { background: ${cF.bg} !important; color: ${cF.fg} !important; }
+          #btnMainVault10 { background: ${cV.bg} !important; color: ${cV.fg} !important; }
+          #btnModalVault10 { background: ${cV.bg} !important; color: ${cV.fg} !important; }
+        `;
+      };
+
+      injectDynamicCss();
+
+      // Punem butonul „🎨 Culori” chiar lângă „📋 Toată lista de cuvinte”
+      const allListBtn = document.querySelector('button[onclick*="openAllWordsModal"]');
+      if (allListBtn && allListBtn.parentElement && !document.getElementById('btnOpenPaletteManager')) {
+        const rowWrap = document.createElement('div');
+        rowWrap.style.cssText = 'display:flex;gap:6px;margin-top:8px;width:100%;';
+
+        allListBtn.style.marginTop = '0';
+        allListBtn.style.flex = '1';
+
+        const palBtn = document.createElement('button');
+        palBtn.id = 'btnOpenPaletteManager';
+        palBtn.type = 'button';
+        palBtn.textContent = '🎨 Culori';
+        palBtn.style.cssText = 'padding:11px 12px;background:#0f172a;color:#facc15;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;';
+
+        allListBtn.insertAdjacentElement('beforebegin', rowWrap);
+        rowWrap.appendChild(allListBtn);
+        rowWrap.appendChild(palBtn);
+
+        palBtn.onclick = () => {
+          let mod = document.getElementById('masterColorManagerModal');
+          if (!mod) {
+            mod = document.createElement('div');
+            mod.id = 'masterColorManagerModal';
+            mod.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.78);z-index:999999;align-items:center;justify-content:center;padding:14px;';
+            mod.innerHTML = `<div id="masterColorManagerBox" style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:380px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 40px rgba(0,0,0,0.4);"></div>`;
+            mod.onclick = (e) => { if (e.target === mod) mod.style.display = 'none'; };
+            document.body.appendChild(mod);
+          }
+
+          const cats = [
+            { key: 'err1',  label: '🎯 Greșite (1x)',   def: '#dc2626' },
+            { key: 'err2',  label: '🔥 Greșite (2–4x)', def: '#2563eb' },
+            { key: 'fav',   label: '⭐ Favorite',       def: '#eab308' },
+            { key: 'vault', label: '💎 Seif (≥5x)',     def: '#78350f' }
+          ];
+
+          const renderManager = () => {
+            const cur = loadCols();
+            const box = document.getElementById('masterColorManagerBox');
+            box.innerHTML = `
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:16px;color:#0f172a;">🎨 Personalizare Culori</strong>
+                <button id="btnCloseMasterCol" type="button" style="border:none;background:#e2e8f0;border-radius:8px;padding:5px 10px;font-weight:800;">✕</button>
+              </div>
+              ${cats.map(cat => {
+                const activeBg = (cur[cat.key] && cur[cat.key].bg) || cat.def;
+                return `
+                  <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;">
+                    <div style="font-size:13px;font-weight:800;color:#1e293b;margin-bottom:6px;">${cat.label}</div>
+                    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">
+                      ${PALETTE.map(p => `
+                        <button type="button" class="m-col-pick" data-cat="${cat.key}" data-bg="${p.bg}" data-fg="${p.fg}" data-tcol="${p.textCol}"
+                          style="height:32px;border-radius:8px;background:${p.bg};border:${activeBg === p.bg ? '3px solid #0f172a' : '1px solid rgba(0,0,0,0.15)'};cursor:pointer;"
+                          title="${p.name}"></button>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+              <button id="btnResetAllCatCols" type="button" style="width:100%;padding:10px;border:none;border-radius:10px;background:#e2e8f0;color:#334155;font-weight:800;font-size:13px;">↺ Resetează toate culorile</button>
+            `;
+
+            document.getElementById('btnCloseMasterCol').onclick = () => { mod.style.display = 'none'; };
+            box.querySelectorAll('.m-col-pick').forEach(sw => {
+              sw.onclick = () => {
+                const all = loadCols();
+                all[sw.dataset.cat] = { bg: sw.dataset.bg, fg: sw.dataset.fg, textCol: sw.dataset.tcol };
+                saveCols(all);
+                injectDynamicCss();
+                if (typeof renderCurrentCard === 'function') renderCurrentCard();
+                renderManager();
+              };
+            });
+            document.getElementById('btnResetAllCatCols').onclick = () => {
+              localStorage.removeItem(CAT_COLS_KEY);
+              injectDynamicCss();
+              if (typeof renderCurrentCard === 'function') renderCurrentCard();
+              renderManager();
+            };
+          };
+
+          renderManager();
+          mod.style.display = 'flex';
+        };
+      }
+    })();
         
 
  
