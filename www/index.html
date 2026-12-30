@@ -5604,7 +5604,105 @@ async function processBulkText() {
       };
     })();
 
+    // ==================== 36. BUTON GALBEN „⭐ ȘTERGE FAVORITELE” + CARD 3D FĂRĂ LAG ====================
+    (function setupYellowClearFavsAndFast3DCard() {
+      // 1. Înlocuim butonul „Șterge rezolvatele” cu „⭐ Șterge Favoritele” (galben)
+      const btnDelCured = document.getElementById('btnDeleteCuredZero');
+      if (btnDelCured) {
+        btnDelCured.textContent = '⭐ Șterge Favoritele';
+        btnDelCured.style.setProperty('background', '#eab308', 'important');
+        btnDelCured.style.setProperty('color', '#1e293b', 'important');
+        btnDelCured.style.setProperty('font-weight', '800', 'important');
 
+        btnDelCured.onclick = (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!Array.isArray(cards)) return;
+
+          const favList = cards.filter(c => Boolean(c.fav));
+          if (!favList.length) {
+            alert('Nu ai niciun cuvânt la ⭐ Favorite.');
+            return;
+          }
+          if (!confirm(`Scoți toate cele ${favList.length} cuvinte din ⭐ Favorite?\n\n(Cuvintele rămân în baza de date, doar se stinge steaua ⭐!)`)) return;
+
+          favList.forEach(c => { c.fav = false; });
+          if (typeof saveDatabase === 'function') saveDatabase();
+          if (typeof renderCurrentCard === 'function') renderCurrentCard();
+          if (typeof saveCurrentListProgress === 'function') saveCurrentListProgress();
+          alert(`⭐ Au fost scoase ${favList.length} cuvinte din Favorite!`);
+        };
+      }
+
+      // 2. Design 3D în relief pe GPU (fără lag la întoarcere)
+      const cardEl = document.getElementById('flashcard');
+      if (cardEl && !document.getElementById('styleFast3DCard')) {
+        const st3d = document.createElement('style');
+        st3d.id = 'styleFast3DCard';
+        st3d.textContent = `
+          #flashcard {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+            border: 2px solid #cbd5e1 !important;
+            border-bottom: 6px solid #94a3b8 !important;
+            box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.15), 0 4px 8px -2px rgba(15, 23, 42, 0.06) !important;
+            transform: translateZ(0) !important;
+            will-change: transform, background-color, border-color;
+            transition: transform 0.06s ease-out, background-color 0.08s ease, border-color 0.08s ease !important;
+          }
+          #flashcard:active {
+            transform: translateY(2px) translateZ(0) !important;
+            border-bottom-width: 3px !important;
+          }
+          #flashcard.flipped {
+            background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%) !important;
+            border-color: #3b82f6 !important;
+            border-bottom: 6px solid #1d4ed8 !important;
+          }
+        `;
+        document.head.appendChild(st3d);
+      }
+    })();
+
+    // ==================== 37. BUTON STEA ⭐ / ☆ PE FIECARE CUVÂNT DIN „ISTORIC ACTIVITATE PE ZI” ====================
+    (function setupStarsInDailyHistory() {
+      const injectStarsIntoHistoryBox = () => {
+        const box = document.getElementById('dailyHistoryBox');
+        if (!box || !Array.isArray(cards)) return;
+
+        box.querySelectorAll('strong').forEach(st => {
+          const row = st.parentElement && st.parentElement.parentElement;
+          if (!row || row.children.length !== 2) return;
+          const badgesDiv = row.children[1];
+          if (!badgesDiv || badgesDiv.querySelector('.hist-fav-star')) return;
+
+          const enTxt = st.textContent.replace(/^\d+\.\s*/, '').trim();
+          const cardObj = cards.find(c => normStr(c.en) === normStr(enTxt));
+          if (!cardObj) return;
+
+          badgesDiv.style.alignItems = 'center';
+          const starBtn = document.createElement('button');
+          starBtn.type = 'button';
+          starBtn.className = 'hist-fav-star';
+          starBtn.style.cssText = 'border:none;border-radius:7px;padding:3px 7px;font-size:14px;cursor:pointer;color:#854d0e;';
+
+          const paintStar = () => {
+            starBtn.textContent = cardObj.fav ? '⭐' : '☆';
+            starBtn.style.background = cardObj.fav ? '#fef08a' : '#f1f5f9';
+          };
+
+          starBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof toggleFavoriteById === 'function') toggleFavoriteById(cardObj.id);
+            paintStar();
+          };
+
+          paintStar();
+          badgesDiv.appendChild(starBtn);
+        });
+      };
+
+      new MutationObserver(injectStarsIntoHistoryBox).observe(document.body, { childList: true, subtree: true });
+    })();
     
 
 
