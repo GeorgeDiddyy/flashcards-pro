@@ -5905,6 +5905,191 @@ async function processBulkText() {
 
     })();
 
+    // ==================== 40. APĂSARE LUNGĂ PE ORICE BUTON DE CATEGORIE (🎯 / 🔥 / ⭐ / 💎) -> ALEGI CULOAREA ====================
+    (function setupUniversalCategoryLongPressColorPicker() {
+      const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+      const PALETTE = [
+        { name: 'Roșu Aprins',     bg: '#dc2626', fg: '#ffffff', textCol: '#dc2626' },
+        { name: 'Albastru',        bg: '#2563eb', fg: '#ffffff', textCol: '#2563eb' },
+        { name: 'Galben Auriu',    bg: '#eab308', fg: '#1e293b', textCol: '#d97706' },
+        { name: 'Maro Ciocolatiu', bg: '#78350f', fg: '#ffffff', textCol: '#78350f' },
+        { name: 'Mov Intens',      bg: '#7c3aed', fg: '#ffffff', textCol: '#7c3aed' },
+        { name: 'Portocaliu',      bg: '#ea580c', fg: '#ffffff', textCol: '#ea580c' },
+        { name: 'Turcoaz',         bg: '#0284c7', fg: '#ffffff', textCol: '#0284c7' },
+        { name: 'Verde Închis',    bg: '#15803d', fg: '#ffffff', textCol: '#15803d' },
+        { name: 'Roz Aprins',      bg: '#db2777', fg: '#ffffff', textCol: '#db2777' },
+        { name: 'Negru Cărbune',   bg: '#0f172a', fg: '#ffffff', textCol: '#0f172a' }
+      ];
+
+      const loadCatCols = () => {
+        try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; }
+        catch (e) { return {}; }
+      };
+      const saveCatCols = (obj) => {
+        try { localStorage.setItem(CAT_COLS_KEY, JSON.stringify(obj)); }
+        catch (e) {}
+      };
+
+      const getCatColor = (catKey, fallbackBg, fallbackFg = '#ffffff', fallbackText = '') => {
+        const saved = loadCatCols()[catKey];
+        if (saved && saved.bg) {
+          return { bg: saved.bg, fg: saved.fg || '#ffffff', textCol: saved.textCol || saved.bg };
+        }
+        return { bg: fallbackBg, fg: fallbackFg, textCol: fallbackText || fallbackBg };
+      };
+
+      const applyAllCategoryColors = () => {
+        const c1 = getCatColor('err1', '#dc2626', '#ffffff');
+        const c2 = getCatColor('err2', '#2563eb', '#ffffff');
+        const cFav = getCatColor('fav', '#eab308', '#1e293b', '#d97706');
+        const cVault = getCatColor('vault', '#78350f', '#ffffff');
+
+        // 1. Butoanele de jos
+        const b1 = document.getElementById('btnHardOnly');
+        if (b1) { b1.style.setProperty('background', c1.bg, 'important'); b1.style.setProperty('color', c1.fg, 'important'); }
+
+        const b2 = document.getElementById('btnHard2Plus');
+        if (b2) { b2.style.setProperty('background', c2.bg, 'important'); b2.style.setProperty('color', c2.fg, 'important'); }
+
+        const bV = document.getElementById('btnMainVault10');
+        if (bV) { bV.style.setProperty('background', cVault.bg, 'important'); bV.style.setProperty('color', cVault.fg, 'important'); }
+
+        // 2. Tab-urile din „Toată lista”
+        const modalFav = document.getElementById('btnModalFav');
+        if (modalFav) { modalFav.style.setProperty('background', cFav.bg, 'important'); modalFav.style.setProperty('color', cFav.fg, 'important'); }
+
+        const hardRow = document.getElementById('injectedHardTabs');
+        if (hardRow) {
+          if (hardRow.children[0]) { hardRow.children[0].style.setProperty('background', c1.bg, 'important'); hardRow.children[0].style.setProperty('color', c1.fg, 'important'); }
+          if (hardRow.children[1]) { hardRow.children[1].style.setProperty('background', c2.bg, 'important'); hardRow.children[1].style.setProperty('color', c2.fg, 'important'); }
+        }
+
+        const modalVault = document.getElementById('btnModalVault10');
+        if (modalVault) { modalVault.style.setProperty('background', cVault.bg, 'important'); modalVault.style.setProperty('color', cVault.fg, 'important'); }
+
+        // 3. Culoarea textului pe cardul curent
+        const wordEl = document.getElementById('mainWord');
+        if (wordEl && Array.isArray(queue) && queue[0]) {
+          const cur = queue[0];
+          const w = cur.wrongCount || 0;
+          const maxMap = JSON.parse(localStorage.getItem('fc_max_wrong_map_v1') || '{}');
+          const maxV = Math.max(w, maxMap[cur.id] || 0, cur.hardPerm ? 2 : 0);
+
+          const nextTag = document.getElementById('favLoopNextTag');
+          const isFavLoop = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
+          const isLoop3 = cur._sourceTag === 'loop3';
+          const isReq5 = cur._sourceTag === 'requeue5' && w > 0;
+
+          let targetTxtCol = '';
+          if (isFavLoop) targetTxtCol = cFav.textCol;
+          else if (!isLoop3 && !isReq5) {
+            if (maxV >= 5) targetTxtCol = cVault.textCol;
+            else if (w >= 2 || (w > 0 && cur.hardPerm)) targetTxtCol = c2.textCol;
+            else if (w === 1) targetTxtCol = c1.textCol;
+          }
+
+          if (targetTxtCol) {
+            wordEl.style.setProperty('color', targetTxtCol, 'important');
+            wordEl.querySelectorAll('*').forEach(ch => ch.style.setProperty('color', targetTxtCol, 'important'));
+          }
+        }
+
+        // 4. Culoarea textului cuvintelor în „Toată lista”
+        const awBox = document.getElementById('allWordsContainer');
+        if (awBox && Array.isArray(cards)) {
+          const maxMap = JSON.parse(localStorage.getItem('fc_max_wrong_map_v1') || '{}');
+          const byEn = new Map();
+          cards.forEach(c => byEn.set(normStr(c.en), c));
+
+          Array.from(awBox.children).forEach(row => {
+            const st = row.querySelector('strong');
+            if (!st) return;
+            const c = byEn.get(normStr(st.textContent.replace(/^\d+\.\s*/, '')));
+            if (!c) return;
+            const w = c.wrongCount || 0;
+            const maxV = Math.max(w, maxMap[c.id] || 0, c.hardPerm ? 2 : 0);
+
+            if (maxV >= 5) st.style.setProperty('color', cVault.textCol, 'important');
+            else if (w >= 2 || (w > 0 && c.hardPerm)) st.style.setProperty('color', c2.textCol, 'important');
+            else if (w === 1) st.style.setProperty('color', c1.textCol, 'important');
+          });
+        }
+      };
+      const openCategoryColorModal = (catKey, titleText) => {
+        let mod = document.getElementById('catColorPickerModal');
+        if (!mod) {
+          mod = document.createElement('div');
+          mod.id = 'catColorPickerModal';
+          mod.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:99999;align-items:center;justify-content:center;padding:16px;';
+          mod.innerHTML = `<div id="catColorPickerBox" style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:350px;box-shadow:0 20px 35px rgba(0,0,0,0.3);"></div>`;
+          mod.onclick = (e) => { if (e.target === mod) mod.style.display = 'none'; };
+          document.body.appendChild(mod);
+        }
+
+        const curBg = (loadCatCols()[catKey] || {}).bg || '';
+        const box = document.getElementById('catColorPickerBox');
+        const gridHtml = PALETTE.map(p => `<button type="button" class="cat-col-opt" data-bg="${p.bg}" data-fg="${p.fg}" data-tcol="${p.textCol || p.bg}" style="padding:9px 8px;border-radius:10px;border:2.5px solid ${curBg === p.bg ? '#38bdf8' : 'transparent'};background:${p.bg};color:${p.fg};font-size:12px;font-weight:800;cursor:pointer;">${p.name}</button>`).join('');
+
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:15px;color:#0f172a;">🎨 Culoare: ${titleText}</strong>
+            <button id="btnCloseCatCol" type="button" style="border:none;background:#e2e8f0;border-radius:8px;padding:4px 9px;font-weight:800;">✕</button>
+          </div>
+          <div style="font-size:12px;color:#475569;margin-bottom:10px;">Se aplică simultan pe butoane, pe card și în lista de cuvinte:</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">${gridHtml}</div>
+        `;
+        mod.style.display = 'flex';
+
+        document.getElementById('btnCloseCatCol').onclick = () => { mod.style.display = 'none'; };
+        box.querySelectorAll('.cat-col-opt').forEach(btn => {
+          btn.onclick = () => {
+            const all = loadCatCols();
+            all[catKey] = { bg: btn.dataset.bg, fg: btn.dataset.fg, textCol: btn.dataset.tcol };
+            saveCatCols(all);
+            applyAllCategoryColors();
+            mod.style.display = 'none';
+          };
+        });
+      };
+
+      const attachLongPress = (el, catKey, titleText) => {
+        if (!el || el.dataset.lpCatBound) return;
+        el.dataset.lpCatBound = '1';
+
+        let timer = null;
+        let fired = false;
+
+        el.addEventListener('touchstart', () => {
+          fired = false;
+          timer = setTimeout(() => {
+            fired = true;
+            if (navigator.vibrate) navigator.vibrate(35);
+            openCategoryColorModal(catKey, titleText);
+          }, 500);
+        }, { passive: true });
+
+        el.addEventListener('touchend', () => { if (timer) clearTimeout(timer); }, { passive: true });
+        el.addEventListener('touchmove', () => { if (timer) clearTimeout(timer); }, { passive: true });
+        el.addEventListener('contextmenu', (e) => { e.preventDefault(); openCategoryColorModal(catKey, titleText); });
+        el.addEventListener('click', (e) => {
+          if (fired) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            fired = false;
+          }
+        }, true);
+      };
+
+      const bindAllButtons = () => {
+        attachLongPress(document.getElementById('btnHardOnly'), 'err1', '🎯 Greșite (1x)');
+        attachLongPress(document.getElementById('btnHard2Plus'), 'err2', '🔥 Greșite (2–4x)');
+        attachLongPress(document.getElementById('btnFavLoop'), 'fav', '⭐ Favorite');
+        attachLongPress(document.getElementById('btnMainVault10'), 'vault', '💎 Seif (≥5x)');
+      };
+
+      setInterval(() => { bindAllButtons(); applyAllCategoryColors(); }, 350);
+      setTimeout(() => { bindAllButtons(); applyAllCategoryColors(); }, 100);
+    })();
 
         
 
