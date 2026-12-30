@@ -5807,6 +5807,92 @@ async function processBulkText() {
       }
     })();
 
+    // ==================== 39. CULORI INSTANT PE TEXT (FĂRĂ SUBLINIERE PE ROZ + SEIF PORTOCALIU DISTINCT DE ALBASTRU) ====================
+    (function setupInstantWordColorSync() {
+      const KNOWN_KEY = 'fc_known_streak_map_v1';
+      const loadMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
+      const getMaxVal = (c) => {
+        const m = loadMap('fc_max_wrong_map_v1');
+        return Math.max(c.wrongCount || 0, m[c.id] || 0, c.hardPerm ? 2 : 0);
+      };
+      const isVault5 = (c) => getMaxVal(c) >= 5;
+      const isWordGreenKnown = (c) => {
+        if (!c || (c.wrongCount || 0) > 0) return false;
+        let firstSet = new Set();
+        try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
+        const km = loadMap(KNOWN_KEY);
+        return firstSet.has(c.id) || (km[c.id] || 0) >= 3;
+      };
+
+      const forceWordColorNow = () => {
+        const wordEl = document.getElementById('mainWord');
+        if (!wordEl || !Array.isArray(queue) || !queue.length || !queue[0]) return;
+        const cur = queue[0];
+        const w = cur.wrongCount || 0;
+
+        const nextTag = document.getElementById('favLoopNextTag');
+        const isFavLoop = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
+        const isLoop3 = cur._sourceTag === 'loop3';
+        const isRequeue5 = cur._sourceTag === 'requeue5' && w > 0;
+
+        let wColor = '';
+        let lineColor = '';
+
+        if (isFavLoop) {
+          wColor = '#d97706';    // Galben-auriu (Buclă Favorite)
+          lineColor = '#eab308';
+        } else if (isLoop3) {
+          wColor = '#7c3aed';    // Mov (Buclă 2+/3+/4+...)
+          lineColor = '#7c3aed';
+        } else if (isRequeue5) {
+          wColor = '#ec4899';    // Roz (revenire din 5 în 5 — FĂRĂ subliniere)
+          lineColor = '';
+        } else if (isVault5(cur)) {
+          wColor = '#ea580c';    // Portocaliu intens (Seif ≥5 — 100% distinct de albastru)
+        } else if (w >= 2 || (w > 0 && cur.hardPerm)) {
+          wColor = '#2563eb';    // Albastru (2-4 greșeli)
+        } else if (w === 1) {
+          wColor = '#dc2626';    // Roșu (1 greșeală)
+        } else if (isWordGreenKnown(cur)) {
+          wColor = '#16a34a';    // Verde (știut din prima sau 3x știut)
+        }
+
+        if (wColor) {
+          wordEl.style.setProperty('color', wColor, 'important');
+          wordEl.querySelectorAll('*').forEach(ch => ch.style.setProperty('color', wColor, 'important'));
+        } else {
+          wordEl.style.removeProperty('color');
+          wordEl.querySelectorAll('*').forEach(ch => ch.style.removeProperty('color'));
+        }
+
+        if (lineColor) {
+          wordEl.style.setProperty('border-bottom', `3.5px solid ${lineColor}`, 'important');
+          wordEl.style.setProperty('padding-bottom', '2px', 'important');
+        } else {
+          wordEl.style.removeProperty('border-bottom');
+          wordEl.style.removeProperty('padding-bottom');
+        }
+      };
+
+      const _prevRender39 = window.renderCurrentCard;
+      window.renderCurrentCard = function() {
+        if (typeof _prevRender39 === 'function') _prevRender39();
+        forceWordColorNow();
+        setTimeout(forceWordColorNow, 15);
+      };
+
+      const _prevMark39 = window.markCard;
+      window.markCard = function(knewIt) {
+        if (typeof _prevMark39 === 'function') _prevMark39(knewIt);
+        setTimeout(forceWordColorNow, 15);
+      };
+
+      const wEl = document.getElementById('mainWord');
+      if (wEl) {
+        new MutationObserver(forceWordColorNow).observe(wEl, { childList: true, characterData: true, subtree: true });
+      }
+      setTimeout(forceWordColorNow, 60);
+    })();
 
         
         
