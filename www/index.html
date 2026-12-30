@@ -5905,7 +5905,7 @@ async function processBulkText() {
 
     })();
 
-    // ==================== 40. APĂSARE LUNGĂ PE ORICE BUTON DE CATEGORIE (🎯 / 🔥 / ⭐ / 💎) -> ALEGI CULOAREA ====================
+    // ==================== 40. APĂSARE LUNGĂ (POINTERDOWN) PE 🎯 / 🔥 / ⭐ / 💎 -> ALEGI CULOAREA ====================
     (function setupUniversalCategoryLongPressColorPicker() {
       const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
       const PALETTE = [
@@ -5944,28 +5944,56 @@ async function processBulkText() {
         const cFav = getCatColor('fav', '#eab308', '#1e293b', '#d97706');
         const cVault = getCatColor('vault', '#78350f', '#ffffff');
 
-        // 1. Butoanele de jos
+        // 1. Butoanele de jos (doar când nu sunt active / verzi)
         const b1 = document.getElementById('btnHardOnly');
-        if (b1) { b1.style.setProperty('background', c1.bg, 'important'); b1.style.setProperty('color', c1.fg, 'important'); }
+        if (b1 && !b1.classList.contains('active')) {
+          b1.style.setProperty('background', c1.bg, 'important');
+          b1.style.setProperty('color', c1.fg, 'important');
+        }
 
-        const b2 = document.getElementById('btnHard2Plus');
-        if (b2) { b2.style.setProperty('background', c2.bg, 'important'); b2.style.setProperty('color', c2.fg, 'important'); }
+        const b2 = document.getElementById('btnHard2Only');
+        if (b2 && !b2.classList.contains('active')) {
+          b2.style.setProperty('background', c2.bg, 'important');
+          b2.style.setProperty('color', c2.fg, 'important');
+        }
 
+        const bF = document.getElementById('btnFavOnly');
+        if (bF && !bF.classList.contains('active')) {
+          bF.style.setProperty('background', cFav.bg, 'important');
+          bF.style.setProperty('color', cFav.fg, 'important');
+        }
+
+        const ms = document.getElementById('modeSelect');
         const bV = document.getElementById('btnMainVault10');
-        if (bV) { bV.style.setProperty('background', cVault.bg, 'important'); bV.style.setProperty('color', cVault.fg, 'important'); }
+        if (bV && (!ms || ms.value !== 'vault10')) {
+          bV.style.setProperty('background', cVault.bg, 'important');
+          bV.style.setProperty('color', cVault.fg, 'important');
+        }
 
         // 2. Tab-urile din „Toată lista”
         const modalFav = document.getElementById('btnModalFav');
-        if (modalFav) { modalFav.style.setProperty('background', cFav.bg, 'important'); modalFav.style.setProperty('color', cFav.fg, 'important'); }
+        if (modalFav && localStorage.getItem('fc_aw_last_tab') !== 'fav') {
+          modalFav.style.setProperty('background', cFav.bg, 'important');
+          modalFav.style.setProperty('color', cFav.fg, 'important');
+        }
 
         const hardRow = document.getElementById('injectedHardTabs');
         if (hardRow) {
-          if (hardRow.children[0]) { hardRow.children[0].style.setProperty('background', c1.bg, 'important'); hardRow.children[0].style.setProperty('color', c1.fg, 'important'); }
-          if (hardRow.children[1]) { hardRow.children[1].style.setProperty('background', c2.bg, 'important'); hardRow.children[1].style.setProperty('color', c2.fg, 'important'); }
+          if (hardRow.children[0] && localStorage.getItem('fc_aw_last_tab') !== 'h1') {
+            hardRow.children[0].style.setProperty('background', c1.bg, 'important');
+            hardRow.children[0].style.setProperty('color', c1.fg, 'important');
+          }
+          if (hardRow.children[1] && localStorage.getItem('fc_aw_last_tab') !== 'h2') {
+            hardRow.children[1].style.setProperty('background', c2.bg, 'important');
+            hardRow.children[1].style.setProperty('color', c2.fg, 'important');
+          }
         }
 
         const modalVault = document.getElementById('btnModalVault10');
-        if (modalVault) { modalVault.style.setProperty('background', cVault.bg, 'important'); modalVault.style.setProperty('color', cVault.fg, 'important'); }
+        if (modalVault && localStorage.getItem('fc_aw_last_tab') !== 'vault10') {
+          modalVault.style.setProperty('background', cVault.bg, 'important');
+          modalVault.style.setProperty('color', cVault.fg, 'important');
+        }
 
         // 3. Culoarea textului pe cardul curent
         const wordEl = document.getElementById('mainWord');
@@ -6020,15 +6048,15 @@ async function processBulkText() {
         if (!mod) {
           mod = document.createElement('div');
           mod.id = 'catColorPickerModal';
-          mod.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:99999;align-items:center;justify-content:center;padding:16px;';
-          mod.innerHTML = `<div id="catColorPickerBox" style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:350px;box-shadow:0 20px 35px rgba(0,0,0,0.3);"></div>`;
+          mod.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:999999;align-items:center;justify-content:center;padding:16px;';
+          mod.innerHTML = `<div id="catColorPickerBox" style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:350px;box-shadow:0 20px 35px rgba(0,0,0,0.35);"></div>`;
           mod.onclick = (e) => { if (e.target === mod) mod.style.display = 'none'; };
           document.body.appendChild(mod);
         }
 
         const curBg = (loadCatCols()[catKey] || {}).bg || '';
         const box = document.getElementById('catColorPickerBox');
-        const gridHtml = PALETTE.map(p => `<button type="button" class="cat-col-opt" data-bg="${p.bg}" data-fg="${p.fg}" data-tcol="${p.textCol || p.bg}" style="padding:9px 8px;border-radius:10px;border:2.5px solid ${curBg === p.bg ? '#38bdf8' : 'transparent'};background:${p.bg};color:${p.fg};font-size:12px;font-weight:800;cursor:pointer;">${p.name}</button>`).join('');
+        const gridHtml = PALETTE.map(p => `<button type="button" class="cat-col-opt" data-bg="${p.bg}" data-fg="${p.fg}" data-tcol="${p.textCol || p.bg}" style="padding:10px 8px;border-radius:10px;border:2.5px solid ${curBg === p.bg ? '#38bdf8' : 'transparent'};background:${p.bg};color:${p.fg};font-size:12px;font-weight:800;cursor:pointer;">${p.name}</button>`).join('');
 
         box.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -6052,42 +6080,35 @@ async function processBulkText() {
         });
       };
 
-            const attachLongPress = (el, catKey, titleText) => {
-        if (!el || el.dataset.lpCatBound) return;
-        el.dataset.lpCatBound = '1';
+      const attachLongPress = (el, catKey, titleText) => {
+        if (!el || el.dataset.lpCatBound === 'v2') return;
+        el.dataset.lpCatBound = 'v2';
+        el.style.userSelect = 'none';
+        el.style.webkitUserSelect = 'none';
+        el.style.webkitTouchCallout = 'none';
 
         let timer = null;
         let fired = false;
-        let startX = 0, startY = 0;
 
-        el.addEventListener('touchstart', (e) => {
+        const cancelTimer = () => {
+          if (timer) { clearTimeout(timer); timer = null; }
+        };
+
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button && e.button !== 0) return;
           fired = false;
-          if (e.touches && e.touches[0]) {
-            startX = e.touches[0].clientX;
-            startY = e.touches[0].clientY;
-          }
+          cancelTimer();
           timer = setTimeout(() => {
             fired = true;
-            if (navigator.vibrate) navigator.vibrate(35);
-            openCategoryColorModal(catKey, titleText);
-          }, 480);
-        }, { passive: true });
-
-        el.addEventListener('touchend', () => { if (timer) clearTimeout(timer); }, { passive: true });
-        el.addEventListener('touchmove', (e) => {
-          if (!timer || !e.touches || !e.touches[0]) return;
-          const dx = Math.abs(e.touches[0].clientX - startX);
-          const dy = Math.abs(e.touches[0].clientY - startY);
-          if (dx > 12 || dy > 12) {
-            clearTimeout(timer);
             timer = null;
-          }
-        }, { passive: true });
-
-        el.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          openCategoryColorModal(catKey, titleText);
+            if (navigator.vibrate) navigator.vibrate(40);
+            openCategoryColorModal(catKey, titleText);
+          }, 450);
         });
+
+        el.addEventListener('pointerup', cancelTimer);
+        el.addEventListener('pointercancel', cancelTimer);
+        el.addEventListener('pointerleave', cancelTimer);
 
         el.addEventListener('click', (e) => {
           if (fired) {
@@ -6105,9 +6126,14 @@ async function processBulkText() {
         attachLongPress(document.getElementById('btnMainVault10'), 'vault', '💎 Seif (≥5x)');
       };
 
-      setInterval(() => { bindAllButtons(); applyAllCategoryColors(); }, 350);
-      setTimeout(() => { bindAllButtons(); applyAllCategoryColors(); }, 100);
+      setInterval(() => { bindAllButtons(); applyAllCategoryColors(); }, 300);
+      setTimeout(() => { bindAllButtons(); applyAllCategoryColors(); }, 80);
     })();
+
+        
+
+ 
+
 
 
         
