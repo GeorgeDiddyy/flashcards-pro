@@ -6353,10 +6353,14 @@ async function processBulkText() {
 
       setInterval(applyActiveHealingColors, 400);
     })();
-    // ==================== 43. REPARAȚIE TOTALĂ: FĂRĂ PORTOCALIU, BUTON ⭐ SCURT, CONTOR SEIF 1/N & CULORI SINCRONIZATE ====================
-    (function fixAllFourBugsAtOnce() {
+
+    // ==================== 43. REGULĂ PURĂ PE GREȘELI REALE: 1=ROȘU, 2-4=ALBASTRU, 5=MARO (SEIF), 6+=GALBEN (FAV) ====================
+    (function setupPureWrongCountRules() {
       const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+      const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
+
       const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+      const getPromotedSet = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
 
       const getPaletteSet = () => {
         const s = loadCols();
@@ -6368,14 +6372,20 @@ async function processBulkText() {
         };
       };
 
-            const isPromotedFav = (c) => {
-        try { return new Set(JSON.parse(localStorage.getItem('fc_promoted_to_fav_ids_v1') || '[]')).has(c.id); }
-        catch (e) { return false; }
+      // Seif = DOAR cuvintele cu exact 5 greșeli care NU au fost promovate la 6 în Favorite
+      const isVaultWord = (c) => (c.wrongCount || 0) === 5 && !getPromotedSet().has(c.id);
+
+      // Funcție unică ce decide culoarea după numărul real de greșeli (w)
+      const getWordPureColor = (c, pal) => {
+        const w = c.wrongCount || 0;
+        if (w >= 6) return pal.cF.textCol;          // 6+ -> Galben (Favorite)
+        if (isVaultWord(c)) return pal.cV.textCol;  // 5 (fără promovare 6+) -> Maro (Seif)
+        if (w >= 2 && w <= 4) return pal.c2.textCol;// 2–4 -> Albastru
+        if (w === 1) return pal.c1.textCol;         // 1 -> Roșu
+        return '';
       };
-      const isVaultWord = (c) => (c.wrongCount || 0) === 5 && !isPromotedFav(c);
 
-
-      // 1. Reparam pool-ul Seifului (≥5 greșeli active) ca să arate mereu 1/10, 2/10...
+      // 1. Pool-ul Seifului
       const _prevPool43 = window.getFilteredPool;
       window.getFilteredPool = function() {
         const ms = document.getElementById('modeSelect');
@@ -6385,7 +6395,7 @@ async function processBulkText() {
         return typeof _prevPool43 === 'function' ? _prevPool43() : cards;
       };
 
-      // 2. Fix permanent pe butonul ⭐ (1/408) fără să mai apară și să dispară cuvântul „Favorite”
+      // 2. Buton ⭐ (1/408) scurt
       const _prevUpdHard43 = window.updateHardCount;
       window.updateHardCount = function() {
         if (typeof _prevUpdHard43 === 'function') _prevUpdHard43();
@@ -6395,11 +6405,11 @@ async function processBulkText() {
         if (hardBtn) hardBtn.textContent = hardBtn.textContent.replace(/Greșite\s*/gi, '').trim();
       };
 
-      // 3. Motor unic de culori (fără portocaliul vechi!) pe Butoane + Card + Toată lista
-      const syncAllColorsAndCounters = () => {
-        const { c1, c2, cF, cV } = getPaletteSet();
+      // 3. Sincronizare Butoane + Card + Toată lista
+      const syncPureRules = () => {
+        const pal = getPaletteSet();
+        const { c1, c2, cF, cV } = pal;
 
-        // A. CSS dinamic pentru butoane și tab-uri
         let stEl = document.getElementById('fcUnifiedMasterColorsCss');
         if (!stEl) {
           stEl = document.createElement('style');
@@ -6414,7 +6424,6 @@ async function processBulkText() {
           #btnModalVault10 { background: ${cV.bg} !important; color: ${cV.fg} !important; }
         `;
 
-        // B. Butonul ⭐ scurt + Butonul 💎 (pos/total) + Contorul 1/10 de pe card
         const favBtn = document.getElementById('btnFavOnly');
         if (favBtn && favBtn.textContent.includes('Favorite')) {
           favBtn.textContent = favBtn.textContent.replace(/Favorite\s*/gi, '').trim();
@@ -6422,7 +6431,7 @@ async function processBulkText() {
 
         const ms = document.getElementById('modeSelect');
         const isVaultActive = ms && ms.value === 'vault10';
-        const vPool = cards.filter(c => isVaultWord(c)).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
+        const vPool = cards.filter(c => isVaultWord(c));
         const vb = document.getElementById('btnMainVault10');
         let vPos = vPool.length > 0 ? 1 : 0;
 
@@ -6440,7 +6449,7 @@ async function processBulkText() {
           }
         }
 
-        // C. Culoarea textului cuvântului pe CARD (elimină orice portocaliu vechi)
+        // Culoare pe CARD
         const wordEl = document.getElementById('mainWord');
         if (wordEl && Array.isArray(queue) && queue[0]) {
           const cur = queue[0];
@@ -6454,9 +6463,7 @@ async function processBulkText() {
           if (isFavLoop) finalCol = cF.textCol;
           else if (isLoop3) finalCol = '#7c3aed';
           else if (isReq5) finalCol = '#ec4899';
-          else if (isVaultWord(cur)) finalCol = cV.textCol;
-          else if (w >= 2) finalCol = c2.textCol;
-          else if (w === 1) finalCol = c1.textCol;
+          else finalCol = getWordPureColor(cur, pal);
 
           if (finalCol) {
             wordEl.style.setProperty('color', finalCol, 'important');
@@ -6464,69 +6471,74 @@ async function processBulkText() {
           }
         }
 
-        // D. Culoarea textului cuvintelor în „TOATĂ LISTA”
+        // Culoare pe TOATE rândurile din „TOATĂ LISTA”
         const awBox = document.getElementById('allWordsContainer');
         if (awBox && Array.isArray(cards)) {
           const byEn = new Map();
-          cards.forEach(c => byEn.set(normStr(c.en), c));
+          cards.forEach(c => {
+            if (c && c.en) byEn.set(normStr(c.en).replace(/\s+/g, ' ').trim(), c);
+          });
 
           Array.from(awBox.children).forEach(row => {
-            if (row.style.display === 'none') return;
             const st = row.querySelector('strong');
             if (!st) return;
-            const c = byEn.get(normStr(st.textContent.replace(/^\d+\.\s*/, '')));
+            const key = normStr(st.textContent.replace(/^\d+\.\s*/, '')).replace(/\s+/g, ' ').trim();
+            const c = byEn.get(key);
             if (!c) return;
 
-            const w = c.wrongCount || 0;
-            if (isVaultWord(c)) st.style.setProperty('color', cV.textCol, 'important');
-            else if (w >= 2) st.style.setProperty('color', c2.textCol, 'important');
-            else if (w === 1) st.style.setProperty('color', c1.textCol, 'important');
-            else if (c.fav) st.style.setProperty('color', cF.textCol, 'important');
+            const pureCol = getWordPureColor(c, pal);
+            if (pureCol) st.style.setProperty('color', pureCol, 'important');
           });
         }
+
+        // Tab-ul „💎 ≥5x” din „Toată lista”
+        const bModalV = document.getElementById('btnModalVault10');
+        if (bModalV && Array.isArray(cards)) {
+          const activeVaultList = cards.filter(c => isVaultWord(c));
+          bModalV.textContent = `💎 ≥5x (${activeVaultList.length})`;
+
+          if (!bModalV.dataset.fixedVaultClick43) {
+            bModalV.dataset.fixedVaultClick43 = '1';
+            bModalV.onclick = (ev) => {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+              const { cV: curV } = getPaletteSet();
+              const box = document.getElementById('allWordsContainer');
+              const countEl = document.getElementById('allWordsCount');
+              if (!box) return;
+              const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+              const listNow = cards.filter(c => isVaultWord(c));
+              const filtered = listNow.filter(c => !q || normStr(c.en).includes(q) || normStr(c.ro).includes(q));
+              if (countEl) countEl.textContent = filtered.length;
+              box.innerHTML = filtered.length ? filtered.map((c, idx) => {
+                const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
+                return `<div class="search-item" style="background:#fafaf9;border-left:3.5px solid ${curV.bg};border-radius:8px;"><div><strong style="color:${curV.textCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${c.wrongCount || 0}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalVault10').click();">${c.fav ? '⭐' : '☆'}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalVault10').click();">✕</button></div></div>`;
+              }).join('') : '<div style="padding:12px;color:#64748b;text-align:center;">Nu ai cuvinte active în Seif (cele cu 6+ au fost promovate în ⭐ Favorite).</div>';
+            };
+          }
+        }
       };
+
+      const awModal = document.getElementById('allWordsModal');
+      if (awModal && !awModal.dataset.bound43Colors) {
+        awModal.dataset.bound43Colors = '1';
+        awModal.addEventListener('click', () => {
+          setTimeout(syncPureRules, 40);
+          setTimeout(syncPureRules, 180);
+        }, true);
+      }
 
       const _prevRender43 = window.renderCurrentCard;
       window.renderCurrentCard = function() {
         if (typeof _prevRender43 === 'function') _prevRender43();
-        syncAllColorsAndCounters();
-        setTimeout(syncAllColorsAndCounters, 25);
+        syncPureRules();
+        setTimeout(syncPureRules, 25);
       };
 
-      setInterval(syncAllColorsAndCounters, 250);
-      setTimeout(syncAllColorsAndCounters, 60);
+      setInterval(syncPureRules, 250);
+      setTimeout(syncPureRules, 60);
     })();
 
-        // E. Sincronizăm și tab-ul „💎 ≥5x” din „Toată lista” (doar cuvintele active din Seif + culoarea aleasă)
-        const bModalV = document.getElementById('btnModalVault10');
-        if (bModalV && Array.isArray(cards)) {
-          const activeVaultList = cards.filter(c => isVaultWord(c)).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
-          bModalV.textContent = `💎 ≥5x (${activeVaultList.length})`;
-          bModalV.onclick = () => {
-            const box = document.getElementById('allWordsContainer');
-            const countEl = document.getElementById('allWordsCount');
-            if (!box) return;
-            const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
-            const filtered = activeVaultList.filter(c => !q || normStr(c.en).includes(q) || normStr(c.ro).includes(q));
-            if (countEl) countEl.textContent = filtered.length;
-            box.innerHTML = filtered.length ? filtered.map((c, idx) => {
-              const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
-              return `<div class="search-item" style="background:#fafaf9;border-left:3.5px solid ${cV.bg};border-radius:8px;">
-                <div>
-                  <strong style="color:${cV.textCol};">${idx + 1}. ${escapeHtml(c.en)}</strong>
-                  <span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${c.wrongCount || 0}</span></span>
-                  <div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div>
-                </div>
-                <div class="search-item-actions">
-                  <button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalVault10').click();">${c.fav ? '⭐' : '☆'}</button>
-                  <button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button>
-                  <button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button>
-                  <button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalVault10').click();">✕</button>
-                </div>
-              </div>`;
-            }).join('') : '<div style="padding:12px;color:#64748b;text-align:center;">Nu ai cuvinte active în Seif (cele cu 6+ au fost promovate în ⭐ Favorite).</div>';
-          };
-        }
  
 
 
