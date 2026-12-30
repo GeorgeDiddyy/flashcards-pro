@@ -5313,11 +5313,23 @@ async function processBulkText() {
         todaySet.forEach(id => { if (greenIds.has(id)) todayCount++; });
         const totalGreen = greenCards.length;
 
-        const recEl = document.getElementById('btnStreakRecordTop');
-        if (recEl) {
-          recEl.style.color = '#16a34a';
-          recEl.textContent = `🟢 Știute: ${todayCount}/${totalGreen}`;
+                const recEl = document.getElementById('btnStreakRecordTop');
+        if (recEl && recEl.parentElement) {
+          recEl.parentElement.style.display = 'flex';
+          recEl.parentElement.style.alignItems = 'center';
+          recEl.parentElement.style.gap = '8px';
+          recEl.parentElement.style.whiteSpace = 'nowrap';
+
+          let greenSpan = document.getElementById('btnDailyGreenTop');
+          if (!greenSpan) {
+            greenSpan = document.createElement('span');
+            greenSpan.id = 'btnDailyGreenTop';
+            greenSpan.style.cssText = 'color:#16a34a;font-weight:800;';
+            recEl.insertAdjacentElement('afterend', greenSpan);
+          }
+          greenSpan.textContent = `🟢 Știute: ${todayCount}/${totalGreen}`;
         }
+
 
         const statsBox = document.getElementById('statsRevSummary');
         if (statsBox && statsBox.children[1]) {
