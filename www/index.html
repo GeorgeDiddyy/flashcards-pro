@@ -5718,7 +5718,8 @@ async function processBulkText() {
           box.insertAdjacentElement('beforebegin', bar);
         }
 
-        const rows = Array.from(box.children).filter(r => r.querySelector && r.querySelector('strong'));
+        // Recunoaștem orice rând din listă (atât .search-item, cât și rândurile din 🎯 (87) sau 🔥 ≥2x (168))
+        const rows = Array.from(box.children).filter(r => r.tagName === 'DIV' && r.querySelector('strong'));
         if (!rows.length) {
           bar.style.display = 'none';
           return;
@@ -5743,6 +5744,10 @@ async function processBulkText() {
           return;
         }
 
+        // Sincronizăm și numărul de sus din titlul „Toată lista (N)” cu numărul real afișat (ex. 87 sau 168)
+        const topCountEl = document.getElementById('allWordsCount');
+        if (topCountEl) topCountEl.textContent = visibleCards.length;
+
         const allAreFav = visibleCards.every(c => Boolean(c.fav));
         bar.style.display = 'block';
         bar.innerHTML = `
@@ -5762,13 +5767,12 @@ async function processBulkText() {
           if (typeof renderCurrentCard === 'function') renderCurrentCard();
           if (typeof saveCurrentListProgress === 'function') saveCurrentListProgress();
 
-          // Reîmprospătăm steluțele din rândurile afișate și contorul ⭐
           const favBtnTop = document.getElementById('btnModalFav');
           if (favBtnTop && Array.isArray(cards)) {
             favBtnTop.textContent = `⭐ (${cards.filter(c => c.fav).length})`;
           }
           rows.forEach(r => {
-            const starBtn = r.querySelector('.search-item-actions button');
+            const starBtn = r.querySelector('button');
             if (starBtn && (starBtn.textContent.includes('⭐') || starBtn.textContent.includes('☆'))) {
               starBtn.textContent = makeFav ? '⭐' : '☆';
               starBtn.style.background = makeFav ? '#fef08a' : '#f1f5f9';
@@ -5780,10 +5784,14 @@ async function processBulkText() {
 
       const awBox = document.getElementById('allWordsContainer');
       if (awBox) {
-        new MutationObserver(() => setTimeout(injectBulkFavBar, 30)).observe(awBox, { childList: true });
+        new MutationObserver(() => setTimeout(injectBulkFavBar, 40)).observe(awBox, { childList: true });
       }
     })();
 
+
+        
+        
+          
 
 
 
