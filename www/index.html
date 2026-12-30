@@ -5887,6 +5887,22 @@ async function processBulkText() {
         new MutationObserver(forceWordColorNow).observe(wEl, { childList: true, characterData: true, subtree: true });
       }
       setTimeout(forceWordColorNow, 60);
+              // Colorăm în portocaliu intens (#ea580c) ambele butoane ale Seifului (💎 (1/10) și 💎 ≥5x (10))
+      const paintVaultButtonsOrange = () => {
+        const bMainVault = document.getElementById('btnMainVault10');
+        if (bMainVault) {
+          bMainVault.style.setProperty('background', '#ea580c', 'important');
+          bMainVault.style.setProperty('color', '#ffffff', 'important');
+        }
+        const bModalVault = document.getElementById('btnModalVault10');
+        if (bModalVault) {
+          bModalVault.style.setProperty('background', '#ea580c', 'important');
+          bModalVault.style.setProperty('color', '#ffffff', 'important');
+        }
+      };
+      setInterval(paintVaultButtonsOrange, 400);
+      setTimeout(paintVaultButtonsOrange, 80);
+
     })();
 
 
