@@ -7078,7 +7078,11 @@ async function processBulkText() {
   const POS_IDX_KEY = 'fc_saved_normal_idx_v2';
 
   const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
-  const isPureVault = (c) => Boolean(c) && (c.wrongCount || 0) === 5;
+    const isPureVault = (c) => {
+    if (!c || (c.wrongCount || 0) !== 5) return false;
+    try { return !new Set(JSON.parse(localStorage.getItem('fc_promoted_to_fav_ids_v1') || '[]')).has(c.id); } catch (e) { return true; }
+  };
+
   const isNormalUnfiltered = () => {
     const ms = document.getElementById('modeSelect');
     return (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0);
