@@ -7070,6 +7070,109 @@ async function processBulkText() {
 
   setInterval(watchEmptyVault, 200);
 })();
+// ==================== 51. FIX DEFINITIV: SEIF MARO FĂRĂ PÂLPÂIRE + LISTĂ INSTANT + POZIȚIE REALĂ (996/10335) ====================
+(function finalMasterPolishV51() {
+  const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+  const POS_ID_KEY = 'fc_saved_normal_card_id_v2';
+
+  const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const isPureVault = (c) => Boolean(c) && (c.wrongCount || 0) === 5;
+
+  // 1. Oprim definitiv orice suprascriere cu /11 sau /10 pe butonul 💎 Seif de jos
+  const lockVaultButtonText = () => {
+    const ms = document.getElementById('modeSelect');
+    const vb = document.getElementById('btnMainVault10');
+    if (!ms || !vb || !Array.isArray(cards)) return;
+
+    const vList = cards.filter(c => isPureVault(c));
+    const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
+    let pos = vList.length > 0 ? 1 : 0;
+
+    if (ms.value === 'vault10' && head) {
+      const idx = vList.findIndex(c => c.id === head.id);
+      if (idx !== -1) pos = idx + 1;
+    }
+    const targetTxt = `💎 (${pos}/${vList.length})`;
+    if (vb.textContent !== targetTxt) {
+      vb.textContent = targetTxt;
+    }
+
+    const cV = (loadCols().vault) || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
+    vb.style.setProperty('background', cV.bg, 'important');
+    vb.style.setProperty('color', cV.fg, 'important');
+  };
+
+  const vbEl = document.getElementById('btnMainVault10');
+  if (vbEl) {
+    new MutationObserver(lockVaultButtonText).observe(vbEl, { childList: true, characterData: true, subtree: true });
+  }
+
+  // 2. Forțăm culoarea MARO (Seif) pe orice cuvânt cu 5 greșeli (chiar dacă are ⭐ aprins), atât pe card cât și în listă
+  const enforceVaultBrownEverywhere = () => {
+    const cols = loadCols();
+    const cV = cols.vault || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
+
+    // Pe card
+    const wordEl = document.getElementById('mainWord');
+    const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
+    if (wordEl && head && isPureVault(head)) {
+      wordEl.style.setProperty('color', cV.textCol, 'important');
+      wordEl.querySelectorAll('*').forEach(ch => ch.style.setProperty('color', cV.textCol, 'important'));
+    }
+
+    // În Toată lista
+    const awBox = document.getElementById('allWordsContainer');
+    if (awBox && Array.isArray(cards)) {
+      Array.from(awBox.children).forEach(row => {
+        const st = row.querySelector('strong');
+        if (!st) return;
+        const cleanEn = normStr(st.textContent.replace(/^\d+\.\s*/, '')).trim();
+        const found = cards.find(c => normStr(c.en).trim() === cleanEn);
+        if (found && isPureVault(found)) {
+          st.style.setProperty('color', cV.textCol, 'important');
+        }
+      });
+    }
+  };
+
+  // 3. Când se deschide „Toată lista”, afișăm imediat toate rândurile de butoane fără întârziere
+  const _prevOpen51 = window.openAllWordsModal;
+  window.openAllWordsModal = function() {
+    if (typeof _prevOpen51 === 'function') _prevOpen51();
+    const hardRow = document.getElementById('injectedHardTabs');
+    if (hardRow) hardRow.style.display = 'flex';
+    setTimeout(enforceVaultBrownEverywhere, 15);
+  };
+
+  // 4. Afișăm poziția REALĂ din baza completă (ex. 996/10335, nu 1/10335) în Mod Normal
+  const fixRealCardCounter = () => {
+    const ms = document.getElementById('modeSelect');
+    const cnt = document.getElementById('cardCounter');
+    if (!ms || ms.value !== 'all' || !cnt || !Array.isArray(cards) || !Array.isArray(queue) || !queue.length) return;
+    const head = queue.slice(0, 1).pop();
+    if (!head || head._sourceTag) return;
+
+    const realPos = cards.findIndex(c => c.id === head.id);
+    if (realPos >= 0) {
+      cnt.textContent = `${realPos + 1}/${cards.length}`;
+      localStorage.setItem(POS_ID_KEY, String(head.id));
+    }
+  };
+
+  const _prevRender51 = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRender51 === 'function') _prevRender51();
+    fixRealCardCounter();
+    lockVaultButtonText();
+    enforceVaultBrownEverywhere();
+  };
+
+  setInterval(() => {
+    fixRealCardCounter();
+    lockVaultButtonText();
+    enforceVaultBrownEverywhere();
+  }, 160);
+})();
 
 
   
