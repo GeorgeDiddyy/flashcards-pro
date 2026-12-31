@@ -7070,8 +7070,9 @@ async function processBulkText() {
 
   setInterval(watchEmptyVault, 200);
 })();
-// ==================== 51. FIX DEFINITIV: CONTOR 1/180 PE FILTRE + RÂND BUTOANE LISTĂ + POZIȚIE REALĂ & SEIF MARO ====================
-(function finalMasterPolishV51() {
+
+// ==================== 51. FIX DEFINITIV ULTRA-RAPID (0ms LAG + ZERO PÂLPÂIRE 0/0 <-> 1/11) ====================
+(function finalMasterPolishV51Fast() {
   const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
   const POS_ID_KEY = 'fc_saved_normal_card_id_v2';
   const POS_IDX_KEY = 'fc_saved_normal_idx_v2';
@@ -7083,7 +7084,24 @@ async function processBulkText() {
     return (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0);
   };
 
-  // 1. Păstrăm poziția REALĂ doar când ești efectiv în Mod Normal fără filtre (nu în 🎯, 🔥, ⭐ sau 💎)
+  // Blocăm la nivel de proprietate orice scriere cu '/11)' sau '/10)' pe butonul Seifului (#btnMainVault10)
+  const vbLock = document.getElementById('btnMainVault10');
+  if (vbLock && !vbLock.dataset.hardPropLocked) {
+    vbLock.dataset.hardPropLocked = '1';
+    const origDesc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+    if (origDesc && origDesc.set) {
+      Object.defineProperty(vbLock, 'textContent', {
+        get() { return origDesc.get.call(this); },
+        set(val) {
+          const s = String(val || '');
+          const vCount = Array.isArray(cards) ? cards.filter(c => isPureVault(c)).length : 0;
+          if (!s.endsWith(`/${vCount})`)) return;
+          origDesc.set.call(this, s);
+        }
+      });
+    }
+  }
+
   const saveTrueNormalPos = () => {
     if (!isNormalUnfiltered() || !Array.isArray(cards) || !Array.isArray(queue) || !queue.length) return;
     const head = queue.slice(0, 1).pop();
@@ -7099,7 +7117,6 @@ async function processBulkText() {
     const cnt = document.getElementById('cardCounter');
     if (!cnt || !Array.isArray(cards) || !Array.isArray(queue) || !queue.length) return;
 
-    // Dacă e activ un filtru (🎯 Greșite, 🔥 ≥2x, ⭐ Favorite), afișăm 1/92, 1/173, 1/413!
     if (favOnlyMode || (hardMinErrors && hardMinErrors > 0)) {
       const pool = typeof getFilteredPool === 'function' ? getFilteredPool() : [];
       const curPos = pool.length === 0 ? 0 : Math.max(1, pool.length - queue.length + 1);
@@ -7107,7 +7124,6 @@ async function processBulkText() {
       return;
     }
 
-    // Dacă e activ Seiful 💎
     const ms = document.getElementById('modeSelect');
     if (ms && ms.value === 'vault10') {
       const vList = cards.filter(c => isPureVault(c));
@@ -7117,7 +7133,6 @@ async function processBulkText() {
       return;
     }
 
-    // În Mod Normal nefiltrat, afișăm poziția reală din toată baza (ex. 996/10335)
     if (isNormalUnfiltered()) {
       const head = queue.slice(0, 1).pop();
       if (head && !head._sourceTag) {
@@ -7127,7 +7142,6 @@ async function processBulkText() {
     }
   };
 
-  // 2. Buton 💎 Seif maro fără pâlpâire
   const lockVaultButtonText = () => {
     const ms = document.getElementById('modeSelect');
     const vb = document.getElementById('btnMainVault10');
@@ -7141,16 +7155,13 @@ async function processBulkText() {
       const idx = vList.findIndex(c => c.id === head.id);
       if (idx !== -1) pos = idx + 1;
     }
-    const targetTxt = `💎 (${pos}/${vList.length})`;
-    if (vb.textContent !== targetTxt) vb.textContent = targetTxt;
+    vb.textContent = `💎 (${pos}/${vList.length})`;
 
     const cV = (loadCols().vault) || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
     vb.style.setProperty('background', cV.bg, 'important');
     vb.style.setProperty('color', cV.fg, 'important');
   };
-
-  // 3. Culoare MARO pe orice cuvânt cu 5 greșeli (pe card și în listă)
-  const enforceVaultBrownEverywhere = () => {
+  const enforceVaultBrownFast = () => {
     const cV = (loadCols().vault) || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
     const wordEl = document.getElementById('mainWord');
     const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
@@ -7161,16 +7172,20 @@ async function processBulkText() {
 
     const awBox = document.getElementById('allWordsContainer');
     if (awBox && Array.isArray(cards)) {
-      Array.from(awBox.children).forEach(row => {
-        const st = row.querySelector('strong');
-        if (!st) return;
-        const cleanEn = normStr(st.textContent.replace(/^\d+\.\s*/, '')).trim();
-        const found = cards.find(c => normStr(c.en).trim() === cleanEn);
-        if (found && isPureVault(found)) st.style.setProperty('color', cV.textCol, 'important');
-      });
+      const vaultSet = new Set();
+      cards.forEach(c => { if (isPureVault(c) && c.en) vaultSet.add(normStr(c.en).trim()); });
+      if (vaultSet.size > 0) {
+        const rows = awBox.children;
+        for (let i = 0; i < rows.length; i++) {
+          const st = rows.item(i).querySelector('strong');
+          if (!st) continue;
+          const cleanEn = normStr(st.textContent.replace(/^\d+\.\s*/, '')).trim();
+          if (vaultSet.has(cleanEn)) st.style.setProperty('color', cV.textCol, 'important');
+        }
+      }
     }
   };
-  // 4. Garantăm apariția instantanee a rândului cu 4 butoane (🎯 | 🔥 ≥2x | 💎 ≥5x | 📊 Top 🎯) în „Toată lista”
+
   const ensureModalHardTabsRow = () => {
     const modal = document.getElementById('allWordsModal');
     const favBtn = document.getElementById('btnModalFav');
@@ -7243,7 +7258,7 @@ async function processBulkText() {
   window.openAllWordsModal = function() {
     if (typeof _prevOpen51 === 'function') _prevOpen51();
     ensureModalHardTabsRow();
-    enforceVaultBrownEverywhere();
+    setTimeout(enforceVaultBrownFast, 30);
   };
 
   const _prevRender51 = window.renderCurrentCard;
@@ -7252,18 +7267,26 @@ async function processBulkText() {
     saveTrueNormalPos();
     fixRealCardCounter();
     lockVaultButtonText();
-    enforceVaultBrownEverywhere();
+    enforceVaultBrownFast();
   };
 
   setInterval(() => {
     saveTrueNormalPos();
     fixRealCardCounter();
     lockVaultButtonText();
-    enforceVaultBrownEverywhere();
-    const modal = document.getElementById('allWordsModal');
-    if (modal && modal.style.display !== 'none') ensureModalHardTabsRow();
-  }, 160);
+  }, 250);
 })();
+
+
+
+
+
+
+      
+
+  
+  
+  
 
     
 
