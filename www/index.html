@@ -7351,6 +7351,46 @@ async function processBulkText() {
   setTimeout(restoreForwardPositionOnBoot, 1100);
 })();
 
+// ==================== 53. ÎNGHEȚARE CONTOR SUS (NU MAI SARE NICIODATĂ LA 4/10335 PE CARDURI DIN BUCLE) ====================
+(function freezeTopCounterOnLoopInjectionsV53() {
+  let lockedNormalNum = Number(localStorage.getItem('fc_true_forward_idx_v52') || 0) + 1;
+  let manualJumpAllowed = false;
+
+  const cntEl = document.getElementById('cardCounter');
+  if (cntEl) {
+    cntEl.addEventListener('click', () => {
+      manualJumpAllowed = true;
+      setTimeout(() => {
+        const m = (cntEl.textContent || '').match(/^(\d+)\//);
+        if (m) lockedNormalNum = Number(m[1]);
+        manualJumpAllowed = false;
+      }, 250);
+    }, true);
+  }
+
+  const enforceMonotonicCounter = () => {
+    const ms = document.getElementById('modeSelect');
+    if (!ms || ms.value !== 'all' || favOnlyMode || (hardMinErrors && hardMinErrors > 0)) return;
+    if (!cntEl || !Array.isArray(cards) || !cards.length) return;
+
+    const savedIdx = Number(localStorage.getItem('fc_true_forward_idx_v52') || 0);
+    if (savedIdx + 1 > lockedNormalNum) lockedNormalNum = savedIdx + 1;
+
+    const m = (cntEl.textContent || '').match(/^(\d+)\/(\d+)$/);
+    if (!m) return;
+    const shownNum = Number(m[1]);
+
+    // Dacă e un card normal (nu salt înapoi la #4 sau #20), actualizăm poziția
+    if (manualJumpAllowed || (shownNum >= lockedNormalNum && shownNum <= lockedNormalNum + 3)) {
+      lockedNormalNum = shownNum;
+    } else if (lockedNormalNum > 1 && shownNum < lockedNormalNum) {
+      // A apărut un card injectat din buclă (#4 deferred / #20 whereas) -> păstrăm înghețat numărul tău (ex. 1028/10335)!
+      cntEl.textContent = `${lockedNormalNum}/${cards.length}`;
+    }
+  };
+
+  setInterval(enforceMonotonicCounter, 80);
+})();
 
 
 
