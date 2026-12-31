@@ -6451,7 +6451,7 @@ async function processBulkText() {
       }, 180);
     })();
 
-     // ==================== 46. FINAL: BUTON „🔽 DESC./🔀 ALEAT.” + DOAR STEA ⭐ + CONTOR & LISTĂ SEIF 💎 ====================
+    // ==================== 46. FINAL: BUTON „🔽 DESC./🔀 ALEAT.” + DOAR STEA ⭐ + CONTOR & LISTĂ SEIF 💎 ====================
     (function finalFixFavOrderStarAndVault() {
       const ORDER_KEY = 'fc_fav_loop_order_mode_v1';
       const SEEN_KEY = 'fc_fav_loop_desc_seen_v1';
@@ -6463,7 +6463,6 @@ async function processBulkText() {
       const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
       const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
 
-      // 1. Buton „🔽 Desc. / 🔀 Aleat.” fix lângă „🔄 Buclă 4+ ON”
       const syncFavOrderButton = () => {
         const wLoopBtn = document.getElementById('btnWrongLoopMinToggle');
         if (!wLoopBtn || !wLoopBtn.parentElement) return;
@@ -6488,15 +6487,14 @@ async function processBulkText() {
         modeBtn.style.setProperty('color', isDesc ? '#facc15' : '#ffffff', 'important');
       };
 
-      // 2. Ordonare Descrescător vs Aleatoriu la Bucla Favorite
       let lastSig = '';
       const applyFavOrderNow = () => {
         const nextTag = document.getElementById('favLoopNextTag');
         if (!nextTag || nextTag.style.display === 'none' || !nextTag.textContent.includes('▶ ACUM:')) return;
-        if (!Array.isArray(queue) || !queue.length || !queue[0] || !Array.isArray(cards)) return;
+        const headCard = Array.isArray(queue) ? queue.at(0) : null;
+        if (!headCard || !Array.isArray(cards)) return;
 
-        const cur = queue[0];
-        const sig = `${cur.id}_${queue.length}_${getOrder()}`;
+        const sig = `${headCard.id}_${queue.length}_${getOrder()}`;
         if (sig === lastSig) return;
 
         const favPool = cards.filter(c => Boolean(c.fav));
@@ -6509,29 +6507,28 @@ async function processBulkText() {
           try { seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch (e) {}
           let cand = sorted.filter(c => !seen.has(c.id));
           if (!cand.length) { seen = new Set(); cand = sorted; }
-          chosen = cand[0];
+          chosen = cand.at(0);
           if (chosen) {
             seen.add(chosen.id);
             try { localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(seen))); } catch (e) {}
           }
         } else {
-          chosen = favPool[Math.floor(Math.random() * favPool.length)];
+          chosen = favPool.at(Math.floor(Math.random() * favPool.length));
         }
 
-        if (chosen && chosen.id !== cur.id) {
+        if (chosen && chosen.id !== headCard.id) {
           const idx = queue.findIndex(x => x.id === chosen.id);
           if (idx > 0) queue.splice(idx, 1);
-          queue[0] = chosen;
+          queue.splice(0, 1, chosen);
           lastSig = `${chosen.id}_${queue.length}_${getOrder()}`;
           nextTag.textContent = `▶ ACUM: ${chosen.en} (🎯 ${chosen.wrongCount || 0})`;
           if (typeof renderCurrentCard === 'function') renderCurrentCard();
         } else {
           lastSig = sig;
-          nextTag.textContent = `▶ ACUM: ${cur.en} (🎯 ${cur.wrongCount || 0})`;
+          nextTag.textContent = `▶ ACUM: ${headCard.en} (🎯 ${headCard.wrongCount || 0})`;
         }
       };
 
-      // 3. Buton ⭐ scurt (fără „Favorite”) + contor real pe butonul 💎 (pos/2)
       const syncBottomButtonsClean = () => {
         const bF = document.getElementById('btnFavOnly');
         if (bF && /Favorite/i.test(bF.textContent)) {
@@ -6542,16 +6539,16 @@ async function processBulkText() {
         const vb = document.getElementById('btnMainVault10');
         if (ms && vb && Array.isArray(cards)) {
           const vList = cards.filter(c => isVaultActive(c));
+          const headCard = Array.isArray(queue) ? queue.at(0) : null;
           let pos = vList.length > 0 ? 1 : 0;
-          if (ms.value === 'vault10' && Array.isArray(queue) && queue[0]) {
-            const i = vList.findIndex(c => c.id === queue[0].id);
+          if (ms.value === 'vault10' && headCard) {
+            const i = vList.findIndex(c => c.id === headCard.id);
             if (i !== -1) pos = i + 1;
           }
           vb.textContent = `💎 (${pos}/${vList.length})`;
         }
       };
 
-      // 4. Lista Seif „💎 ≥5x” din „Toată lista” legată exact ca „🔥 ≥2x”
       const renderVaultListClean = () => {
         const box = document.getElementById('allWordsContainer');
         const cnt = document.getElementById('allWordsCount');
@@ -6610,6 +6607,10 @@ async function processBulkText() {
       }, 150);
     })();
 
+
+        
+      
+      
     refreshTopStats();
     renderCurrentCard();
         if (document.body) document.body.classList.add('fc-ready');
