@@ -6540,12 +6540,17 @@ async function processBulkText() {
         const vb = document.getElementById('btnMainVault10');
         if (ms && vb && Array.isArray(cards)) {
           const vList = cards.filter(c => isVaultActive(c));
-                    const headCard = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
-
+          const headCard = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
           let pos = vList.length > 0 ? 1 : 0;
-          if (ms.value === 'vault10' && headCard) {
-            const i = vList.findIndex(c => c.id === headCard.id);
-            if (i !== -1) pos = i + 1;
+
+          if (ms.value === 'vault10') {
+            if (!headCard || !isVaultActive(headCard)) {
+              queue = [...vList];
+              if (typeof renderCurrentCard === 'function') renderCurrentCard();
+            } else {
+              const i = vList.findIndex(c => c.id === headCard.id);
+              if (i !== -1) pos = i + 1;
+            }
           }
           vb.textContent = `💎 (${pos}/${vList.length})`;
         }
@@ -6608,7 +6613,9 @@ async function processBulkText() {
         bindVaultModalClean();
       }, 150);
     })();
+      
 
+      
 
         
       
