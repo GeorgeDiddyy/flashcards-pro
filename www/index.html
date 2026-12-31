@@ -7005,6 +7005,47 @@ async function processBulkText() {
   setInterval(placeButtonAboveDeleteGreen, 300);
   setTimeout(placeButtonAboveDeleteGreen, 80);
 })();
+// ==================== 50. IEȘIRE AUTOMATĂ DIN SEIF LA FINALIZARE + REVENIRE LA POZIȚIA TA (EX. 996/10335) ====================
+(function autoExitVaultToSavedPositionV50() {
+  const POS_KEY = 'fc_saved_normal_card_id_v1';
+  const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
+
+  const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
+  const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
+
+  const returnToNormalSavedCard = (showMsg) => {
+    const ms = document.getElementById('modeSelect');
+    if (!ms || !Array.isArray(cards) || !cards.length) return;
+
+    ms.value = 'all';
+    const savedId = Number(localStorage.getItem(POS_KEY) || 0);
+    const idx = savedId ? cards.findIndex(c => c.id === savedId) : 0;
+    const startIdx = idx >= 0 ? idx : 0;
+
+    const reordered = cards.slice(startIdx).concat(cards.slice(0, startIdx));
+    queue.splice(0, queue.length, ...reordered);
+
+    if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    if (showMsg && typeof showQuickToast === 'function') {
+      showQuickToast(`🎉 Ai terminat Seiful! Ai revenit la ${startIdx + 1}/${cards.length}.`, '#0f172a');
+    }
+  };
+
+  // Verificăm permanent dacă ești în Seif și lista s-a golit (0 cuvinte active sau coada s-a terminat)
+  const watchEmptyVault = () => {
+    const ms = document.getElementById('modeSelect');
+    if (!ms || ms.value !== 'vault10' || !Array.isArray(cards)) return;
+
+    const remainingVault = cards.filter(c => isVaultActive(c));
+    const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
+
+    if (remainingVault.length === 0 || !head) {
+      returnToNormalSavedCard(true);
+    }
+  };
+
+  setInterval(watchEmptyVault, 220);
+})();
 
 </script>
   
