@@ -7351,61 +7351,55 @@ async function processBulkText() {
   setTimeout(restoreForwardPositionOnBoot, 1100);
 })();
 
-// ==================== 53. CONTORIZARE EXCLUSIV PE CUVINTELE NEINJECTATE (100% SIMPLU ȘI CURAT) ====================
-(function countOnlyNonInjectedCardsV53() {
-  const CNT_KEY = 'fc_clean_normal_pos_v53';
-  let currentPos = Number(localStorage.getItem(CNT_KEY) || 0) || (Number(localStorage.getItem('fc_true_forward_idx_v52') || 0) + 1) || 1;
-  let lastCountedCardId = null;
+// ==================== 53. ÎNGHEȚARE CONTOR SUS (NU MAI SARE NICIODATĂ LA 4/10335 PE CARDURI DIN BUCLE) ====================
+(function freezeTopCounterOnLoopInjectionsV53() {
+  let lockedNormalNum = Number(localStorage.getItem('fc_true_forward_idx_v52') || 0) + 1;
+  let manualJumpAllowed = false;
 
-  const isInjectedCard = (card) => {
-    if (!card) return true;
-    if (card._sourceTag || card._wasWrongReinserted) return true;
-    const rightSign = document.getElementById('cardLangRightSign');
-    if (rightSign && rightSign.style.display !== 'none') return true;
-    const nextTag = document.getElementById('favLoopNextTag');
-    if (nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:')) return true;
-    return false;
-  };
-
-  // Dacă sari manual la un număr (ex. 1028) dând click pe 1028/10335
   const cntEl = document.getElementById('cardCounter');
   if (cntEl) {
     cntEl.addEventListener('click', () => {
+      manualJumpAllowed = true;
       setTimeout(() => {
         const m = (cntEl.textContent || '').match(/^(\d+)\//);
-        if (m) {
-          currentPos = Number(m[1]);
-          localStorage.setItem(CNT_KEY, String(currentPos));
-          lastCountedCardId = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop().id : null;
-        }
-      }, 200);
+        if (m) lockedNormalNum = Number(m[1]);
+        manualJumpAllowed = false;
+      }, 250);
     }, true);
   }
 
-  const updateCleanCounter = () => {
+  const enforceMonotonicCounter = () => {
     const ms = document.getElementById('modeSelect');
     if (!ms || ms.value !== 'all' || favOnlyMode || (hardMinErrors && hardMinErrors > 0)) return;
-    if (!cntEl || !Array.isArray(cards) || !cards.length || !Array.isArray(queue) || !queue.length) return;
+    if (!cntEl || !Array.isArray(cards) || !cards.length) return;
 
-    const head = queue.slice(0, 1).pop();
-    if (!head) return;
+    const savedIdx = Number(localStorage.getItem('fc_true_forward_idx_v52') || 0);
+    if (savedIdx + 1 > lockedNormalNum) lockedNormalNum = savedIdx + 1;
 
-    // Dacă NU e injectat și e un card nou față de anteriorul, îl contorizăm și actualizăm poziția
-    if (!isInjectedCard(head) && head.id !== lastCountedCardId) {
-      lastCountedCardId = head.id;
-      const realIdx = cards.findIndex(c => c.id === head.id);
-      if (realIdx >= 0) {
-        currentPos = realIdx + 1;
-        localStorage.setItem(CNT_KEY, String(currentPos));
-      }
+    const m = (cntEl.textContent || '').match(/^(\d+)\/(\d+)$/);
+    if (!m) return;
+    const shownNum = Number(m[1]);
+
+    // Dacă e un card normal (nu salt înapoi la #4 sau #20), actualizăm poziția
+    if (manualJumpAllowed || (shownNum >= lockedNormalNum && shownNum <= lockedNormalNum + 3)) {
+      lockedNormalNum = shownNum;
+    } else if (lockedNormalNum > 1 && shownNum < lockedNormalNum) {
+      // A apărut un card injectat din buclă (#4 deferred / #20 whereas) -> păstrăm înghețat numărul tău (ex. 1028/10335)!
+      cntEl.textContent = `${lockedNormalNum}/${cards.length}`;
     }
-
-    // Afișăm întotdeauna doar poziția cuvintelor neinjectate
-    cntEl.textContent = `${currentPos}/${cards.length}`;
   };
 
-  setInterval(updateCleanCounter, 100);
+  setInterval(enforceMonotonicCounter, 80);
 })();
+
+
+
+
+      
+
+  
+  
+  
 
     
 
