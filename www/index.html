@@ -7005,34 +7005,58 @@ async function processBulkText() {
   setInterval(placeButtonAboveDeleteGreen, 300);
   setTimeout(placeButtonAboveDeleteGreen, 80);
 })();
-// ==================== 50. IEȘIRE AUTOMATĂ DIN SEIF LA FINALIZARE + REVENIRE LA POZIȚIA TA (EX. 996/10335) ====================
+// ==================== 50. IEȘIRE AUTOMATĂ DIN SEIF + REVENIRE GARANTATĂ LA POZIȚIA TA (EX. 996/10335) ====================
 (function autoExitVaultToSavedPositionV50() {
-  const POS_KEY = 'fc_saved_normal_card_id_v1';
+  const POS_ID_KEY = 'fc_saved_normal_card_id_v2';
+  const POS_IDX_KEY = 'fc_saved_normal_idx_v2';
   const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
 
   const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
   const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
+
+  // Salvăm poziția reală doar după ce utilizatorul a navigat în Mod Normal (nu la primul cadru 1/10335 de la boot)
+  let userInteractedNormal = false;
+  document.addEventListener('click', (e) => {
+    const ms = document.getElementById('modeSelect');
+    if (ms && ms.value === 'all') userInteractedNormal = true;
+  }, true);
+
+  const trackNormalCard = () => {
+    const ms = document.getElementById('modeSelect');
+    if (!ms || ms.value !== 'all' || !Array.isArray(cards) || !Array.isArray(queue) || !queue.length) return;
+    const head = queue.slice(0, 1).pop();
+    if (!head || !head.id || head._sourceTag) return;
+
+    const realIdx = cards.findIndex(c => c.id === head.id);
+    if (realIdx > 0 || userInteractedNormal) {
+      localStorage.setItem(POS_ID_KEY, String(head.id));
+      localStorage.setItem(POS_IDX_KEY, String(realIdx >= 0 ? realIdx : 0));
+    }
+  };
 
   const returnToNormalSavedCard = (showMsg) => {
     const ms = document.getElementById('modeSelect');
     if (!ms || !Array.isArray(cards) || !cards.length) return;
 
     ms.value = 'all';
-    const savedId = Number(localStorage.getItem(POS_KEY) || 0);
-    const idx = savedId ? cards.findIndex(c => c.id === savedId) : 0;
-    const startIdx = idx >= 0 ? idx : 0;
+    const savedId = Number(localStorage.getItem(POS_ID_KEY) || 0);
+    const savedIdx = Number(localStorage.getItem(POS_IDX_KEY) || 0);
 
-    const reordered = cards.slice(startIdx).concat(cards.slice(0, startIdx));
+    let targetIdx = savedId ? cards.findIndex(c => c.id === savedId) : -1;
+    if (targetIdx < 0 && savedIdx > 0 && savedIdx < cards.length) targetIdx = savedIdx;
+    if (targetIdx < 0) targetIdx = 0;
+
+    const reordered = cards.slice(targetIdx).concat(cards.slice(0, targetIdx));
     queue.splice(0, queue.length, ...reordered);
 
     if (typeof renderCurrentCard === 'function') renderCurrentCard();
     if (showMsg && typeof showQuickToast === 'function') {
-      showQuickToast(`🎉 Ai terminat Seiful! Ai revenit la ${startIdx + 1}/${cards.length}.`, '#0f172a');
+      showQuickToast(`🎉 Ai terminat Seiful! Ai revenit la ${targetIdx + 1}/${cards.length}.`, '#0f172a');
     }
   };
 
-  // Verificăm permanent dacă ești în Seif și lista s-a golit (0 cuvinte active sau coada s-a terminat)
   const watchEmptyVault = () => {
+    trackNormalCard();
     const ms = document.getElementById('modeSelect');
     if (!ms || ms.value !== 'vault10' || !Array.isArray(cards)) return;
 
@@ -7044,9 +7068,11 @@ async function processBulkText() {
     }
   };
 
-  setInterval(watchEmptyVault, 220);
+  setInterval(watchEmptyVault, 200);
 })();
 
+
+  
 </script>
   
 </body>
