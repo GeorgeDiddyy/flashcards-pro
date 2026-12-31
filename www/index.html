@@ -6540,6 +6540,128 @@ async function processBulkText() {
       setInterval(() => { ensureToggleButton(); applySelectedFavOrder(); }, 130);
       setTimeout(() => { ensureToggleButton(); applySelectedFavOrder(); }, 60);
     })();
+    // ==================== 47. FIX BUTON „🔽 DESC./🔀 ALEAT.” ÎN BARA FAV + LISTA SEIF CA 🔥 ≥2x + DOAR STEA ⭐ PE BUTON ====================
+    (function fixFavTogglePosVaultListAndStarBtn() {
+      const ORDER_KEY = 'fc_fav_loop_order_mode_v1';
+      const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
+      const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+
+      const getOrderMode = () => localStorage.getItem(ORDER_KEY) || 'desc';
+      const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
+      const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
+      const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+
+      // 1. Mutăm butonul „🔽 Desc. / 🔀 Aleat.” în dreapta barei „▶ Fav: ... (peste 5)”
+      const placeToggleInFavBanner = () => {
+        const nextTag = document.getElementById('favLoopNextTag');
+        let modeBtn = document.getElementById('btnFavLoopOrderMode');
+        if (!nextTag || !nextTag.parentElement) return;
+
+        if (!modeBtn) {
+          modeBtn = document.createElement('button');
+          modeBtn.id = 'btnFavLoopOrderMode';
+          modeBtn.type = 'button';
+          modeBtn.style.cssText = 'border:none;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;';
+          modeBtn.onclick = () => {
+            const next = getOrderMode() === 'desc' ? 'rand' : 'desc';
+            localStorage.setItem(ORDER_KEY, next);
+            const isDesc = next === 'desc';
+            modeBtn.textContent = isDesc ? '🔽 Desc.' : '🔀 Aleat.';
+            modeBtn.style.background = isDesc ? '#1e293b' : '#0284c7';
+            modeBtn.style.color = isDesc ? '#facc15' : '#ffffff';
+          };
+        }
+
+        const isDesc = getOrderMode() === 'desc';
+        modeBtn.textContent = isDesc ? '🔽 Desc.' : '🔀 Aleat.';
+        modeBtn.style.background = isDesc ? '#1e293b' : '#0284c7';
+        modeBtn.style.color = isDesc ? '#facc15' : '#ffffff';
+
+        let wrap = document.getElementById('favBannerWithToggleWrap');
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.id = 'favBannerWithToggleWrap';
+          wrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;';
+          nextTag.insertAdjacentElement('beforebegin', wrap);
+          wrap.appendChild(nextTag);
+          nextTag.style.flex = '1';
+        }
+
+        if (modeBtn.parentElement !== wrap) {
+          wrap.appendChild(modeBtn);
+        }
+        wrap.style.display = nextTag.style.display === 'none' ? 'none' : 'flex';
+      };
+
+      // 2. Păstrăm doar steluța ⭐ (1/408) pe butonul de jos (fără cuvântul „Favorite”)
+      const stripWordFavoriteFromBtn = () => {
+        const bF = document.getElementById('btnFavOnly');
+        if (bF && /Favorite/i.test(bF.textContent)) {
+          bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
+        }
+      };
+
+      // 3. Legăm butonul „💎 ≥5x” din „Toată lista” EXACT la fel ca „🔥 ≥2x”
+      const renderVaultTabLikeHard2 = () => {
+        const box = document.getElementById('allWordsContainer');
+        const countEl = document.getElementById('allWordsCount');
+        if (!box || !Array.isArray(cards)) return;
+
+        const cols = loadCols();
+        const cV = cols.vault || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
+        const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+        const list = cards
+          .filter(c => isVaultActive(c))
+          .filter(c => !q || normStr(c.en).includes(q) || normStr(c.ro).includes(q))
+          .sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
+
+        if (countEl) countEl.textContent = list.length;
+
+        if (!list.length) {
+          box.innerHTML = '<div style="padding:16px;text-align:center;color:#64748b;font-weight:700;">Nu există cuvinte active în 💎 Seif (5 greșeli).</div>';
+          return;
+        }
+
+        box.innerHTML = list.map((c, idx) => {
+          const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
+          const favBg = c.fav ? '#fef08a' : '#f1f5f9';
+          const favIcon = c.fav ? '⭐' : '☆';
+          return `<div class="search-item" style="background:#fafaf9;border-left:3.5px solid ${cV.bg};border-radius:8px;"><div><strong style="color:${cV.textCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${c.wrongCount || 0}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${favBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalVault10').click();">${favIcon}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalVault10').click();">✕</button></div></div>`;
+        }).join('');
+      };
+
+      const bindVaultModalTabClean = () => {
+        const bV = document.getElementById('btnModalVault10');
+        if (!bV || bV.dataset.vaultBound47) return;
+        bV.dataset.vaultBound47 = '1';
+
+        const cleanBtn = bV.cloneNode(true);
+        bV.parentNode.replaceChild(cleanBtn, bV);
+
+        cleanBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          localStorage.setItem('fc_aw_last_tab', 'vault10');
+          renderVaultTabLikeHard2();
+        });
+
+        const filterInp = document.getElementById('allWordsFilter');
+        if (filterInp && !filterInp.dataset.vaultFilter47) {
+          filterInp.dataset.vaultFilter47 = '1';
+          filterInp.addEventListener('input', () => {
+            if (localStorage.getItem('fc_aw_last_tab') === 'vault10') {
+              renderVaultTabLikeHard2();
+            }
+          });
+        }
+      };
+
+      setInterval(() => {
+        placeToggleInFavBanner();
+        stripWordFavoriteFromBtn();
+        bindVaultModalTabClean();
+      }, 200);
+    })();
 
 
     refreshTopStats();
