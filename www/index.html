@@ -6507,13 +6507,13 @@ async function processBulkText() {
           try { seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch (e) {}
           let cand = sorted.filter(c => !seen.has(c.id));
           if (!cand.length) { seen = new Set(); cand = sorted; }
-          chosen = cand.at(0);
+          chosen = cand[0];
           if (chosen) {
             seen.add(chosen.id);
             try { localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(seen))); } catch (e) {}
           }
         } else {
-          chosen = favPool.at(Math.floor(Math.random() * favPool.length));
+          chosen = favPool[Math.floor(Math.random() * favPool.length)];
         }
 
         if (chosen && chosen.id !== headCard.id) {
