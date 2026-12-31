@@ -7277,6 +7277,76 @@ async function processBulkText() {
   }, 250);
 })();
 
+// ==================== 52. BLOCARE POZIȚIE REALĂ (FĂRĂ SĂ SARĂ ÎNAPOI LA CARDURI REINSERATE GEN 872) ====================
+(function lockForwardNormalPositionV52() {
+  const TRUE_IDX_KEY = 'fc_true_forward_idx_v52';
+  const TRUE_ID_KEY = 'fc_true_forward_id_v52';
+
+  const isCleanNormalMode = () => {
+    const ms = document.getElementById('modeSelect');
+    return (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0);
+  };
+
+  // Salvăm poziția DOAR când avansezi normal pe un card care NU e din bucle / reinserări
+  const saveOnlyForwardCard = () => {
+    if (!isCleanNormalMode() || !Array.isArray(cards) || !Array.isArray(queue) || !queue.length) return;
+    const head = queue.slice(0, 1).pop();
+    if (!head || !head.id || head._sourceTag || head._wasWrongReinserted) return;
+
+    const idx = cards.findIndex(c => c.id === head.id);
+    if (idx < 0) return;
+
+    const prevSavedIdx = Number(localStorage.getItem(TRUE_IDX_KEY) || 0);
+    // Salvăm doar dacă cardul este în zona curentă (nu a sărit cu sute de poziții înapoi la un cuvânt greșit vechi)
+    if (idx >= prevSavedIdx - 2 || prevSavedIdx === 0) {
+      localStorage.setItem(TRUE_IDX_KEY, String(idx));
+      localStorage.setItem(TRUE_ID_KEY, String(head.id));
+    }
+  };
+
+  // Dacă vrei să sari manual la un număr (ex. 1011) din butonul de sus 872/10335, actualizăm imediat și poziția salvată!
+  const cntEl = document.getElementById('cardCounter');
+  if (cntEl && !cntEl.dataset.jumpHook52) {
+    cntEl.dataset.jumpHook52 = '1';
+    cntEl.addEventListener('click', () => {
+      setTimeout(() => {
+        if (!isCleanNormalMode() || !Array.isArray(queue) || !queue.length) return;
+        const head = queue.slice(0, 1).pop();
+        if (head && head.id) {
+          const idx = cards.findIndex(c => c.id === head.id);
+          if (idx >= 0) {
+            localStorage.setItem(TRUE_IDX_KEY, String(idx));
+            localStorage.setItem(TRUE_ID_KEY, String(head.id));
+          }
+        }
+      }, 150);
+    });
+  }
+
+  // Restaurăm poziția exactă la deschiderea aplicației (după ce toate scripturile de boot s-au terminat)
+  const restoreForwardPositionOnBoot = () => {
+    if (!isCleanNormalMode() || !Array.isArray(cards) || !cards.length) return;
+    const savedId = Number(localStorage.getItem(TRUE_ID_KEY) || 0);
+    const savedIdx = Number(localStorage.getItem(TRUE_IDX_KEY) || 0);
+
+    let targetIdx = savedId ? cards.findIndex(c => c.id === savedId) : -1;
+    if (targetIdx < 0 && savedIdx > 0 && savedIdx < cards.length) targetIdx = savedIdx;
+    if (targetIdx > 0) {
+      const reordered = cards.slice(targetIdx).concat(cards.slice(0, targetIdx));
+      queue.splice(0, queue.length, ...reordered);
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }
+  };
+
+  const _prevRender52 = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRender52 === 'function') _prevRender52();
+    saveOnlyForwardCard();
+  };
+
+  setTimeout(restoreForwardPositionOnBoot, 450);
+  setTimeout(restoreForwardPositionOnBoot, 1100);
+})();
 
 
 
