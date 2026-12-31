@@ -6491,7 +6491,8 @@ async function processBulkText() {
       const applyFavOrderNow = () => {
         const nextTag = document.getElementById('favLoopNextTag');
         if (!nextTag || nextTag.style.display === 'none' || !nextTag.textContent.includes('▶ ACUM:')) return;
-        const headCard = Array.isArray(queue) ? queue.at(0) : null;
+                const headCard = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+
         if (!headCard || !Array.isArray(cards)) return;
 
         const sig = `${headCard.id}_${queue.length}_${getOrder()}`;
@@ -6539,7 +6540,8 @@ async function processBulkText() {
         const vb = document.getElementById('btnMainVault10');
         if (ms && vb && Array.isArray(cards)) {
           const vList = cards.filter(c => isVaultActive(c));
-          const headCard = Array.isArray(queue) ? queue.at(0) : null;
+                    const headCard = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+
           let pos = vList.length > 0 ? 1 : 0;
           if (ms.value === 'vault10' && headCard) {
             const i = vList.findIndex(c => c.id === headCard.id);
