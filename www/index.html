@@ -6817,6 +6817,195 @@ async function processBulkText() {
   }
 
 })();
+      // ==================== 48. SALVARE POZIȚIE REALĂ (996/10335) + MOD REPETARE CUVINTE VERZI (☑️) ====================
+(function savePositionAndAddGreenModeV48() {
+  const POS_KEY = 'fc_saved_normal_card_id_v1';
+  const KNOWN_KEY = 'fc_known_streak_map_v1';
+
+  const isGreenWord = (c) => {
+    if (!c || (c.wrongCount || 0) > 0) return false;
+    try {
+      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+      if ((km[c.id] || 0) >= 3) return true;
+      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+      if (firstSet.has(c.id)) return true;
+    } catch (e) {}
+    return false;
+  };
+
+  // 1. Adăugăm opțiunea „☑️ Cuvinte Știute (Verzi)” în dropdown-ul „Mod Normal (Toată baza)”
+  const ms = document.getElementById('modeSelect');
+  if (ms && !ms.querySelector('option[value="greenOnly"]')) {
+    const opt = document.createElement('option');
+    opt.value = 'greenOnly';
+    opt.textContent = '☑️ Cuvinte Știute (Verzi)';
+    ms.appendChild(opt);
+
+    ms.addEventListener('change', () => {
+      if (ms.value === 'greenOnly' && Array.isArray(cards)) {
+        const greenList = cards.filter(c => isGreenWord(c));
+        if (!greenList.length) {
+          alert('Nu ai încă niciun cuvânt verde (știut).');
+          ms.value = 'all';
+          return;
+        }
+        queue.splice(0, queue.length, ...greenList);
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      } else if (ms.value === 'all') {
+        restoreNormalPosition();
+      }
+    });
+  }
+
+  // 2. Salvăm permanent ID-ul cardului curent în Mod Normal
+  const saveNormalPosition = () => {
+    const modeEl = document.getElementById('modeSelect');
+    if (!modeEl || modeEl.value !== 'all') return;
+    if (!Array.isArray(queue) || !queue.length) return;
+    const head = queue.slice(0, 1).pop();
+    if (head && head.id && !head._sourceTag) {
+      localStorage.setItem(POS_KEY, String(head.id));
+    }
+  };
+
+  // 3. Restaurăm exact poziția (ex. 996/10335) în Mod Normal
+  const restoreNormalPosition = () => {
+    if (!Array.isArray(cards) || !cards.length) return;
+    const savedId = Number(localStorage.getItem(POS_KEY) || 0);
+    if (!savedId) return;
+    const idx = cards.findIndex(c => c.id === savedId);
+    if (idx > 0) {
+      const reordered = cards.slice(idx).concat(cards.slice(0, idx));
+      queue.splice(0, queue.length, ...reordered);
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }
+  };
+
+  // Legăm salvarea poziției la fiecare randare
+  const _prevRender48 = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRender48 === 'function') _prevRender48();
+    saveNormalPosition();
+  };
+
+  // Protejăm butonul Seif 💎 să nu intre într-un ecran gol când sunt 0 cuvinte în Seif
+  const vb = document.getElementById('btnMainVault10');
+  if (vb && !vb.dataset.guardEmpty48) {
+    vb.dataset.guardEmpty48 = '1';
+    vb.addEventListener('click', (e) => {
+      const modeEl = document.getElementById('modeSelect');
+      if (modeEl && modeEl.value !== 'vault10') {
+        let prom = new Set();
+        try { prom = new Set(JSON.parse(localStorage.getItem('fc_promoted_to_fav_ids_v1') || '[]')); } catch (err) {}
+        const vCount = Array.isArray(cards) ? cards.filter(c => (c.wrongCount || 0) === 5 && !prom.has(c.id)).length : 0;
+        if (vCount === 0) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          alert('Seiful este gol (0 cuvinte cu 5 greșeli active).');
+        }
+      } else if (modeEl && modeEl.value === 'vault10') {
+        // Când ieșim din Seif înapoi în Mod Normal, restaurăm poziția 996/10335!
+        setTimeout(restoreNormalPosition, 40);
+      }
+    }, true);
+  }
+
+  // Restaurare la deschiderea aplicației (după încărcarea bazei)
+  setTimeout(restoreNormalPosition, 350);
+  setTimeout(restoreNormalPosition, 900);
+})();
+// ==================== 49. BUTON „💾 SALVEAZĂ CUVINTELE VERZI (.TXT)” ÎN BAZA DE DATE ====================
+(function addSaveGreenTxtButtonInDbSectionV49() {
+  const KNOWN_KEY = 'fc_known_streak_map_v1';
+  const ARCHIVE_KEY = 'fc_saved_green_archive_v1';
+
+  const isGreenWord = (c) => {
+    if (!c || (c.wrongCount || 0) > 0) return false;
+    try {
+      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+      if ((km[c.id] || 0) >= 3) return true;
+      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+      if (firstSet.has(c.id)) return true;
+    } catch (e) {}
+    return false;
+  };
+
+  const exportGreenWordsAsTxt = () => {
+    if (!Array.isArray(cards)) return;
+    const greenList = cards.filter(c => isGreenWord(c));
+    if (!greenList.length) {
+      alert('Nu ai încă niciun cuvânt verde (știut) de salvat.');
+      return;
+    }
+
+    // 1. Păstrăm și o arhivă locală fără duplicate
+    let archive = [];
+    try { archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]') || []; } catch (e) {}
+    const existingSet = new Set(archive.map(x => (x.en || '').toLowerCase().trim()));
+    greenList.forEach(c => {
+      const k = (c.en || '').toLowerCase().trim();
+      if (k && !existingSet.has(k)) {
+        existingSet.add(k);
+        archive.push({ en: c.en, ro: c.ro, phon: c.phon || '', savedAt: new Date().toISOString() });
+      }
+    });
+    try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); } catch (e) {}
+
+    // 2. Construim conținutul curat în format .TXT (cuvant = traducere)
+    const txtLines = greenList.map(c => `${c.en} = ${c.ro}`).join('\n');
+    const today = new Date().toISOString().slice(0, 10);
+    const fileName = `cuvinte-verzi-${greenList.length}-${today}.txt`;
+
+    // Folosim funcția nativă de descărcare a aplicației dacă există, altfel download direct
+    if (typeof downloadTextFile === 'function') {
+      downloadTextFile(txtLines, fileName);
+    } else {
+      const blob = new Blob([txtLines], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 200);
+    }
+
+    if (typeof showQuickToast === 'function') {
+      showQuickToast(`💾 Salvat .txt: ${greenList.length} cuvinte verzi!`, '#15803d');
+    } else {
+      alert(`💾 S-au salvat ${greenList.length} cuvinte verzi în ${fileName}!`);
+    }
+  };
+
+  const placeButtonAboveDeleteGreen = () => {
+    if (document.getElementById('btnSaveGreenWordsTxtDb')) return;
+
+    // Căutăm butonul „☑️ Șterge cuvintele știute (verzi)” din secțiunea Baza de date (.txt)
+    const allBtns = Array.from(document.querySelectorAll('button'));
+    const delGreenBtn = allBtns.find(b => /Șterge cuvintele știute/i.test(b.textContent || ''));
+    if (!delGreenBtn || !delGreenBtn.parentElement) return;
+
+    const saveGreenBtn = document.createElement('button');
+    saveGreenBtn.id = 'btnSaveGreenWordsTxtDb';
+    saveGreenBtn.type = 'button';
+    saveGreenBtn.className = delGreenBtn.className;
+    saveGreenBtn.style.cssText = delGreenBtn.style.cssText;
+    saveGreenBtn.style.setProperty('background', '#059669', 'important');
+    saveGreenBtn.style.setProperty('color', '#ffffff', 'important');
+    saveGreenBtn.style.setProperty('margin-bottom', '8px', 'important');
+    saveGreenBtn.textContent = '💾 Salvează cuvintele verzi (.txt)';
+    saveGreenBtn.onclick = exportGreenWordsAsTxt;
+
+    delGreenBtn.insertAdjacentElement('beforebegin', saveGreenBtn);
+  };
+
+  setInterval(placeButtonAboveDeleteGreen, 300);
+  setTimeout(placeButtonAboveDeleteGreen, 80);
+})();
+
 </script>
   
 </body>
