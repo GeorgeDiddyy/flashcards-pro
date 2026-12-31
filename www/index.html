@@ -6804,6 +6804,18 @@ async function processBulkText() {
 
   setInterval(runFix47, 180);
   setTimeout(runFix47, 50);
+      // Oprim orice pâlpâire 1/1 <-> 1/10 prin blocare instantanee (0ms) pe butonul Seifului
+  const vBtnTarget = document.getElementById('btnMainVault10');
+  if (vBtnTarget) {
+    new MutationObserver(() => {
+      if (vBtnTarget.textContent.includes('/10)') && !vBtnTarget.dataset.lock47) {
+        vBtnTarget.dataset.lock47 = '1';
+        runFix47();
+        setTimeout(() => { delete vBtnTarget.dataset.lock47; }, 10);
+      }
+    }).observe(vBtnTarget, { childList: true, characterData: true, subtree: true });
+  }
+
 })();
 </script>
   
