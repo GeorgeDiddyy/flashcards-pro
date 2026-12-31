@@ -6450,6 +6450,96 @@ async function processBulkText() {
         document.body.classList.remove('fc-booting');
       }, 180);
     })();
+    // ==================== 46. BUTON COMUTARE BUCLĂ FAVORITE: „🔽 DESC.” VS „🔀 ALEAT.” ====================
+    (function setupFavLoopOrderToggle() {
+      const ORDER_KEY = 'fc_fav_loop_order_mode_v1'; // 'desc' sau 'rand'
+      const SEEN_FAV_KEY = 'fc_fav_loop_desc_seen_v1';
+
+      const getOrderMode = () => localStorage.getItem(ORDER_KEY) || 'desc';
+      const loadSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_FAV_KEY) || '[]')); } catch (e) { return new Set(); } };
+      const saveSeen = (s) => { try { localStorage.setItem(SEEN_FAV_KEY, JSON.stringify(Array.from(s))); } catch (e) {} };
+
+      const ensureToggleButton = () => {
+        const favLoopBtn = document.getElementById('btnFavLoop');
+        if (!favLoopBtn || !favLoopBtn.parentElement) return;
+
+        let modeBtn = document.getElementById('btnFavLoopOrderMode');
+        if (!modeBtn) {
+          modeBtn = document.createElement('button');
+          modeBtn.id = 'btnFavLoopOrderMode';
+          modeBtn.type = 'button';
+          modeBtn.style.cssText = 'border:none;border-radius:10px;padding:8px 9px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;';
+          favLoopBtn.insertAdjacentElement('afterend', modeBtn);
+
+          modeBtn.onclick = () => {
+            const next = getOrderMode() === 'desc' ? 'rand' : 'desc';
+            localStorage.setItem(ORDER_KEY, next);
+            paintToggleButton();
+          };
+        }
+        paintToggleButton();
+      };
+
+      const paintToggleButton = () => {
+        const modeBtn = document.getElementById('btnFavLoopOrderMode');
+        if (!modeBtn) return;
+        const isDesc = getOrderMode() === 'desc';
+        modeBtn.textContent = isDesc ? '🔽 Desc.' : '🔀 Aleat.';
+        modeBtn.style.background = isDesc ? '#1e293b' : '#0284c7';
+        modeBtn.style.color = isDesc ? '#facc15' : '#ffffff';
+      };
+
+      // Suprascriem logica de alegere la injecția Buclei Favorite în funcție de modul activ (Descrescător vs Aleatoriu)
+      let lastHandledSig = '';
+      const applySelectedFavOrder = () => {
+        const nextTag = document.getElementById('favLoopNextTag');
+        if (!nextTag || nextTag.style.display === 'none' || !nextTag.textContent.includes('▶ ACUM:')) return;
+        if (!Array.isArray(queue) || !queue.length || !queue[0] || !Array.isArray(cards)) return;
+
+        const cur = queue[0];
+        const sig = `${cur.id}_${queue.length}_${getOrderMode()}`;
+        if (sig === lastHandledSig) return;
+
+        const favPool = cards.filter(c => Boolean(c.fav));
+        if (!favPool.length) return;
+
+        let chosen = null;
+        if (getOrderMode() === 'desc') {
+          const sorted = [...favPool].sort((a, b) => ((b.wrongCount || 0) - (a.wrongCount || 0)) || (a.id - b.id));
+          let seen = loadSeen();
+          let cand = sorted.filter(c => !seen.has(c.id));
+          if (!cand.length) {
+            seen = new Set();
+            cand = sorted;
+          }
+          chosen = cand[0];
+          if (chosen) {
+            seen.add(chosen.id);
+            saveSeen(seen);
+          }
+        } else {
+          // Aleatoriu din toată lista de Favorite
+          const otherFavs = favPool.filter(c => c.id !== cur._prevNonFavId);
+          const pickFrom = otherFavs.length ? otherFavs : favPool;
+          chosen = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+        }
+
+        if (chosen && chosen.id !== cur.id) {
+          const exIdx = queue.findIndex(item => item.id === chosen.id);
+          if (exIdx > 0) queue.splice(exIdx, 1);
+          queue[0] = chosen;
+          lastHandledSig = `${chosen.id}_${queue.length}_${getOrderMode()}`;
+          nextTag.textContent = `▶ ACUM: ${chosen.en} (🎯 ${chosen.wrongCount || 0})`;
+          if (typeof renderCurrentCard === 'function') renderCurrentCard();
+        } else {
+          lastHandledSig = sig;
+          nextTag.textContent = `▶ ACUM: ${cur.en} (🎯 ${cur.wrongCount || 0})`;
+        }
+      };
+
+      setInterval(() => { ensureToggleButton(); applySelectedFavOrder(); }, 130);
+      setTimeout(() => { ensureToggleButton(); applySelectedFavOrder(); }, 60);
+    })();
 
 
     refreshTopStats();
