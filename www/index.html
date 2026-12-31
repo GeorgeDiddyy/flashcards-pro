@@ -7135,7 +7135,10 @@ async function processBulkText() {
 
     if (isNormalUnfiltered()) {
       const head = queue.slice(0, 1).pop();
-      if (head && !head._sourceTag) {
+            const nextTag = document.getElementById('favLoopNextTag');
+      const isFavInjected = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
+      if (head && !head._sourceTag && !head._wasWrongReinserted && !isFavInjected) {
+
         const realPos = cards.findIndex(c => c.id === head.id);
         if (realPos >= 0) cnt.textContent = `${realPos + 1}/${cards.length}`;
       }
