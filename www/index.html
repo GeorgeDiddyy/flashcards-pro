@@ -7887,6 +7887,22 @@ async function processBulkText() {
     renderStrict64();
     enforceStrict64();
   }, true);
+  // Readuce instantaneu rândurile „🔁 Buclă Fav ON / 🔄 Buclă 3+ ON / 🔽 Desc.” și etichetele „▶ Fav / ❌ Greșit” când un filtru este activ
+  setInterval(() => {
+    const isFilterOn = (typeof hardMinErrors !== 'undefined' && hardMinErrors > 0) || (typeof favOnlyMode !== 'undefined' && favOnlyMode);
+    ['hardLoopControlsRow', 'hardOrderControlsRow', 'favStatusPillsRow', 'hardStatusPillsRow', 'loopControlsBar', 'filterLoopBar'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.setProperty('display', isFilterOn ? 'flex' : 'none', 'important');
+    });
+    Array.from(document.querySelectorAll('div')).forEach(div => {
+      if (div.children.length > 0 && div.children.length <= 5) {
+        const txt = div.textContent || '';
+        if ((txt.includes('Buclă Fav') || txt.includes('Buclă 3+') || txt.includes('Fav:') || txt.includes('Greșit:')) && !txt.includes('Mod Normal')) {
+          div.style.setProperty('display', isFilterOn ? 'flex' : 'none', 'important');
+        }
+      }
+    });
+  }, 150);
 
   
 })();
