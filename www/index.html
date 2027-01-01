@@ -6338,88 +6338,10 @@ async function processBulkText() {
       setInterval(applyLoopCustomColors, 250);
       setTimeout(applyLoopCustomColors, 80);
     })();
-    // ==================== 44. REPARAȚIE CLICK BUTON SEIF 💎 (ACTIVARE INSTANTĂ + CONTOR REAL 1/N) ====================
-    (function fixVaultButtonClickAndCounter() {
-      const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
-      const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
-      const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
 
-      const activateOrToggleVault = (e) => {
-        if (e) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-        }
-        const ms = document.getElementById('modeSelect');
-        if (!ms || !Array.isArray(cards)) return;
+          
 
-        if (ms.value !== 'vault10') {
-          const vList = cards.filter(c => isVaultActive(c));
-          if (!vList.length) {
-            alert('Nu ai niciun cuvânt activ în Seif (5 greșeli).');
-            return;
-          }
-          ms.value = 'vault10';
-          queue = [...vList];
-          if (typeof renderCurrentCard === 'function') renderCurrentCard();
-        } else {
-          ms.value = 'all';
-          if (typeof resetAndBuildQueue === 'function') resetAndBuildQueue();
-          else if (typeof renderCurrentCard === 'function') renderCurrentCard();
-        }
-        syncVaultUiNow();
-      };
 
-      const syncVaultUiNow = () => {
-        const ms = document.getElementById('modeSelect');
-        const vb = document.getElementById('btnMainVault10');
-        if (!ms || !vb || !Array.isArray(cards)) return;
-
-        // Legăm click-ul pe faza de captură ca să bată orice listener vechi din Secțiunea 28
-        if (!vb.dataset.vaultCapture44) {
-          vb.dataset.vaultCapture44 = '1';
-          vb.addEventListener('click', activateOrToggleVault, true);
-        }
-
-        const isVaultOn = ms.value === 'vault10';
-        const vList = cards.filter(c => isVaultActive(c));
-        let pos = vList.length > 0 ? 1 : 0;
-
-        if (isVaultOn) {
-          // Dacă în coadă a rămas alt cuvânt decât cele din Seif, îl înlocuim imediat
-          if (!queue.length || !isVaultActive(queue[0])) {
-            queue = [...vList];
-            if (typeof renderCurrentCard === 'function') renderCurrentCard();
-          }
-          if (queue[0]) {
-            const idx = vList.findIndex(c => c.id === queue[0].id);
-            if (idx !== -1) pos = idx + 1;
-          }
-          const cnt = document.getElementById('cardCounter');
-          if (cnt) cnt.textContent = `${pos}/${vList.length}`;
-        }
-
-        vb.textContent = `💎 (${pos}/${vList.length})`;
-      };
-
-      // Dacă utilizatorul alege „💎 Seif” direct din lista derulantă (select), pornim imediat
-      const msEl = document.getElementById('modeSelect');
-      if (msEl && !msEl.dataset.vaultChange44) {
-        msEl.dataset.vaultChange44 = '1';
-        msEl.addEventListener('change', () => {
-          if (msEl.value === 'vault10') {
-            const vList = cards.filter(c => isVaultActive(c));
-            if (vList.length) {
-              queue = [...vList];
-              if (typeof renderCurrentCard === 'function') renderCurrentCard();
-            }
-          }
-          syncVaultUiNow();
-        });
-      }
-
-      setInterval(syncVaultUiNow, 200);
-      setTimeout(syncVaultUiNow, 50);
-    })();
     // ==================== 45. ELIMINARE CLIPPIRE INTERFAȚĂ VECHE LA PORNIRE (0ms INSTANT) ====================
     (function preventOldUiFlashOnBoot() {
       const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
@@ -6614,95 +6536,9 @@ async function processBulkText() {
       }, 150);
     })();
       
-    // ==================== 47. ZERO PARANTEZE PĂTRATE (100% COMPATIBIL ANDROID) ====================
-    (function zeroBracketsFixV47() {
-      const ORDER_KEY = 'fc_fav_loop_order_mode_v1';
-      const SEEN_KEY = 'fc_fav_loop_desc_seen_v1';
-      const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
-      const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
 
-      const getHead = (arr) => (Array.isArray(arr) && arr.length > 0) ? arr.slice(0, 1).pop() : null;
-      const getOrder = () => localStorage.getItem(ORDER_KEY) || 'desc';
-      const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
-      const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
-      const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
 
-      const runFix47 = () => {
-        // 1. Buton 🔽 Desc. / 🔀 Aleat. lângă Buclă 4+ ON
-        const wLoopBtn = document.getElementById('btnWrongLoopMinToggle');
-        if (wLoopBtn && wLoopBtn.parentElement) {
-          let modeBtn = document.getElementById('btnFavLoopOrderMode');
-          if (!modeBtn) {
-            modeBtn = document.createElement('button');
-            modeBtn.id = 'btnFavLoopOrderMode';
-            modeBtn.type = 'button';
-            modeBtn.style.cssText = 'border:none;border-radius:10px;padding:8px 8px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;margin-left:4px;vertical-align:middle;';
-            modeBtn.onclick = () => {
-              localStorage.setItem(ORDER_KEY, getOrder() === 'desc' ? 'rand' : 'desc');
-              runFix47();
-            };
-            wLoopBtn.insertAdjacentElement('afterend', modeBtn);
-          }
-          const isDesc = getOrder() === 'desc';
-          modeBtn.textContent = isDesc ? '🔽 Desc.' : '🔀 Aleat.';
-          modeBtn.style.setProperty('background', isDesc ? '#1e293b' : '#0284c7', 'important');
-          modeBtn.style.setProperty('color', isDesc ? '#facc15' : '#ffffff', 'important');
-        }
 
-        // 2. Buton ⭐ scurt (fără Favorite)
-        const bF = document.getElementById('btnFavOnly');
-        if (bF && /Favorite/i.test(bF.textContent)) {
-          bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
-        }
-
-        // 3. Seif 💎 (pos/2) + forțare coadă reală în modul Seif
-        const ms = document.getElementById('modeSelect');
-        const vb = document.getElementById('btnMainVault10');
-        if (ms && vb && Array.isArray(cards)) {
-          const vList = cards.filter(c => isVaultActive(c));
-          const head = getHead(queue);
-          let pos = vList.length > 0 ? 1 : 0;
-
-          if (ms.value === 'vault10') {
-            if (!head || !isVaultActive(head)) {
-              queue.splice(0, queue.length, ...vList);
-              if (typeof renderCurrentCard === 'function') renderCurrentCard();
-            } else {
-              const i = vList.findIndex(c => c.id === head.id);
-              if (i !== -1) pos = i + 1;
-              const cnt = document.getElementById('cardCounter');
-              if (cnt) cnt.textContent = `${pos}/${vList.length}`;
-            }
-          }
-          vb.textContent = `💎 (${pos}/${vList.length})`;
-        }
-
-        // 4. Tab-ul 💎 ≥5x din Toată lista legat exact ca 🔥 ≥2x
-        const bModalV = document.getElementById('btnModalVault10');
-        if (bModalV && !bModalV.dataset.vFix47) {
-          bModalV.dataset.vFix47 = '1';
-          const clone = bModalV.cloneNode(true);
-          bModalV.parentNode.replaceChild(clone, bModalV);
-          clone.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            const box = document.getElementById('allWordsContainer');
-            const cnt = document.getElementById('allWordsCount');
-            if (!box || !Array.isArray(cards)) return;
-            const cV = (loadCols().vault) || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
-            const list = cards.filter(c => isVaultActive(c));
-            if (cnt) cnt.textContent = list.length;
-            box.innerHTML = list.map((c, idx) => {
-              const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
-              return `<div class="search-item" style="background:#fafaf9;border-left:3.5px solid ${cV.bg};border-radius:8px;"><div><strong style="color:${cV.textCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${c.wrongCount || 0}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalVault10').click();">${c.fav ? '⭐' : '☆'}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalVault10').click();">✕</button></div></div>`;
-            }).join('');
-          });
-        }
-      };
-
-      setInterval(runFix47, 180);
-      setTimeout(runFix47, 50);
-    })();
 
       
 
@@ -6717,106 +6553,12 @@ async function processBulkText() {
 })();
 </script>
   <script>
-// ==================== 47. SCRIPT SEPARAT IMUN LA ERORI DE SINTAXĂ ====================
-(function zeroBracketsIndependentV47() {
-  const ORDER_KEY = 'fc_fav_loop_order_mode_v1';
-  const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
-  const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
 
-  const getHead = (arr) => (Array.isArray(arr) && arr.length > 0) ? arr.slice(0, 1).pop() : null;
-  const getOrder = () => localStorage.getItem(ORDER_KEY) || 'desc';
-  const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
-  const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
-  const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
 
-  const runFix47 = () => {
-    // 1. Buton 🔽 Desc. / 🔀 Aleat. lângă Buclă 4+ ON
-    const wLoopBtn = document.getElementById('btnWrongLoopMinToggle');
-    if (wLoopBtn && wLoopBtn.parentElement) {
-      let modeBtn = document.getElementById('btnFavLoopOrderMode');
-      if (!modeBtn) {
-        modeBtn = document.createElement('button');
-        modeBtn.id = 'btnFavLoopOrderMode';
-        modeBtn.type = 'button';
-        modeBtn.style.cssText = 'border:none;border-radius:10px;padding:8px 8px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;margin-left:4px;vertical-align:middle;';
-        modeBtn.onclick = () => {
-          localStorage.setItem(ORDER_KEY, getOrder() === 'desc' ? 'rand' : 'desc');
-          runFix47();
-        };
-        wLoopBtn.insertAdjacentElement('afterend', modeBtn);
-      }
-      const isDesc = getOrder() === 'desc';
-      modeBtn.textContent = isDesc ? '🔽 Desc.' : '🔀 Aleat.';
-      modeBtn.style.setProperty('background', isDesc ? '#1e293b' : '#0284c7', 'important');
-      modeBtn.style.setProperty('color', isDesc ? '#facc15' : '#ffffff', 'important');
-    }
 
-    // 2. Buton ⭐ scurt (fără Favorite)
-    const bF = document.getElementById('btnFavOnly');
-    if (bF && /Favorite/i.test(bF.textContent)) {
-      bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
-    }
 
-    // 3. Seif 💎 (pos/2) + forțare coadă reală în modul Seif
-    const ms = document.getElementById('modeSelect');
-    const vb = document.getElementById('btnMainVault10');
-    if (ms && vb && typeof cards !== 'undefined' && Array.isArray(cards)) {
-      const vList = cards.filter(c => isVaultActive(c));
-      const head = typeof queue !== 'undefined' ? getHead(queue) : null;
-      let pos = vList.length > 0 ? 1 : 0;
 
-      if (ms.value === 'vault10') {
-        if (!head || !isVaultActive(head)) {
-          queue.splice(0, queue.length, ...vList);
-          if (typeof renderCurrentCard === 'function') renderCurrentCard();
-        } else {
-          const i = vList.findIndex(c => c.id === head.id);
-          if (i !== -1) pos = i + 1;
-          const cnt = document.getElementById('cardCounter');
-          if (cnt) cnt.textContent = `${pos}/${vList.length}`;
-        }
-      }
-      vb.textContent = `💎 (${pos}/${vList.length})`;
-    }
-
-    // 4. Tab-ul 💎 ≥5x din Toată lista legat exact ca 🔥 ≥2x
-    const bModalV = document.getElementById('btnModalVault10');
-    if (bModalV && !bModalV.dataset.vFix47) {
-      bModalV.dataset.vFix47 = '1';
-      const clone = bModalV.cloneNode(true);
-      bModalV.parentNode.replaceChild(clone, bModalV);
-      clone.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        const box = document.getElementById('allWordsContainer');
-        const cnt = document.getElementById('allWordsCount');
-        if (!box || typeof cards === 'undefined' || !Array.isArray(cards)) return;
-        const cV = (loadCols().vault) || { bg: '#78350f', fg: '#ffffff', textCol: '#78350f' };
-        const list = cards.filter(c => isVaultActive(c));
-        if (cnt) cnt.textContent = list.length;
-        box.innerHTML = list.map((c, idx) => {
-          const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
-          return `<div class="search-item" style="background:#fafaf9;border-left:3.5px solid ${cV.bg};border-radius:8px;"><div><strong style="color:${cV.textCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${c.wrongCount || 0}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${c.fav ? '#fef08a' : '#f1f5f9'};color:#854d0e;" onclick="toggleFavoriteById(${c.id}); document.getElementById('btnModalVault10').click();">${c.fav ? '⭐' : '☆'}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id}); document.getElementById('btnModalVault10').click();">✕</button></div></div>`;
-        }).join('');
-      });
-    }
-  };
-
-  setInterval(runFix47, 180);
-  setTimeout(runFix47, 50);
-      // Oprim orice pâlpâire 1/1 <-> 1/10 prin blocare instantanee (0ms) pe butonul Seifului
-  const vBtnTarget = document.getElementById('btnMainVault10');
-  if (vBtnTarget) {
-    new MutationObserver(() => {
-      if (vBtnTarget.textContent.includes('/10)') && !vBtnTarget.dataset.lock47) {
-        vBtnTarget.dataset.lock47 = '1';
-        runFix47();
-        setTimeout(() => { delete vBtnTarget.dataset.lock47; }, 10);
-      }
-    }).observe(vBtnTarget, { childList: true, characterData: true, subtree: true });
-  }
-
-})();
+  
       // ==================== 48. SALVARE POZIȚIE REALĂ (996/10335) + MOD REPETARE CUVINTE VERZI (☑️) ====================
 (function savePositionAndAddGreenModeV48() {
   const POS_KEY = 'fc_saved_normal_card_id_v1';
@@ -7005,71 +6747,11 @@ async function processBulkText() {
   setInterval(placeButtonAboveDeleteGreen, 300);
   setTimeout(placeButtonAboveDeleteGreen, 80);
 })();
-// ==================== 50. IEȘIRE AUTOMATĂ DIN SEIF + REVENIRE GARANTATĂ LA POZIȚIA TA (EX. 996/10335) ====================
-(function autoExitVaultToSavedPositionV50() {
-  const POS_ID_KEY = 'fc_saved_normal_card_id_v2';
-  const POS_IDX_KEY = 'fc_saved_normal_idx_v2';
-  const PROMOTED_KEY = 'fc_promoted_to_fav_ids_v1';
 
-  const getPromoted = () => { try { return new Set(JSON.parse(localStorage.getItem(PROMOTED_KEY) || '[]')); } catch (e) { return new Set(); } };
-  const isVaultActive = (c) => (c.wrongCount || 0) === 5 && !getPromoted().has(c.id);
-
-  // Salvăm poziția reală doar după ce utilizatorul a navigat în Mod Normal (nu la primul cadru 1/10335 de la boot)
-  let userInteractedNormal = false;
-  document.addEventListener('click', (e) => {
-    const ms = document.getElementById('modeSelect');
-    if (ms && ms.value === 'all') userInteractedNormal = true;
-  }, true);
-
-  const trackNormalCard = () => {
-    const ms = document.getElementById('modeSelect');
-    if (!ms || ms.value !== 'all' || !Array.isArray(cards) || !Array.isArray(queue) || !queue.length) return;
-    const head = queue.slice(0, 1).pop();
-    if (!head || !head.id || head._sourceTag) return;
-
-    const realIdx = cards.findIndex(c => c.id === head.id);
-    if (realIdx > 0 || userInteractedNormal) {
-      localStorage.setItem(POS_ID_KEY, String(head.id));
-      localStorage.setItem(POS_IDX_KEY, String(realIdx >= 0 ? realIdx : 0));
-    }
-  };
-
-  const returnToNormalSavedCard = (showMsg) => {
-    const ms = document.getElementById('modeSelect');
-    if (!ms || !Array.isArray(cards) || !cards.length) return;
-
-    ms.value = 'all';
-    const savedId = Number(localStorage.getItem(POS_ID_KEY) || 0);
-    const savedIdx = Number(localStorage.getItem(POS_IDX_KEY) || 0);
-
-    let targetIdx = savedId ? cards.findIndex(c => c.id === savedId) : -1;
-    if (targetIdx < 0 && savedIdx > 0 && savedIdx < cards.length) targetIdx = savedIdx;
-    if (targetIdx < 0) targetIdx = 0;
-
-    const reordered = cards.slice(targetIdx).concat(cards.slice(0, targetIdx));
-    queue.splice(0, queue.length, ...reordered);
-
-    if (typeof renderCurrentCard === 'function') renderCurrentCard();
-    if (showMsg && typeof showQuickToast === 'function') {
-      showQuickToast(`🎉 Ai terminat Seiful! Ai revenit la ${targetIdx + 1}/${cards.length}.`, '#0f172a');
-    }
-  };
-
-  const watchEmptyVault = () => {
-    trackNormalCard();
-    const ms = document.getElementById('modeSelect');
-    if (!ms || ms.value !== 'vault10' || !Array.isArray(cards)) return;
-
-    const remainingVault = cards.filter(c => isVaultActive(c));
-    const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
-
-    if (remainingVault.length === 0 || !head) {
-      returnToNormalSavedCard(true);
-    }
-  };
-
-  setInterval(watchEmptyVault, 200);
-})();
+  
+    
+    
+    
 
 // ==================== 51. FIX DEFINITIV ULTRA-RAPID (0ms LAG + ZERO PÂLPÂIRE 0/0 <-> 1/11) ====================
 (function finalMasterPolishV51Fast() {
@@ -7592,8 +7274,8 @@ async function processBulkText() {
   setTimeout(syncNewColorsAndGreenVault, 80);
 })();
 
-// ==================== 55. STOP LICĂRIRE (OPREȘTE CEASURILE VECHI 51 & 53 + FIXEAZĂ BUTON VERDE ✅ ȘI CONTOR 10203) ====================
-(function stopAllFlickerV55() {
+// ==================== 56. MOD DEDICAT „greenVault” (FĂRĂ NICIO SUPRAPUNERE CU VECHIUL SEIF vault10) ====================
+(function cleanDedicatedGreenVaultV56() {
   const KNOWN_KEY = 'fc_known_streak_map_v1';
 
   const isGreenKnown = (c) => {
@@ -7607,113 +7289,117 @@ async function processBulkText() {
     return false;
   };
 
-  // 1. Eliminăm orice proprietate blocată rămase din Secțiunea 51 pe #btnMainVault10
-  const oldVb = document.getElementById('btnMainVault10');
-  if (oldVb && oldVb.parentElement && !oldVb.dataset.cleanNode55) {
-    const freshVb = document.createElement('button');
-    freshVb.id = 'btnMainVault10';
-    freshVb.type = 'button';
-    freshVb.className = oldVb.className;
-    freshVb.style.cssText = oldVb.style.cssText;
-    freshVb.dataset.cleanNode55 = '1';
-    oldVb.parentElement.replaceChild(freshVb, oldVb);
+  // 1. Adăugăm opțiunea proprie 'greenVault' în #modeSelect (complet separată de 'vault10')
+  const ms = document.getElementById('modeSelect');
+  if (ms) {
+    const oldOpt = ms.querySelector('option[value="vault10"]');
+    if (oldOpt) oldOpt.style.display = 'none';
 
-    freshVb.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const ms = document.getElementById('modeSelect');
-      if (!ms || !Array.isArray(cards)) return;
-
-      if (ms.value !== 'vault10') {
-        const greenList = cards.filter(c => isGreenKnown(c));
-        if (!greenList.length) {
-          alert('Nu ai încă niciun cuvânt verde (știut).');
-          return;
-        }
-        ms.value = 'vault10';
-        queue.splice(0, queue.length, ...greenList);
-      } else {
-        ms.value = 'all';
-        const nonGreen = cards.filter(c => !isGreenKnown(c));
-        const savedId = Number(localStorage.getItem('fc_saved_normal_card_id_v2') || 0);
-        const startIdx = savedId ? Math.max(0, nonGreen.findIndex(c => c.id === savedId)) : 0;
-        const reordered = nonGreen.slice(startIdx).concat(nonGreen.slice(0, startIdx));
-        queue.splice(0, queue.length, ...reordered);
-      }
-      if (typeof renderCurrentCard === 'function') renderCurrentCard();
-    }, true);
-  }
-
-  // 2. Oprim buclele vechi din Secțiunile 51/53 și menținem un singur update stabil (0 licărire)
-  const applyStableState55 = () => {
-    if (!Array.isArray(cards)) return;
-    const greenList = cards.filter(c => isGreenKnown(c));
-    const nonGreenList = cards.filter(c => !isGreenKnown(c));
-    const ms = document.getElementById('modeSelect');
-    const isGreenOn = ms && ms.value === 'vault10';
-    const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
-
-    // Butonul verde de jos ✅ (pos/132)
-    const vb = document.getElementById('btnMainVault10');
-    if (vb) {
-      let pos = greenList.length > 0 ? 1 : 0;
-      if (isGreenOn && head) {
-        const idx = greenList.findIndex(c => c.id === head.id);
-        if (idx !== -1) pos = idx + 1;
-      }
-      vb.textContent = `✅ (${pos}/${greenList.length})`;
-      vb.style.setProperty('background', '#16a34a', 'important');
-      vb.style.setProperty('color', '#ffffff', 'important');
-      vb.style.setProperty('outline', isGreenOn ? '3px solid #0f172a' : 'none', 'important');
+    if (!ms.querySelector('option[value="greenVault"]')) {
+      const gOpt = document.createElement('option');
+      gOpt.value = 'greenVault';
+      gOpt.textContent = '☑️ Seif Cuvinte Verzi';
+      ms.appendChild(gOpt);
     }
 
-    // Contorul din stânga-sus (ex. 908/10203 fără cele 132 verzi)
+    if (ms.value === 'vault10') ms.value = 'all';
+
+    ms.addEventListener('change', () => {
+      if (ms.value === 'greenVault' && Array.isArray(cards)) {
+        const gList = cards.filter(c => isGreenKnown(c));
+        if (!gList.length) {
+          alert('Nu ai încă niciun cuvânt verde (știut).');
+          ms.value = 'all';
+          return;
+        }
+        queue.splice(0, queue.length, ...gList);
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      }
+    });
+  }
+
+  // 2. Ascundem definitiv butonul vechi #btnMainVault10 (ca să nu mai poată licări nimic) și punem butonul curat #btnGreenVaultClean
+  const oldVb = document.getElementById('btnMainVault10');
+  if (oldVb && oldVb.parentElement) {
+    oldVb.style.setProperty('display', 'none', 'important');
+
+    let gBtn = document.getElementById('btnGreenVaultClean');
+    if (!gBtn) {
+      gBtn = document.createElement('button');
+      gBtn.id = 'btnGreenVaultClean';
+      gBtn.type = 'button';
+      gBtn.style.cssText = 'flex:0.95;min-width:0;padding:8px 3px;border:none;border-radius:10px;background:#16a34a;color:#ffffff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;';
+      oldVb.parentElement.appendChild(gBtn);
+
+      gBtn.onclick = () => {
+        const modeEl = document.getElementById('modeSelect');
+        if (!modeEl || !Array.isArray(cards)) return;
+
+        if (modeEl.value !== 'greenVault') {
+          const gList = cards.filter(c => isGreenKnown(c));
+          if (!gList.length) {
+            alert('Nu ai încă niciun cuvânt verde (știut).');
+            return;
+          }
+          modeEl.value = 'greenVault';
+          queue.splice(0, queue.length, ...gList);
+        } else {
+          modeEl.value = 'all';
+          const nonGreen = cards.filter(c => !isGreenKnown(c));
+          const savedId = Number(localStorage.getItem('fc_saved_normal_card_id_v2') || 0);
+          const startIdx = savedId ? Math.max(0, nonGreen.findIndex(c => c.id === savedId)) : 0;
+          const reordered = nonGreen.slice(startIdx).concat(nonGreen.slice(0, startIdx));
+          queue.splice(0, queue.length, ...reordered);
+        }
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+        syncCleanGreenVaultUi();
+      };
+    }
+  }
+
+  // 3. Sincronizare stabilă (0 licărire, 0 unsavory)
+  const syncCleanGreenVaultUi = () => {
+    if (!Array.isArray(cards)) return;
+    const gList = cards.filter(c => isGreenKnown(c));
+    const nonGreen = cards.filter(c => !isGreenKnown(c));
+    const modeEl = document.getElementById('modeSelect');
+    const isGreenOn = modeEl && modeEl.value === 'greenVault';
+    const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
+
+    const gBtn = document.getElementById('btnGreenVaultClean');
+    if (gBtn) {
+      let pos = gList.length > 0 ? 1 : 0;
+      if (isGreenOn && head) {
+        const idx = gList.findIndex(c => c.id === head.id);
+        if (idx !== -1) pos = idx + 1;
+      }
+      gBtn.textContent = `✅ (${pos}/${gList.length})`;
+      gBtn.style.setProperty('background', '#16a34a', 'important');
+      gBtn.style.setProperty('color', '#ffffff', 'important');
+      gBtn.style.setProperty('outline', isGreenOn ? '3px solid #0f172a' : 'none', 'important');
+    }
+
     const cnt = document.getElementById('cardCounter');
     if (cnt && head) {
       if (isGreenOn) {
-        const idx = greenList.findIndex(c => c.id === head.id);
-        cnt.textContent = `${idx >= 0 ? idx + 1 : 1}/${greenList.length}`;
-      } else if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
+        const idx = gList.findIndex(c => c.id === head.id);
+        cnt.textContent = `${idx >= 0 ? idx + 1 : 1}/${gList.length}`;
+      } else if ((!modeEl || modeEl.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
         const rightSign = document.getElementById('cardLangRightSign');
         const isInjected = head._sourceTag || head._wasWrongReinserted || (rightSign && rightSign.style.display !== 'none');
         if (!isInjected) {
-          const idx = nonGreenList.findIndex(c => c.id === head.id);
-          if (idx >= 0) {
-            const txt = `${idx + 1}/${nonGreenList.length}`;
-            if (cnt.textContent !== txt) cnt.textContent = txt;
-          }
+          const idx = nonGreen.findIndex(c => c.id === head.id);
+          if (idx >= 0) cnt.textContent = `${idx + 1}/${nonGreen.length}`;
         }
       }
     }
   };
 
-  // Eliminăm din coada curentă cuvintele verzi dacă au rămas la pornire în Mod Normal
-  const cleanInitialQueue = () => {
-    const ms = document.getElementById('modeSelect');
-    if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && Array.isArray(queue)) {
-      const filtered = queue.filter(c => !isGreenKnown(c));
-      if (filtered.length !== queue.length && filtered.length > 0) {
-        queue.splice(0, queue.length, ...filtered);
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
-      }
-    }
-    applyStableState55();
-  };
-
-  setTimeout(cleanInitialQueue, 300);
-  setInterval(applyStableState55, 90);
+  setInterval(syncCleanGreenVaultUi, 100);
+  setTimeout(syncCleanGreenVaultUi, 60);
 })();
 
 
-      
-
-  
-  
-  
-
-    
-
-  
 </script>
   
 </body>
