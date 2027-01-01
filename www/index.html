@@ -7550,9 +7550,90 @@ async function processBulkText() {
   syncBootAndCounter(true);
   setTimeout(() => syncBootAndCounter(true), 120);
     setInterval(() => syncBootAndCounter(false), 120);
+  const cleanZeroBadges = () => {
+    const awBox = document.getElementById('allWordsContainer');
+    if (!awBox) return;
+    const spans = awBox.querySelectorAll('span');
+    for (let i = 0; i < spans.length; i++) {
+      if (/^✅\s*0$/.test((spans[i].textContent || '').trim())) {
+        spans[i].style.display = 'none';
+      }
+    }
+  };
+  const _prevOpen60 = window.openAllWordsModal;
+  window.openAllWordsModal = function() {
+    if (typeof _prevOpen60 === 'function') _prevOpen60();
+    setTimeout(cleanZeroBadges, 20);
+  };
+  const awFilt = document.getElementById('allWordsFilter');
+  if (awFilt) awFilt.addEventListener('input', () => setTimeout(cleanZeroBadges, 20));
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('.search-item-actions button') : null;
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+    if (txt === '⭐' || txt === '☆') {
+      setTimeout(() => {
+        const nowFav = (btn.textContent || '').trim() === '⭐';
+        btn.style.background = nowFav ? '#fef08a' : '#f1f5f9';
+      }, 20);
+    }
+  }, true);
     
 })();
 
+// ==================== 61. BLOCARE FILTRE 🎯 / 🔥 ≥2x / TOP 🎯 ÎN „TOATĂ LISTA” (NU MAI SARE SINGUR ÎN TOATE) ====================
+(function lockModalHardTabsV61() {
+  let activeCustomTab = '';
+
+  const bindHardTabsLock = () => {
+    const bAll = document.getElementById('btnModalAll');
+    const bFav = document.getElementById('btnModalFav');
+    const bKnown = document.getElementById('btnModalKnownCheck');
+    const bH1 = document.getElementById('btnModalH1Fix');
+    const bH2 = document.getElementById('btnModalH2Fix');
+    const bTop = document.getElementById('btnModalTopWrong');
+
+    // Când apeși Toate, Favorite sau Verzi, eliberăm blocajul
+    [bAll, bFav, bKnown].forEach(b => {
+      if (b && !b.dataset.lockClear61) {
+        b.dataset.lockClear61 = '1';
+        b.addEventListener('click', () => { activeCustomTab = ''; }, true);
+      }
+    });
+
+    // Când apeși 🎯, 🔥 ≥2x sau Top 🎯, blocăm suprascrierea automată către Toate
+    [
+      { el: bH1, key: 'h1' },
+      { el: bH2, key: 'h2' },
+      { el: bTop, key: 'top' }
+    ].forEach(item => {
+      if (item.el && !item.el.dataset.lockSet61) {
+        item.el.dataset.lockSet61 = '1';
+        item.el.addEventListener('click', (e) => {
+          e.stopImmediatePropagation();
+          activeCustomTab = item.key;
+          if (typeof item.el.onclick === 'function') item.el.onclick(e);
+        }, true);
+      }
+    });
+  };
+
+  // Oprim orice funcție de fundal (renderAllWordsList) să reseteze lista în Toate cât timp ești pe 🎯 / 🔥 / Top 🎯
+  const _prevRenderList61 = window.renderAllWordsList;
+  window.renderAllWordsList = function() {
+    if (activeCustomTab) return;
+    if (typeof _prevRenderList61 === 'function') _prevRenderList61();
+  };
+
+  const _prevOpen61 = window.openAllWordsModal;
+  window.openAllWordsModal = function() {
+    activeCustomTab = '';
+    if (typeof _prevOpen61 === 'function') _prevOpen61();
+    setTimeout(bindHardTabsLock, 30);
+  };
+
+  setInterval(bindHardTabsLock, 250);
+})();
 
 </script>
   
