@@ -7699,10 +7699,8 @@ async function processBulkText() {
 
   setInterval(bindDupRow, 400);
 })();
-
-
-// ==================== 64. FIX DEFINITIV: 🎯 = DOAR 1 GREȘEALĂ | 🔥 2-4x = DOAR 2-4 GREȘELI (FĂRĂ 5+ FAVORITE) ====================
-(function strictWrongFiltersFinalV64() {
+// ==================== 64. FIX DEFINITIV: CLICK DIN PRIMA PE 🎯 / 🔥 / TOP + NUMĂR EXACT LA ⭐ FAVORITE + AMESTECĂ ON/OFF ====================
+(function strictWrongAndFavCountFinalV64() {
   let activeCustom = '';
 
   const renderStrict64 = () => {
@@ -7714,6 +7712,7 @@ async function processBulkText() {
     let list = [];
     if (activeCustom === 'h1') list = cards.filter(c => (c.wrongCount || 0) === 1);
     else if (activeCustom === 'h2') list = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
+    else if (activeCustom === 'top') list = cards.filter(c => (c.wrongCount || 0) > 0).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
     else return;
 
     if (q) list = list.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q));
@@ -7724,30 +7723,44 @@ async function processBulkText() {
       const fBg = c.fav ? '#fef08a' : '#f1f5f9';
       const fIc = c.fav ? '⭐' : '☆';
       const w = c.wrongCount || 0;
-      const itemCol = w >= 2 ? '#2563eb' : '#dc2626';
+      const itemCol = w >= 5 ? '#d97706' : (w >= 2 ? '#2563eb' : '#dc2626');
       return `<div class="search-item" style="border-left:3.5px solid ${itemCol};border-radius:8px;"><div><strong style="color:${itemCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${w}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${fBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${fIc}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button></div></div>`;
     }).join('');
   };
 
   const enforceStrict64 = () => {
     if (!Array.isArray(cards)) return;
+    const bFav = document.getElementById('btnModalFav');
     const bH1 = document.getElementById('btnModalH1Fix');
     const bH2 = document.getElementById('btnModalH2Fix');
+    const bTop = document.getElementById('btnModalTopWrong');
 
+    // 1. Număr real la Favorite (ex. ⭐ (3) în loc de 4)
+    if (bFav) bFav.textContent = `⭐ (${cards.filter(c => Boolean(c.fav)).length})`;
+
+    // 2. Click instant din prima (capture phase) pe 🎯, 🔥 ≥2x și 📊 Top 🎯
     if (bH1) {
       bH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) === 1).length})`;
-      bH1.onclick = (e) => { if (e) e.stopImmediatePropagation(); activeCustom = 'h1'; renderStrict64(); };
+      if (!bH1.dataset.cap64) {
+        bH1.dataset.cap64 = '1';
+        bH1.addEventListener('click', (e) => { e.stopImmediatePropagation(); activeCustom = 'h1'; renderStrict64(); }, true);
+      }
     }
     if (bH2) {
       bH2.textContent = `🔥 ≥2x (${cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length})`;
-      bH2.onclick = (e) => { if (e) e.stopImmediatePropagation(); activeCustom = 'h2'; renderStrict64(); };
+      if (!bH2.dataset.cap64) {
+        bH2.dataset.cap64 = '1';
+        bH2.addEventListener('click', (e) => { e.stopImmediatePropagation(); activeCustom = 'h2'; renderStrict64(); }, true);
+      }
+    }
+    if (bTop && !bTop.dataset.cap64) {
+      bTop.dataset.cap64 = '1';
+      bTop.addEventListener('click', (e) => { e.stopImmediatePropagation(); activeCustom = 'top'; renderStrict64(); }, true);
     }
 
     const bAll = document.getElementById('btnModalAll');
-    const bFav = document.getElementById('btnModalFav');
     const bKnown = document.getElementById('btnModalKnownCheck');
-    const bTop = document.getElementById('btnModalTopWrong');
-    [bAll, bFav, bKnown, bTop].forEach(b => {
+    [bAll, bFav, bKnown].forEach(b => {
       if (b && !b.dataset.clr64) {
         b.dataset.clr64 = '1';
         b.addEventListener('click', () => { activeCustom = ''; }, true);
@@ -7758,7 +7771,7 @@ async function processBulkText() {
   const _prevRender64 = window.renderAllWordsList;
   window.renderAllWordsList = function() {
     enforceStrict64();
-    if (activeCustom === 'h1' || activeCustom === 'h2') {
+    if (activeCustom === 'h1' || activeCustom === 'h2' || activeCustom === 'top') {
       renderStrict64();
       return;
     }
@@ -7769,15 +7782,13 @@ async function processBulkText() {
   window.openAllWordsModal = function() {
     activeCustom = '';
     if (typeof _prevOpen64 === 'function') _prevOpen64();
-    setTimeout(enforceStrict64, 30);
+    setTimeout(enforceStrict64, 25);
   };
 
-  setInterval(enforceStrict64, 150);
-})();
-  // 1. Elimină bulina verde + șterge definitiv dublura de butoane de sub #injectedHardTabs
+  // 3. Elimină bulina verde + dublura de sub #injectedHardTabs
   const noGreenDotCss = document.createElement('style');
   noGreenDotCss.textContent = `
-    .aw-green-dot, .green-known-dot, [data-green-dot],
+    .aw-green-dot, .green-known-dot, [data-green-dot], .aw-first-ok-dot,
     .search-item span[style*="border-radius: 50%"][style*="background"],
     .search-item span[style*="border-radius:50%"][style*="background"] {
       display: none !important;
@@ -7799,8 +7810,9 @@ async function processBulkText() {
       }
     });
   };
-  setInterval(removeDuplicateHardRow64, 250);
-  // 2. Transformă butonul „🔀 Amestecă” într-un comutator ON / OFF real
+  setInterval(() => { enforceStrict64(); removeDuplicateHardRow64(); }, 180);
+
+  // 4. Comutator ON/OFF pe „🔀 Amestecă”
   let isShuffled64 = false;
   const setupShuffleToggle64 = () => {
     const shufBtn = Array.from(document.querySelectorAll('button')).find(b => /Amestec/i.test(b.textContent || ''));
@@ -7812,9 +7824,7 @@ async function processBulkText() {
       if (!Array.isArray(cards) || !Array.isArray(queue)) return;
 
       isShuffled64 = !isShuffled64;
-
       if (isShuffled64) {
-        // ON: amestecă aleatoriu cuvintele active curente
         for (let i = queue.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [queue[i], queue[j]] = [queue[j], queue[i]];
@@ -7823,7 +7833,6 @@ async function processBulkText() {
         shufBtn.style.setProperty('background', '#7c3aed', 'important');
         shufBtn.style.setProperty('color', '#ffffff', 'important');
       } else {
-        // OFF: revine instantaneu la ordinea normală (#1, #2, #3...)
         const activeIds = new Set(queue.map(c => c.id));
         const ordered = cards.filter(c => activeIds.has(c.id));
         queue.splice(0, queue.length, ...ordered);
@@ -7831,14 +7840,11 @@ async function processBulkText() {
         shufBtn.style.removeProperty('background');
         shufBtn.style.removeProperty('color');
       }
-
       if (typeof renderCurrentCard === 'function') renderCurrentCard();
     }, true);
   };
-
   setInterval(setupShuffleToggle64, 300);
-  setTimeout(setupShuffleToggle64, 80);
-
+})();
 
 </script>
   
