@@ -7956,6 +7956,32 @@ async function processBulkText() {
     });
   };
   setInterval(removeOldKnownOption, 300);
+  // ==================== TURBO ZERO-LAG (SALVARE ASINCRONĂ + RECALCULARE INSTANT LA REPORNIRE) ====================
+  let _dbSaveTimer = null;
+  const _origSaveDbTurbo = window.saveDatabase;
+  window.saveDatabase = function(immediate) {
+    if (immediate === true) {
+      clearTimeout(_dbSaveTimer);
+      if (typeof _origSaveDbTurbo === 'function') _origSaveDbTurbo();
+      return;
+    }
+    clearTimeout(_dbSaveTimer);
+    _dbSaveTimer = setTimeout(() => {
+      if (typeof _origSaveDbTurbo === 'function') _origSaveDbTurbo();
+    }, 800);
+  };
+
+  // Salvăm imediat dacă ieși din aplicație sau o închizi din Recente
+  window.addEventListener('pagehide', () => window.saveDatabase(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) window.saveDatabase(true);
+  });
+
+  // Forțăm recalcularea imediată a butoanelor 🎯 / 🔥 ≥2x / ⭐ și a poziției salvate la redeschiderea din Recente
+  setTimeout(() => {
+    if (typeof window.updateHardCount === 'function') window.updateHardCount();
+    if (typeof window.renderCurrentCard === 'function') window.renderCurrentCard();
+  }, 60);
     
    
 })();
