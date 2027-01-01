@@ -7396,6 +7396,201 @@ async function processBulkText() {
   setInterval(enforceMonotonicCounter, 80);
 })();
 
+// ==================== 54. SEIFUL VERDE ✅ (SCOATE VERZILE DIN LISTA MARE) + 5+ GREȘELI = GALBEN ⭐ FAVORITE ====================
+(function setupGreenVaultAndFiveErrorsFavV54() {
+  const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
+  const KNOWN_KEY = 'fc_known_streak_map_v1';
+
+  const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+
+  const isGreenKnownWord = (c) => {
+    if (!c || (c.wrongCount || 0) > 0) return false;
+    try {
+      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+      if ((km[c.id] || 0) >= 3) return true;
+      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+      if (firstSet.has(c.id)) return true;
+    } catch (e) {}
+    return false;
+  };
+
+  // 1. La greșeala #5 (5+) -> intră automat în ⭐ Favorite (Galben)
+  const _prevMark54 = window.markCard;
+  window.markCard = function(knewIt) {
+    const cur = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
+    if (typeof _prevMark54 === 'function') _prevMark54(knewIt);
+
+    if (cur && !knewIt && (cur.wrongCount || 0) >= 5 && !cur.fav) {
+      cur.fav = true;
+      if (typeof saveDatabase === 'function') saveDatabase();
+    }
+
+    // Dacă cuvântul tocmai a devenit verde în Mod Normal, îl scoatem imediat din coada listei mari
+    const ms = document.getElementById('modeSelect');
+    if (cur && knewIt && isGreenKnownWord(cur) && (!ms || ms.value === 'all')) {
+      queue = queue.filter(item => item.id !== cur.id);
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }
+  };
+
+  // 2. Lista mare (Mod Normal) exclude cuvintele verzi (10.330 -> 10.198), iar modul 'vault10' încarcă DOAR cuvintele verzi!
+  const _prevPool54 = window.getFilteredPool;
+  window.getFilteredPool = function() {
+    const ms = document.getElementById('modeSelect');
+    if (ms && ms.value === 'vault10') {
+      return cards.filter(c => isGreenKnownWord(c));
+    }
+    const base = typeof _prevPool54 === 'function' ? _prevPool54() : cards;
+    if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
+      return base.filter(c => !isGreenKnownWord(c));
+    }
+    return base;
+  };
+
+  // Actualizăm opțiunea din meniul derulant
+  const optVault = document.querySelector('#modeSelect option[value="vault10"]');
+  if (optVault) optVault.textContent = '✅ Cuvinte Știute (Verzi)';
+
+  // 3. Butonul de jos (fostul 💎 Seif) devine VERDE „✅ (1/132)” și permite și ștergerea cuvintelor din el
+  const vb = document.getElementById('btnMainVault10');
+  if (vb) {
+    // Eliminăm vechiul blocaj de proprietate textContent ca să putem afișa ✅ (1/132)
+    try { delete vb.textContent; } catch (e) {}
+
+    const toggleGreenVaultMode = (e) => {
+      if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
+      const ms = document.getElementById('modeSelect');
+      if (!ms || !Array.isArray(cards)) return;
+
+      if (ms.value !== 'vault10') {
+        const greenList = cards.filter(c => isGreenKnownWord(c));
+        if (!greenList.length) {
+          alert('Nu ai încă niciun cuvânt verde (știut).');
+          return;
+        }
+        ms.value = 'vault10';
+        queue.splice(0, queue.length, ...greenList);
+      } else {
+        ms.value = 'all';
+        const nonGreen = cards.filter(c => !isGreenKnownWord(c));
+        const savedId = Number(localStorage.getItem('fc_saved_normal_card_id_v2') || 0);
+        const startIdx = savedId ? Math.max(0, nonGreen.findIndex(c => c.id === savedId)) : 0;
+        const reordered = nonGreen.slice(startIdx).concat(nonGreen.slice(0, startIdx));
+        queue.splice(0, queue.length, ...reordered);
+      }
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    };
+
+    vb.addEventListener('click', toggleGreenVaultMode, true);
+  }
+  // 4. Culori unificate: 1=Roșu, 2-4=Albastru, 5+=Galben (Favorite), Știute=Verde (fără maro!)
+  const syncNewColorsAndGreenVault = () => {
+    if (!Array.isArray(cards)) return;
+    const cols = loadCols();
+    const c1 = cols.err1 || { bg: '#dc2626', fg: '#ffffff', textCol: '#dc2626' };
+    const c2 = cols.err2 || { bg: '#2563eb', fg: '#ffffff', textCol: '#2563eb' };
+    const cF = cols.fav  || { bg: '#eab308', fg: '#1e293b', textCol: '#d97706' };
+
+    const greenList = cards.filter(c => isGreenKnownWord(c));
+    const nonGreenList = cards.filter(c => !isGreenKnownWord(c));
+    const ms = document.getElementById('modeSelect');
+    const isGreenVaultOn = ms && ms.value === 'vault10';
+
+    // Butonul verde de jos ✅ (pos/132)
+    const vbBtn = document.getElementById('btnMainVault10');
+    if (vbBtn) {
+      let pos = greenList.length > 0 ? 1 : 0;
+      if (isGreenVaultOn && Array.isArray(queue) && queue.length > 0) {
+        const head = queue.slice(0, 1).pop();
+        const idx = head ? greenList.findIndex(c => c.id === head.id) : -1;
+        if (idx !== -1) pos = idx + 1;
+      }
+      vbBtn.textContent = `✅ (${pos}/${greenList.length})`;
+      vbBtn.style.setProperty('background', '#16a34a', 'important');
+      vbBtn.style.setProperty('color', '#ffffff', 'important');
+      vbBtn.style.setProperty('outline', isGreenVaultOn ? '3px solid #0f172a' : 'none', 'important');
+    }
+
+    // Contorul din stânga-sus: 1/132 în Seiful Verde, sau 1028/10198 în Lista Principală
+    const cnt = document.getElementById('cardCounter');
+    if (cnt && Array.isArray(queue) && queue.length > 0) {
+      const head = queue.slice(0, 1).pop();
+      if (isGreenVaultOn) {
+        const idx = head ? greenList.findIndex(c => c.id === head.id) : -1;
+        cnt.textContent = `${idx >= 0 ? idx + 1 : 1}/${greenList.length}`;
+      } else if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
+        if (head && !head._sourceTag && !head._wasWrongReinserted) {
+          const idx = nonGreenList.findIndex(c => c.id === head.id);
+          if (idx >= 0) cnt.textContent = `${idx + 1}/${nonGreenList.length}`;
+        }
+      }
+    }
+
+    // Culoarea cuvântului pe CARD (5+ = Galben, 2-4 = Albastru, 1 = Roșu, Știut = Verde)
+    const wordEl = document.getElementById('mainWord');
+    if (wordEl && Array.isArray(queue) && queue.length > 0) {
+      const cur = queue.slice(0, 1).pop();
+      const w = cur.wrongCount || 0;
+      const nextTag = document.getElementById('favLoopNextTag');
+      const isFavLoop = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
+      const isLoop3 = cur._sourceTag === 'loop3';
+      const isReq5 = cur._sourceTag === 'requeue5' && w > 0;
+
+      let col = '';
+      if (isFavLoop || w >= 5) col = cF.textCol;
+      else if (isLoop3) col = '#7c3aed';
+      else if (isReq5) col = '#ec4899';
+      else if (w >= 2) col = c2.textCol;
+      else if (w === 1) col = c1.textCol;
+      else if (isGreenKnownWord(cur)) col = '#15803d';
+
+      if (col) {
+        wordEl.style.setProperty('color', col, 'important');
+        wordEl.querySelectorAll('*').forEach(ch => ch.style.setProperty('color', col, 'important'));
+      }
+    }
+
+    // În „Toată lista”: ascundem dublura 💎 ≥5x și actualizăm butonul ☑️ cu numărul de verzi
+    const modalVaultBtn = document.getElementById('btnModalVault10');
+    if (modalVaultBtn) modalVaultBtn.style.display = 'none';
+    const hardRow = document.getElementById('injectedHardTabs');
+    if (hardRow) hardRow.style.gridTemplateColumns = '1fr 1fr 1fr';
+    const modalKnownBtn = document.getElementById('btnModalKnownCheck');
+    if (modalKnownBtn) modalKnownBtn.textContent = `☑️ (${greenList.length})`;
+
+    // Culori în „Toată lista” + „Istoric Activitate pe Zi” (5+ = Galben, fără maro)
+    const paintContainerWords = (box) => {
+      if (!box) return;
+      const byEn = new Map();
+      cards.forEach(c => { if (c && c.en) byEn.set(normStr(c.en).trim(), c); });
+      const rows = box.querySelectorAll('strong');
+      for (let i = 0; i < rows.length; i++) {
+        const st = rows.item(i);
+        const c = byEn.get(normStr(st.textContent.replace(/^\d+\.\s*/, '')).trim());
+        if (!c) continue;
+        const w = c.wrongCount || 0;
+        if (w >= 5) st.style.setProperty('color', cF.textCol, 'important');
+        else if (w >= 2) st.style.setProperty('color', c2.textCol, 'important');
+        else if (w === 1) st.style.setProperty('color', c1.textCol, 'important');
+        else if (isGreenKnownWord(c)) st.style.setProperty('color', '#15803d', 'important');
+      }
+    };
+
+    const awModal = document.getElementById('allWordsModal');
+    if (awModal && awModal.style.display !== 'none') paintContainerWords(document.getElementById('allWordsContainer'));
+    const histModal = document.getElementById('dailyHistoryModal');
+    if (histModal && histModal.style.display !== 'none') paintContainerWords(document.getElementById('dailyHistoryBox'));
+  };
+
+  const _prevRender54 = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRender54 === 'function') _prevRender54();
+    syncNewColorsAndGreenVault();
+  };
+
+  setInterval(syncNewColorsAndGreenVault, 220);
+  setTimeout(syncNewColorsAndGreenVault, 80);
+})();
 
 
 
