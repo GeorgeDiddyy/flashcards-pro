@@ -7631,7 +7631,18 @@ async function processBulkText() {
     if (typeof _prevOpen61 === 'function') _prevOpen61();
     setTimeout(bindHardTabsLock, 30);
   };
-
+  const _prevFlip61 = window.flipCard;
+  window.flipCard = function() {
+    if (typeof _prevFlip61 === 'function') _prevFlip61();
+    const ms = document.getElementById('modeSelect');
+    const cnt = document.getElementById('cardCounter');
+    const gBtn = document.getElementById('btnGreenVaultClean');
+    if (ms && ms.value === 'greenVault' && cnt && gBtn) {
+      const m = (gBtn.textContent || '').match(/\((\d+\/\d+)\)/);
+      if (m) cnt.textContent = m[1];
+    }
+  };
+    
   setInterval(bindHardTabsLock, 250);
 })();
 
