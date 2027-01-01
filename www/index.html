@@ -7887,22 +7887,70 @@ async function processBulkText() {
     renderStrict64();
     enforceStrict64();
   }, true);
-  // Readuce instantaneu rândurile „🔁 Buclă Fav ON / 🔄 Buclă 3+ ON / 🔽 Desc.” și etichetele „▶ Fav / ❌ Greșit” când un filtru este activ
-  setInterval(() => {
+  // Construiește și afișează controalele „🔁 Buclă Fav”, „🔄 Buclă 3+”, „🔽 Desc.” și etichetele de status când un filtru este activ
+  let loopFavOn64 = true;
+  let loop3PlusOn64 = true;
+  let sortDesc64 = true;
+
+  const ensureFilterControlsBar64 = () => {
     const isFilterOn = (typeof hardMinErrors !== 'undefined' && hardMinErrors > 0) || (typeof favOnlyMode !== 'undefined' && favOnlyMode);
-    ['hardLoopControlsRow', 'hardOrderControlsRow', 'favStatusPillsRow', 'hardStatusPillsRow', 'loopControlsBar', 'filterLoopBar'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.style.setProperty('display', isFilterOn ? 'flex' : 'none', 'important');
-    });
-    Array.from(document.querySelectorAll('div')).forEach(div => {
-      if (div.children.length > 0 && div.children.length <= 5) {
-        const txt = div.textContent || '';
-        if ((txt.includes('Buclă Fav') || txt.includes('Buclă 3+') || txt.includes('Fav:') || txt.includes('Greșit:')) && !txt.includes('Mod Normal')) {
-          div.style.setProperty('display', isFilterOn ? 'flex' : 'none', 'important');
+    const anchorBtn = document.getElementById('btnHardOnly');
+    if (!anchorBtn || !anchorBtn.parentElement) return;
+
+    let wrap = document.getElementById('customFilterExtraWrap64');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'customFilterExtraWrap64';
+      wrap.style.cssText = 'display:none;flex-direction:column;gap:6px;margin-top:8px;width:100%;';
+      wrap.innerHTML = `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button id="btnLoopFav64" type="button" style="border:none;border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;background:#16a34a;color:#fff;cursor:pointer;">🔁 Buclă Fav ON</button>
+          <button id="btnLoop3P64" type="button" style="border:none;border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;background:#7c3aed;color:#fff;cursor:pointer;">🔄 Buclă 3+ ON</button>
+          <button id="btnSortOrder64" type="button" style="border:none;border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;background:#1e293b;color:#facc15;cursor:pointer;">🔽 Desc.</button>
+        </div>
+        <div id="filterStatusBadges64" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>
+      `;
+      anchorBtn.parentElement.insertAdjacentElement('afterend', wrap);
+
+      document.getElementById('btnLoopFav64').onclick = () => {
+        loopFavOn64 = !loopFavOn64;
+        const b = document.getElementById('btnLoopFav64');
+        b.textContent = loopFavOn64 ? '🔁 Buclă Fav ON' : '🔁 Buclă Fav OFF';
+        b.style.background = loopFavOn64 ? '#16a34a' : '#64748b';
+      };
+
+      document.getElementById('btnLoop3P64').onclick = () => {
+        loop3PlusOn64 = !loop3PlusOn64;
+        const b = document.getElementById('btnLoop3P64');
+        b.textContent = loop3PlusOn64 ? '🔄 Buclă 3+ ON' : '🔄 Buclă 3+ OFF';
+        b.style.background = loop3PlusOn64 ? '#7c3aed' : '#64748b';
+      };
+
+      document.getElementById('btnSortOrder64').onclick = () => {
+        sortDesc64 = !sortDesc64;
+        const b = document.getElementById('btnSortOrder64');
+        b.textContent = sortDesc64 ? '🔽 Desc.' : '🔼 Asc.';
+        if (Array.isArray(queue) && queue.length > 1) {
+          queue.sort((a, b) => sortDesc64 ? ((b.wrongCount || 0) - (a.wrongCount || 0)) : ((a.wrongCount || 0) - (b.wrongCount || 0)));
+          if (typeof renderCurrentCard === 'function') renderCurrentCard();
         }
+      };
+    }
+
+    wrap.style.display = isFilterOn ? 'flex' : 'none';
+    if (isFilterOn && Array.isArray(queue) && queue.length > 0) {
+      const badges = document.getElementById('filterStatusBadges64');
+      const cur = queue[0];
+      if (badges && cur) {
+        const w = cur.wrongCount || 0;
+        const rem = Math.max(0, queue.length - 1);
+        badges.innerHTML = cur.fav
+          ? `<span style="padding:3px 9px;border-radius:999px;background:#f0fdf4;border:1.5px solid #16a34a;color:#15803d;font-size:11.5px;font-weight:800;">▶ Fav: ${escapeHtml(cur.en)} (peste ${rem})</span>`
+          : `<span style="padding:3px 9px;border-radius:999px;background:#fef2f2;border:1.5px solid #dc2626;color:#b91c1c;font-size:11.5px;font-weight:800;">❌ Greșit (${w}): ${escapeHtml(cur.en)} (peste ${rem})</span>`;
       }
-    });
-  }, 150);
+    }
+  };
+  setInterval(ensureFilterControlsBar64, 150);
 
   
 })();
