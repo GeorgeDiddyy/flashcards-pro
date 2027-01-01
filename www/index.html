@@ -8011,11 +8011,7 @@ async function processBulkText() {
     inputEl.value = '';
   };
 
-  // Oprim toate ceasurile repetitive de fundal după 1.2s pentru viteză maximă (0ms lag)
-  setTimeout(() => {
-    const maxId = setInterval(() => {}, 999999);
-    for (let i = 1; i <= maxId; i++) clearInterval(i);
-  }, 1200);
+
 
 })();
 
