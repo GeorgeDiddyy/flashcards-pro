@@ -7439,27 +7439,46 @@ async function processBulkText() {
   paintNow58();
   setInterval(paintNow58, 90);
 })();
-// ==================== 59. CUVINTELE DIN SEIFUL VERDE NU SE CONTORIZEAZĂ LA ✓ ȘTIUTE (DOAR LISTA ACTIVĂ DE 10.200) ====================
-(function excludeGreenVaultFromOkStatsV59() {
+// ==================== 59. SEIFUL VERDE: ZERO CONTORIZARE LA ✓ (SCOR, STATISTICI, ISTORIC, ✅), CONTORIZEAZĂ DOAR ✕ ====================
+(function excludeGreenVaultFromOkStatsAndHistoryV59() {
+  const LOG_KEY = 'fc_daily_detailed_log_v1';
+  const STATS_KEY = 'flashcards_pro_stats_v1';
+  const KNOWN_KEY = 'fc_known_streak_map_v1';
+
+  const getDayKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
   const _prevMark59 = window.markCard;
   window.markCard = function(knewIt) {
     const ms = document.getElementById('modeSelect');
     const isGreenVaultMode = ms && ms.value === 'greenVault';
+    const cur = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
 
-    // Reținem valorile dinainte de răspuns ca să le restaurăm dacă suntem în Seiful Verde și s-a apăsat ✓
     const prevOk = typeof sessionOk === 'number' ? sessionOk : 0;
     const prevStreak = typeof streak === 'number' ? streak : 0;
-    const now = new Date();
-    const dayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const dayKey = getDayKey();
+
     let prevDayOk = 0;
     try {
-      const st = JSON.parse(localStorage.getItem('flashcards_pro_stats_v1') || '{}');
+      const st = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
       if (st[dayKey]) prevDayOk = st[dayKey].ok || 0;
     } catch (e) {}
 
+    let prevLogSnapshot = null;
+    let prevKnownVal = 0;
+    if (isGreenVaultMode && knewIt && cur) {
+      try {
+        prevLogSnapshot = localStorage.getItem(LOG_KEY);
+        const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+        prevKnownVal = km[cur.id] || 0;
+      } catch (e) {}
+    }
+
     if (typeof _prevMark59 === 'function') _prevMark59(knewIt);
 
-    // Dacă ești în Seiful Verde și ai apăsat ✓ (Știut), nu umflăm scorul de cuvinte noi știute
+    // Dacă ești în Seiful Verde și ai apăsat ✓ (Știut) -> înghețăm scorul, statisticile, istoricul și contorul ✅
     if (isGreenVaultMode && knewIt) {
       sessionOk = prevOk;
       streak = prevStreak;
@@ -7468,16 +7487,25 @@ async function processBulkText() {
       if (typeof refreshTopStats === 'function') refreshTopStats();
 
       try {
-        const st = JSON.parse(localStorage.getItem('flashcards_pro_stats_v1') || '{}');
+        const st = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
         if (st[dayKey]) {
           st[dayKey].ok = prevDayOk;
-          localStorage.setItem('flashcards_pro_stats_v1', JSON.stringify(st));
+          localStorage.setItem(STATS_KEY, JSON.stringify(st));
+        }
+        if (prevLogSnapshot !== null) {
+          localStorage.setItem(LOG_KEY, prevLogSnapshot);
+        }
+        if (cur) {
+          const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+          km[cur.id] = prevKnownVal;
+          localStorage.setItem(KNOWN_KEY, JSON.stringify(km));
         }
       } catch (e) {}
     }
   };
 })();
 
+      
 
 </script>
   
