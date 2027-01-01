@@ -7941,7 +7941,15 @@ async function processBulkText() {
     enforceStrict64();
   }, true);
 
-
+  const removeOldKnownOption = () => {
+    const ms = document.getElementById('modeSelect');
+    if (!ms) return;
+    Array.from(ms.options).forEach(opt => {
+      if (/Cuvinte\s*Știute\s*\(Verzi\)/i.test(opt.textContent || '')) opt.remove();
+    });
+  };
+  setInterval(removeOldKnownOption, 300);
+    
    
 })();
 
