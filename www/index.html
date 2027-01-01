@@ -7699,10 +7699,34 @@ async function processBulkText() {
 
   setInterval(bindDupRow, 400);
 })();
-// ==================== 64. FIX DEFINITIV: CLICK DIN PRIMA PE 🎯 / 🔥 / TOP + NUMĂR EXACT LA ⭐ FAVORITE + AMESTECĂ ON/OFF ====================
+
+// ==================== 64. FIX DEFINITIV: TOATĂ LISTA ACTIVĂ + 🎯(1) / 🔥(2-4) PE CARD ȘI ÎN LISTĂ + ⭐ EXACT ====================
 (function strictWrongAndFavCountFinalV64() {
   let activeCustom = '';
 
+  // 1. Butoanele de sub card: 🎯 (roșu) = strict 1 greșeală | 🔥 ≥2x (albastru) = strict 2–4 greșeli active
+  const _prevPool64 = window.getFilteredPool;
+  window.getFilteredPool = function() {
+    if (hardMinErrors === 1) return cards.filter(c => (c.wrongCount || 0) === 1);
+    if (hardMinErrors === 2) return cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
+    return typeof _prevPool64 === 'function' ? _prevPool64() : cards;
+  };
+
+  const _prevHardCount64 = window.updateHardCount;
+  window.updateHardCount = function() {
+    if (typeof _prevHardCount64 === 'function') _prevHardCount64();
+    const cnt1 = cards.filter(c => (c.wrongCount || 0) === 1).length;
+    const cnt2 = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length;
+    const mem = typeof readPosMem === 'function' ? readPosMem() : {};
+    const pos1 = cnt1 === 0 ? 0 : (hardMinErrors === 1 ? Math.max(1, cnt1 - queue.length + 1) : Math.min(cnt1, Math.max(1, parseInt(mem.hard1, 10) || 1)));
+    const pos2 = cnt2 === 0 ? 0 : (hardMinErrors === 2 ? Math.max(1, cnt2 - queue.length + 1) : Math.min(cnt2, Math.max(1, parseInt(mem.hard2, 10) || 1)));
+    const b1 = document.getElementById('btnHardOnly');
+    const b2 = document.getElementById('btnHard2Only');
+    if (b1) b1.textContent = `🎯 (${pos1}/${cnt1})`;
+    if (b2) b2.textContent = `🔥 ≥2x (${pos2}/${cnt2})`;
+  };
+
+  // 2. Randare filtre 🎯, 🔥 ≥2x și 📊 Top 🎯 în „Toată lista”
   const renderStrict64 = () => {
     const box = document.getElementById('allWordsContainer');
     const cnt = document.getElementById('allWordsCount');
@@ -7718,27 +7742,35 @@ async function processBulkText() {
     if (q) list = list.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q));
     if (cnt) cnt.textContent = list.length;
 
+    if (!list.length) {
+      box.innerHTML = '<div style="padding:16px;text-align:center;color:#64748b;font-weight:700;">Niciun cuvânt în această categorie.</div>';
+      return;
+    }
+
     box.innerHTML = list.map((c, idx) => {
       const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
       const fBg = c.fav ? '#fef08a' : '#f1f5f9';
       const fIc = c.fav ? '⭐' : '☆';
       const w = c.wrongCount || 0;
       const itemCol = w >= 5 ? '#d97706' : (w >= 2 ? '#2563eb' : '#dc2626');
-      return `<div class="search-item" style="border-left:3.5px solid ${itemCol};border-radius:8px;"><div><strong style="color:${itemCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${w}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${fBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${fIc}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button></div></div>`;
+      return `<div class="search-item" style="border-left:3.5px solid ${itemCol};border-radius:8px;"><div><strong style="color:${itemCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${w}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button type="button" class="btn-icon" style="background:${fBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${fIc}</button><button type="button" class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button type="button" class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button type="button" class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button></div></div>`;
     }).join('');
   };
 
   const enforceStrict64 = () => {
     if (!Array.isArray(cards)) return;
+    if (typeof window.updateHardCount === 'function') window.updateHardCount();
+
+    const modal = document.getElementById('allWordsModal');
+    if (!modal || modal.style.display === 'none') return;
+
     const bFav = document.getElementById('btnModalFav');
     const bH1 = document.getElementById('btnModalH1Fix');
     const bH2 = document.getElementById('btnModalH2Fix');
     const bTop = document.getElementById('btnModalTopWrong');
 
-    // 1. Număr real la Favorite (ex. ⭐ (3) în loc de 4)
     if (bFav) bFav.textContent = `⭐ (${cards.filter(c => Boolean(c.fav)).length})`;
 
-    // 2. Click instant din prima (capture phase) pe 🎯, 🔥 ≥2x și 📊 Top 🎯
     if (bH1) {
       bH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) === 1).length})`;
       if (!bH1.dataset.cap64) {
@@ -7768,6 +7800,20 @@ async function processBulkText() {
     });
   };
 
+  // Garantăm că butonul „📋 Toată lista de cuvinte” răspunde MEREU instantaneu
+  document.addEventListener('click', (e) => {
+    const openBtn = e.target && e.target.closest ? e.target.closest('button[onclick*="openAllWordsModal"]') : null;
+    if (openBtn) {
+      activeCustom = '';
+      const modal = document.getElementById('allWordsModal');
+      if (modal && modal.style.display !== 'flex') {
+        if (typeof window.openAllWordsModal === 'function') window.openAllWordsModal();
+        modal.style.display = 'flex';
+      }
+      setTimeout(enforceStrict64, 30);
+    }
+  }, true);
+
   const _prevRender64 = window.renderAllWordsList;
   window.renderAllWordsList = function() {
     enforceStrict64();
@@ -7782,10 +7828,10 @@ async function processBulkText() {
   window.openAllWordsModal = function() {
     activeCustom = '';
     if (typeof _prevOpen64 === 'function') _prevOpen64();
-    setTimeout(enforceStrict64, 25);
+    setTimeout(enforceStrict64, 30);
   };
 
-  // 3. Elimină bulina verde + dublura de sub #injectedHardTabs
+  // Elimină bulina verde prin CSS
   const noGreenDotCss = document.createElement('style');
   noGreenDotCss.textContent = `
     .aw-green-dot, .green-known-dot, [data-green-dot], .aw-first-ok-dot,
@@ -7797,22 +7843,9 @@ async function processBulkText() {
   `;
   document.head.appendChild(noGreenDotCss);
 
-  const removeDuplicateHardRow64 = () => {
-    const modal = document.getElementById('allWordsModal');
-    const cleanRow = document.getElementById('injectedHardTabs');
-    if (!modal || !cleanRow) return;
-    Array.from(modal.querySelectorAll('div')).forEach(div => {
-      if (div !== cleanRow && !cleanRow.contains(div) && !div.contains(cleanRow)) {
-        const txt = div.textContent || '';
-        if ((txt.includes('🎯') || txt.includes('≥2x')) && div.querySelectorAll('button').length >= 2 && div.querySelectorAll('button').length <= 4) {
-          div.remove();
-        }
-      }
-    });
-  };
-  setInterval(() => { enforceStrict64(); removeDuplicateHardRow64(); }, 180);
+  setInterval(enforceStrict64, 200);
 
-  // 4. Comutator ON/OFF pe „🔀 Amestecă”
+  // Comutator ON/OFF pe „🔀 Amestecă”
   let isShuffled64 = false;
   const setupShuffleToggle64 = () => {
     const shufBtn = Array.from(document.querySelectorAll('button')).find(b => /Amestec/i.test(b.textContent || ''));
@@ -7845,6 +7878,7 @@ async function processBulkText() {
   };
   setInterval(setupShuffleToggle64, 300);
 })();
+
 
 </script>
   
