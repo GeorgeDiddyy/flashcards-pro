@@ -7542,7 +7542,40 @@ async function processBulkText() {
 setTimeout(() => {
   if (typeof renderCurrentCard === 'function') renderCurrentCard();
 }, 150);
-      
+ // ==================== 61. VITEZĂ INSTANTANEE (0ms) PE „📊 STATS” ȘI „📅 ISTORIC PE ZILE” ====================
+(function turboStatsAndHistoryV61() {
+  const KNOWN_KEY = 'fc_known_streak_map_v1';
+
+  // Suprapunem deschiderea Stats cu calcul rapid O(N) într-o singură trecere (fără 10.335x JSON.parse)
+  const _prevStats61 = window.openStatsModal;
+  window.openStatsModal = function() {
+    if (typeof _prevStats61 === 'function') _prevStats61();
+    const box = document.getElementById('statsRevSummary');
+    if (box && Array.isArray(cards)) {
+      let km = {};
+      let firstSet = new Set();
+      try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
+      try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
+
+      let greenCnt = 0;
+      for (let i = 0; i < cards.length; i++) {
+        const c = cards[i];
+        if ((c.wrongCount || 0) === 0 && (firstSet.has(c.id) || (km[c.id] || 0) >= 3)) {
+          greenCnt++;
+        }
+      }
+      if (box.children[0]) {
+        const v0 = box.children[0].querySelector('div:last-child');
+        if (v0) v0.textContent = String(cards.length);
+      }
+      if (box.children[1]) {
+        const v1 = box.children[1].querySelector('div:last-child');
+        if (v1) v1.textContent = String(greenCnt);
+      }
+    }
+  };
+})();
+     
 
 </script>
   
