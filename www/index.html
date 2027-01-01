@@ -7581,119 +7581,12 @@ async function processBulkText() {
     
 })();
 
-// ==================== 61. BLOCARE FILTRE 🎯 / 🔥 ≥2x / TOP 🎯 ÎN „TOATĂ LISTA” (NU MAI SARE SINGUR ÎN TOATE) ====================
-(function lockModalHardTabsV61() {
-  let activeCustomTab = '';
-
-  const bindHardTabsLock = () => {
-    const bAll = document.getElementById('btnModalAll');
-    const bFav = document.getElementById('btnModalFav');
-    const bKnown = document.getElementById('btnModalKnownCheck');
-    const bH1 = document.getElementById('btnModalH1Fix');
-    const bH2 = document.getElementById('btnModalH2Fix');
-    const bTop = document.getElementById('btnModalTopWrong');
-
-    // Când apeși Toate, Favorite sau Verzi, eliberăm blocajul
-    [bAll, bFav, bKnown].forEach(b => {
-      if (b && !b.dataset.lockClear61) {
-        b.dataset.lockClear61 = '1';
-        b.addEventListener('click', () => { activeCustomTab = ''; }, true);
-      }
-    });
-
-    // Când apeși 🎯, 🔥 ≥2x sau Top 🎯, blocăm suprascrierea automată către Toate
-    [
-      { el: bH1, key: 'h1' },
-      { el: bH2, key: 'h2' },
-      { el: bTop, key: 'top' }
-    ].forEach(item => {
-      if (item.el && !item.el.dataset.lockSet61) {
-        item.el.dataset.lockSet61 = '1';
-        item.el.addEventListener('click', (e) => {
-          e.stopImmediatePropagation();
-          activeCustomTab = item.key;
-          if (typeof item.el.onclick === 'function') item.el.onclick(e);
-        }, true);
-      }
-    });
-  };
-
-  // Oprim orice funcție de fundal (renderAllWordsList) să reseteze lista în Toate cât timp ești pe 🎯 / 🔥 / Top 🎯
-  const _prevRenderList61 = window.renderAllWordsList;
-  window.renderAllWordsList = function() {
-    if (activeCustomTab) return;
-    if (typeof _prevRenderList61 === 'function') _prevRenderList61();
-  };
-
-  const _prevOpen61 = window.openAllWordsModal;
-  window.openAllWordsModal = function() {
-    activeCustomTab = '';
-    if (typeof _prevOpen61 === 'function') _prevOpen61();
-    setTimeout(bindHardTabsLock, 30);
-  };
-  const _prevFlip61 = window.flipCard;
-  window.flipCard = function() {
-    if (typeof _prevFlip61 === 'function') _prevFlip61();
-    const ms = document.getElementById('modeSelect');
-    const cnt = document.getElementById('cardCounter');
-    const gBtn = document.getElementById('btnGreenVaultClean');
-    if (ms && ms.value === 'greenVault' && cnt && gBtn) {
-      const m = (gBtn.textContent || '').match(/\((\d+\/\d+)\)/);
-      if (m) cnt.textContent = m[1];
-    }
-  };
-    
-  setInterval(bindHardTabsLock, 250);
-})();
-
-
-
-
-
-
-// ==================== 63. SEPARARE STRICTĂ ÎNTRE 🎯 (≥1) ȘI 🔥 ≥2x (STRICT wrongCount >= 2, FĂRĂ hardPerm) ====================
-(function strictSeparateHardTabsV63() {
-  const fixHardTabsCountAndClick = () => {
-    if (!Array.isArray(cards)) return;
-    const h1Btn = document.getElementById('btnModalH1Fix');
-    const h2Btn = document.getElementById('btnModalH2Fix');
-    if (!h1Btn || !h2Btn) return;
-
-    const list1 = cards.filter(c => (c.wrongCount || 0) >= 1);
-    const list2 = cards.filter(c => (c.wrongCount || 0) >= 2);
-
-    h1Btn.textContent = `🎯 (${list1.length})`;
-    h2Btn.textContent = `🔥 ≥2x (${list2.length})`;
-
-    if (!h2Btn.dataset.strictBound63) {
-      h2Btn.dataset.strictBound63 = '1';
-      h2Btn.onclick = (e) => {
-        if (e) e.stopImmediatePropagation();
-        const box = document.getElementById('allWordsContainer');
-        const cnt = document.getElementById('allWordsCount');
-        if (!box) return;
-        const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
-        const filtered = cards.filter(c => (c.wrongCount || 0) >= 2 && (!q || normStr(c.en).includes(q) || normStr(c.ro).includes(q)));
-        if (cnt) cnt.textContent = filtered.length;
-        box.innerHTML = filtered.map((c, idx) => {
-          const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
-          const fBg = c.fav ? '#fef08a' : '#f1f5f9';
-          const fIc = c.fav ? '⭐' : '☆';
-          return `<div class="search-item" style="border-left:3.5px solid #2563eb;border-radius:8px;"><div><strong style="color:#2563eb;">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${c.wrongCount || 0}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${fBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${fIc}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button></div></div>`;
-        }).join('');
-      };
-    }
-  };
-
-  setInterval(fixHardTabsCountAndClick, 250);
-  setTimeout(fixHardTabsCountAndClick, 60);
-})();
-
-// ==================== 64. FINAL CURAT: 🎯 STRICT 1 | 🔥 2-4x | ⭐ 5+ | BUTOANE GRI->COLORATE ====================
-(function finalCleanPolishV64() {
+// ==================== 64. FINAL CURAT FĂRĂ PÂLPÂIRE: 🎯 STRICT 1 GREȘEALĂ | 🔥 2-4x | ⭐ 5+ ====================
+(function finalNoFlickerTabsV64() {
   let activeTab = 'all';
   let lastStablePos = 0;
 
+  // 1. Păstrăm contorul stabil după Undo
   const _prevUndo64 = window.undoLast;
   window.undoLast = function() {
     const cnt = document.getElementById('cardCounter');
@@ -7705,7 +7598,8 @@ async function processBulkText() {
     }
   };
 
-  const paintAllModalButtons = () => {
+  // 2. Desenăm culorile butoanelor (GRI neapăsat -> COLORAT apăsat), fără niciun flicker
+  const paintModalTabsOnce = () => {
     const bAll = document.getElementById('btnModalAll');
     const bFav = document.getElementById('btnModalFav');
     const bKnown = document.getElementById('btnModalKnownCheck');
@@ -7713,26 +7607,26 @@ async function processBulkText() {
     const bH2 = document.getElementById('btnModalH2Fix');
     const bTop = document.getElementById('btnModalTopWrong');
 
-    if (bH1 && Array.isArray(cards)) bH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) === 1).length})`;
-    if (bH2 && Array.isArray(cards)) bH2.textContent = `🔥 2-4x (${cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length})`;
-
-    const applyTabStyle = (btn, isOn, activeBg, activeFg) => {
+        if (bH1 && Array.isArray(cards)) bH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) >= 1).length})`;
+    if (bH2 && Array.isArray(cards)) bH2.textContent = `🔥 ≥2x (${cards.filter(c => (c.wrongCount || 0) >= 2).length})`;
+    const setStyle = (btn, isOn, bg, fg) => {
       if (!btn) return;
-      btn.style.setProperty('background', isOn ? activeBg : '#e2e8f0', 'important');
-      btn.style.setProperty('color', isOn ? activeFg : '#334155', 'important');
+      btn.style.setProperty('background', isOn ? bg : '#e2e8f0', 'important');
+      btn.style.setProperty('color', isOn ? fg : '#334155', 'important');
       btn.style.setProperty('outline', 'none', 'important');
       btn.style.setProperty('box-shadow', 'none', 'important');
     };
 
-    applyTabStyle(bAll, activeTab === 'all', '#0f172a', '#ffffff');
-    applyTabStyle(bFav, activeTab === 'fav', '#eab308', '#1e293b');
-    applyTabStyle(bKnown, activeTab === 'known', '#16a34a', '#ffffff');
-    applyTabStyle(bH1, activeTab === 'h1', '#dc2626', '#ffffff');
-    applyTabStyle(bH2, activeTab === 'h2', '#2563eb', '#ffffff');
-    applyTabStyle(bTop, activeTab === 'top', '#7c3aed', '#ffffff');
+    setStyle(bAll, activeTab === 'all', '#0f172a', '#ffffff');
+    setStyle(bFav, activeTab === 'fav', '#eab308', '#1e293b');
+    setStyle(bKnown, activeTab === 'known', '#16a34a', '#ffffff');
+    setStyle(bH1, activeTab === 'h1', '#dc2626', '#ffffff');
+    setStyle(bH2, activeTab === 'h2', '#2563eb', '#ffffff');
+    setStyle(bTop, activeTab === 'top', '#7c3aed', '#ffffff');
   };
 
-  const renderCustomTabList64 = () => {
+  // 3. Randare strictă: 🎯 = DOAR 1 greșeală (exclusiv roșii), 🔥 2-4x = DOAR 2–4 greșeli
+  const renderStrictList64 = () => {
     const box = document.getElementById('allWordsContainer');
     const cnt = document.getElementById('allWordsCount');
     if (!box || !Array.isArray(cards)) return;
@@ -7740,8 +7634,9 @@ async function processBulkText() {
     const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
     let list = [];
 
-    if (activeTab === 'h1') list = cards.filter(c => (c.wrongCount || 0) === 1);
-    else if (activeTab === 'h2') list = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
+        if (activeTab === 'h1') list = cards.filter(c => (c.wrongCount || 0) >= 1);
+    else if (activeTab === 'h2') list = cards.filter(c => (c.wrongCount || 0) >= 2);
+
     else if (activeTab === 'top') list = cards.filter(c => (c.wrongCount || 0) > 0).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
     else return;
 
@@ -7758,7 +7653,19 @@ async function processBulkText() {
     }).join('');
   };
 
-  const setupModalControls64 = () => {
+  // Oprim orice funcție veche (Secțiunea 51) să reseteze lista cât timp ești pe 🎯, 🔥 2-4x sau Top 🎯
+  const _prevRenderList64 = window.renderAllWordsList;
+  window.renderAllWordsList = function() {
+    if (activeTab === 'h1' || activeTab === 'h2' || activeTab === 'top') {
+      renderStrictList64();
+      paintModalTabsOnce();
+      return;
+    }
+    if (typeof _prevRenderList64 === 'function') _prevRenderList64();
+    paintModalTabsOnce();
+  };
+
+  const attachCleanHandlers64 = () => {
     const bAll = document.getElementById('btnModalAll');
     const bFav = document.getElementById('btnModalFav');
     const bKnown = document.getElementById('btnModalKnownCheck');
@@ -7766,55 +7673,39 @@ async function processBulkText() {
     const bH2 = document.getElementById('btnModalH2Fix');
     const bTop = document.getElementById('btnModalTopWrong');
 
-    [
-      { el: bAll, key: 'all', custom: false },
-      { el: bFav, key: 'fav', custom: false },
-      { el: bKnown, key: 'known', custom: false },
-      { el: bH1, key: 'h1', custom: true },
-      { el: bH2, key: 'h2', custom: true },
-      { el: bTop, key: 'top', custom: true }
-    ].forEach(item => {
-      if (item.el && !item.el.dataset.v64Bound) {
-        item.el.dataset.v64Bound = '1';
-        item.el.addEventListener('click', (e) => {
-          activeTab = item.key;
-          if (item.custom) {
-            e.stopImmediatePropagation();
-            renderCustomTabList64();
-          }
-          paintAllModalButtons();
-        }, true);
-      }
-    });
+    if (bAll) bAll.addEventListener('click', () => { activeTab = 'all'; setTimeout(paintModalTabsOnce, 10); });
+    if (bFav) bFav.addEventListener('click', () => { activeTab = 'fav'; setTimeout(paintModalTabsOnce, 10); });
+    if (bKnown) bKnown.addEventListener('click', () => { activeTab = 'known'; setTimeout(paintModalTabsOnce, 10); });
 
-    paintAllModalButtons();
+    // Suprascriem direct .onclick pe 🎯, 🔥 2-4x și Top 🎯 ca să nu mai ruleze handlerul vechi din Secțiunea 51!
+    if (bH1) bH1.onclick = (e) => { if (e) e.stopImmediatePropagation(); activeTab = 'h1'; renderStrictList64(); paintModalTabsOnce(); };
+    if (bH2) bH2.onclick = (e) => { if (e) e.stopImmediatePropagation(); activeTab = 'h2'; renderStrictList64(); paintModalTabsOnce(); };
+    if (bTop) bTop.onclick = (e) => { if (e) e.stopImmediatePropagation(); activeTab = 'top'; renderStrictList64(); paintModalTabsOnce(); };
+
+    paintModalTabsOnce();
   };
 
   const _prevOpen64 = window.openAllWordsModal;
   window.openAllWordsModal = function() {
     activeTab = 'all';
     if (typeof _prevOpen64 === 'function') _prevOpen64();
-    setTimeout(setupModalControls64, 30);
+    setTimeout(attachCleanHandlers64, 40);
   };
 
-  setInterval(() => {
-    const modal = document.getElementById('allWordsModal');
-    if (modal && modal.style.display !== 'none') setupModalControls64();
-
-    const cnt = document.getElementById('cardCounter');
+  const _prevFlip64 = window.flipCard;
+  window.flipCard = function() {
+    if (typeof _prevFlip64 === 'function') _prevFlip64();
     const ms = document.getElementById('modeSelect');
-    if (cnt && lastStablePos > 0 && (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
-      const m = (cnt.textContent || '').match(/^(\d+)\/(\d+)$/);
-      if (m && Number(m[1]) < lastStablePos - 1) {
-        cnt.textContent = `${lastStablePos}/${m[2]}`;
-      }
+    const cnt = document.getElementById('cardCounter');
+    const gBtn = document.getElementById('btnGreenVaultClean');
+    if (ms && ms.value === 'greenVault' && cnt && gBtn) {
+      const m = (gBtn.textContent || '').match(/\((\d+\/\d+)\)/);
+      if (m) cnt.textContent = m[1];
     }
-  }, 90);
+  };
 })();
 
 
-    
-  
 
   
 </script>
