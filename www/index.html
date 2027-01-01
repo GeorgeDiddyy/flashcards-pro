@@ -7957,19 +7957,24 @@ async function processBulkText() {
   };
   setInterval(removeOldKnownOption, 300);
   // ==================== TURBO ZERO-LAG (SALVARE ASINCRONĂ + RECALCULARE INSTANT LA REPORNIRE) ====================
-  let _dbSaveTimer = null;
+    let _dbSaveTimer = null;
+  let _lastSavedLen = 0;
   const _origSaveDbTurbo = window.saveDatabase;
   window.saveDatabase = function(immediate) {
-    if (immediate === true) {
+    const curLen = Array.isArray(cards) ? cards.length : 0;
+    if (immediate === true || Math.abs(curLen - _lastSavedLen) > 1) {
       clearTimeout(_dbSaveTimer);
+      _lastSavedLen = curLen;
       if (typeof _origSaveDbTurbo === 'function') _origSaveDbTurbo();
       return;
     }
     clearTimeout(_dbSaveTimer);
     _dbSaveTimer = setTimeout(() => {
+      _lastSavedLen = Array.isArray(cards) ? cards.length : 0;
       if (typeof _origSaveDbTurbo === 'function') _origSaveDbTurbo();
     }, 800);
   };
+
 
   // Salvăm imediat dacă ieși din aplicație sau o închizi din Recente
   window.addEventListener('pagehide', () => window.saveDatabase(true));
