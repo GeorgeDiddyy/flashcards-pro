@@ -7705,12 +7705,19 @@ async function processBulkText() {
   let activeCustom = '';
 
   // 1. Butoanele de sub card: 🎯 (roșu) = strict 1 greșeală | 🔥 ≥2x (albastru) = strict 2–4 greșeli active
-  const _prevPool64 = window.getFilteredPool;
+    const _prevPool64 = window.getFilteredPool;
   window.getFilteredPool = function() {
+    const ms = document.getElementById('modeSelect');
+    if (ms && ms.value === 'greenVault') {
+      const km = JSON.parse(localStorage.getItem('fc_known_streak_map_v1') || '{}') || {};
+      const fs = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+      return cards.filter(c => (c.wrongCount || 0) === 0 && (fs.has(c.id) || (km[c.id] || 0) >= 3));
+    }
     if (hardMinErrors === 1) return cards.filter(c => (c.wrongCount || 0) === 1);
     if (hardMinErrors === 2) return cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
     return typeof _prevPool64 === 'function' ? _prevPool64() : cards;
   };
+
 
   const _prevHardCount64 = window.updateHardCount;
   window.updateHardCount = function() {
