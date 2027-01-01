@@ -7539,6 +7539,9 @@ async function processBulkText() {
     }
   }
 })();
+setTimeout(() => {
+  if (typeof renderCurrentCard === 'function') renderCurrentCard();
+}, 150);
       
 
 </script>
