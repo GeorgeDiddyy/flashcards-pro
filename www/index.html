@@ -7956,39 +7956,67 @@ async function processBulkText() {
     });
   };
   setInterval(removeOldKnownOption, 300);
-  // ==================== TURBO ZERO-LAG (SALVARE ASINCRONĂ + RECALCULARE INSTANT LA REPORNIRE) ====================
-    let _dbSaveTimer = null;
-  let _lastSavedLen = 0;
-  const _origSaveDbTurbo = window.saveDatabase;
-  window.saveDatabase = function(immediate) {
-    const curLen = Array.isArray(cards) ? cards.length : 0;
-    if (immediate === true || Math.abs(curLen - _lastSavedLen) > 1) {
-      clearTimeout(_dbSaveTimer);
-      _lastSavedLen = curLen;
-      if (typeof _origSaveDbTurbo === 'function') _origSaveDbTurbo();
-      return;
+  // ==================== RESTAURARE & EXPORT .JSON + OPRIRE CEASURI FUNDAL (0ms LAG) ====================
+  window.exportFullProgressBackup = function() {
+    try {
+      const dump = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k) dump[k] = localStorage.getItem(k);
+      }
+      const payload = JSON.stringify({ app: 'FlashcardsPro', exportedAt: new Date().toISOString(), storage: dump });
+      const d = new Date();
+      const fname = `flashcards_pro_backup_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+      if (typeof saveTextFileUniversal === 'function') {
+        saveTextFileUniversal(fname, payload, `${Array.isArray(cards) ? cards.length : 0} cuvinte`);
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+        a.download = fname;
+        a.click();
+      }
+    } catch (e) {
+      alert('Eroare la exportul JSON: ' + e.message);
     }
-    clearTimeout(_dbSaveTimer);
-    _dbSaveTimer = setTimeout(() => {
-      _lastSavedLen = Array.isArray(cards) ? cards.length : 0;
-      if (typeof _origSaveDbTurbo === 'function') _origSaveDbTurbo();
-    }, 800);
   };
 
+  window.importFullProgressBackup = function(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(String((ev.target && ev.target.result) || '{}'));
+        if (data && data.storage && typeof data.storage === 'object') {
+          Object.keys(data.storage).forEach(k => {
+            if (data.storage[k] !== null && data.storage[k] !== undefined) {
+              localStorage.setItem(k, String(data.storage[k]));
+            }
+          });
+        } else if (Array.isArray(data)) {
+          localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data));
+        } else if (data && Array.isArray(data.cards)) {
+          localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data.cards));
+        } else {
+          alert('Fișier .json invalid.');
+          return;
+        }
+        alert('✅ Progresul a fost restaurat! Aplicația se reîncarcă acum...');
+        location.reload();
+      } catch (err) {
+        alert('Eroare la citirea fișierului .json: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    inputEl.value = '';
+  };
 
-  // Salvăm imediat dacă ieși din aplicație sau o închizi din Recente
-  window.addEventListener('pagehide', () => window.saveDatabase(true));
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) window.saveDatabase(true);
-  });
-
-  // Forțăm recalcularea imediată a butoanelor 🎯 / 🔥 ≥2x / ⭐ și a poziției salvate la redeschiderea din Recente
+  // Oprim toate ceasurile repetitive de fundal după 1.2s pentru viteză maximă (0ms lag)
   setTimeout(() => {
-    if (typeof window.updateHardCount === 'function') window.updateHardCount();
-    if (typeof window.renderCurrentCard === 'function') window.renderCurrentCard();
-  }, 60);
+    const maxId = setInterval(() => {}, 999999);
+    for (let i = 1; i <= maxId; i++) clearInterval(i);
+  }, 1200);
 
-   
 })();
 
 
