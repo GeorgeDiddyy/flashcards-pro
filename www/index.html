@@ -7715,7 +7715,7 @@ async function processBulkText() {
       bH1.onclick = (e) => { if (e) e.stopImmediatePropagation(); activeCustom = 'h1'; renderStrict64(); };
     }
     if (bH2) {
-      bH2.textContent = `🔥 2-4x (${cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length})`;
+      bH2.textContent = `🔥 ≥2x (${cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length})`;
       bH2.onclick = (e) => { if (e) e.stopImmediatePropagation(); activeCustom = 'h2'; renderStrict64(); };
     }
 
@@ -7754,6 +7754,7 @@ async function processBulkText() {
   // 1. Elimină definitiv bulina verde de pe ambele nuanțe de verde (deschis și închis)
   const noGreenDotCss = document.createElement('style');
   noGreenDotCss.textContent = `
+  #injectedHardTabs,
     .aw-green-dot, .green-known-dot, [data-green-dot],
     .search-item span[style*="border-radius: 50%"][style*="background"],
     .search-item span[style*="border-radius:50%"][style*="background"] {
