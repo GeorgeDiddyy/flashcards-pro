@@ -7495,7 +7495,11 @@ async function processBulkText() {
     if (gBtn && (!gBtn.textContent || gBtn.textContent.includes('...'))) {
       gBtn.textContent = `✅ (${green.length > 0 ? 1 : 0}/${green.length})`;
     }
-
+    const bFavShort = document.getElementById('btnFavOnly');
+    if (bFavShort && /Favorite/i.test(bFavShort.textContent)) {
+      bFavShort.textContent = bFavShort.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
+    }
+      
     const ms = document.getElementById('modeSelect');
     const isCleanNormal = (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0);
     if (!isCleanNormal) return;
@@ -7545,6 +7549,8 @@ async function processBulkText() {
 
   syncBootAndCounter(true);
   setTimeout(() => syncBootAndCounter(true), 120);
+    setInterval(() => syncBootAndCounter(false), 120);
+    
 })();
 
 
