@@ -216,7 +216,8 @@
         <option value="190">Mod Test: 190 cuvinte random</option>
         <option value="200">Mod Test: 200 cuvinte random</option>
       </select>
-      <style>
+      <button class="btn-shuffle" onclick="shuffleQueue()">🔀 Amestecă</button>
+        <style>
       #btnHardOnly { background:#dc2626 !important; color:#fff !important; }
       #btnHard2Only { background:#2563eb !important; color:#fff !important; }
       #btnFavOnly { background:#eab308 !important; color:#fff !important; }
@@ -6574,8 +6575,29 @@ async function processBulkText() {
     return false;
   };
 
+  // 1. Adăugăm opțiunea „☑️ Cuvinte Știute (Verzi)” în dropdown-ul „Mod Normal (Toată baza)”
+  const ms = document.getElementById('modeSelect');
+  if (ms && !ms.querySelector('option[value="greenOnly"]')) {
+    const opt = document.createElement('option');
+    opt.value = 'greenOnly';
+    opt.textContent = '☑️ Cuvinte Știute (Verzi)';
+    ms.appendChild(opt);
 
-  
+    ms.addEventListener('change', () => {
+      if (ms.value === 'greenOnly' && Array.isArray(cards)) {
+        const greenList = cards.filter(c => isGreenWord(c));
+        if (!greenList.length) {
+          alert('Nu ai încă niciun cuvânt verde (știut).');
+          ms.value = 'all';
+          return;
+        }
+        queue.splice(0, queue.length, ...greenList);
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      } else if (ms.value === 'all') {
+        restoreNormalPosition();
+      }
+    });
+  }
 
   // 2. Salvăm permanent ID-ul cardului curent în Mod Normal
   const saveNormalPosition = () => {
@@ -7823,7 +7845,38 @@ async function processBulkText() {
 
   setInterval(enforceStrict64, 200);
 
+  // Comutator ON/OFF pe „🔀 Amestecă”
+  let isShuffled64 = false;
+  const setupShuffleToggle64 = () => {
+    const shufBtn = Array.from(document.querySelectorAll('button')).find(b => /Amestec/i.test(b.textContent || ''));
+    if (!shufBtn || shufBtn.dataset.toggle64) return;
+    shufBtn.dataset.toggle64 = '1';
 
+    shufBtn.addEventListener('click', (e) => {
+      e.stopImmediatePropagation();
+      if (!Array.isArray(cards) || !Array.isArray(queue)) return;
+
+      isShuffled64 = !isShuffled64;
+      if (isShuffled64) {
+        for (let i = queue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [queue[i], queue[j]] = [queue[j], queue[i]];
+        }
+        shufBtn.textContent = '🔀 Amestecat ON';
+        shufBtn.style.setProperty('background', '#7c3aed', 'important');
+        shufBtn.style.setProperty('color', '#ffffff', 'important');
+      } else {
+        const activeIds = new Set(queue.map(c => c.id));
+        const ordered = cards.filter(c => activeIds.has(c.id));
+        queue.splice(0, queue.length, ...ordered);
+        shufBtn.textContent = '🔀 Amestecă';
+        shufBtn.style.removeProperty('background');
+        shufBtn.style.removeProperty('color');
+      }
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }, true);
+  };
+  setInterval(setupShuffleToggle64, 300);
 
   // 1. Oprim pâlpâirea pe butonul galben ⭐ (fără cuvântul „Favorite”) și pe contorul 1/6 din Seiful Verde
   const _prevHardCountPatch = window.updateHardCount;
@@ -7887,72 +7940,17 @@ async function processBulkText() {
     renderStrict64();
     enforceStrict64();
   }, true);
-  // Construiește și afișează controalele „🔁 Buclă Fav”, „🔄 Buclă 3+”, „🔽 Desc.” și etichetele de status când un filtru este activ
-  let loopFavOn64 = true;
-  let loop3PlusOn64 = true;
-  let sortDesc64 = true;
 
-  const ensureFilterControlsBar64 = () => {
-    const isFilterOn = (typeof hardMinErrors !== 'undefined' && hardMinErrors > 0) || (typeof favOnlyMode !== 'undefined' && favOnlyMode);
-    const anchorBtn = document.getElementById('btnHardOnly');
-    if (!anchorBtn || !anchorBtn.parentElement) return;
-
-    let wrap = document.getElementById('customFilterExtraWrap64');
-    if (!wrap) {
-      wrap = document.createElement('div');
-      wrap.id = 'customFilterExtraWrap64';
-      wrap.style.cssText = 'display:none;flex-direction:column;gap:6px;margin-top:8px;width:100%;';
-      wrap.innerHTML = `
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button id="btnLoopFav64" type="button" style="border:none;border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;background:#16a34a;color:#fff;cursor:pointer;">🔁 Buclă Fav ON</button>
-          <button id="btnLoop3P64" type="button" style="border:none;border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;background:#7c3aed;color:#fff;cursor:pointer;">🔄 Buclă 3+ ON</button>
-          <button id="btnSortOrder64" type="button" style="border:none;border-radius:10px;padding:6px 10px;font-weight:800;font-size:12px;background:#1e293b;color:#facc15;cursor:pointer;">🔽 Desc.</button>
-        </div>
-        <div id="filterStatusBadges64" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>
-      `;
-      anchorBtn.parentElement.insertAdjacentElement('afterend', wrap);
-
-      document.getElementById('btnLoopFav64').onclick = () => {
-        loopFavOn64 = !loopFavOn64;
-        const b = document.getElementById('btnLoopFav64');
-        b.textContent = loopFavOn64 ? '🔁 Buclă Fav ON' : '🔁 Buclă Fav OFF';
-        b.style.background = loopFavOn64 ? '#16a34a' : '#64748b';
-      };
-
-      document.getElementById('btnLoop3P64').onclick = () => {
-        loop3PlusOn64 = !loop3PlusOn64;
-        const b = document.getElementById('btnLoop3P64');
-        b.textContent = loop3PlusOn64 ? '🔄 Buclă 3+ ON' : '🔄 Buclă 3+ OFF';
-        b.style.background = loop3PlusOn64 ? '#7c3aed' : '#64748b';
-      };
-
-      document.getElementById('btnSortOrder64').onclick = () => {
-        sortDesc64 = !sortDesc64;
-        const b = document.getElementById('btnSortOrder64');
-        b.textContent = sortDesc64 ? '🔽 Desc.' : '🔼 Asc.';
-        if (Array.isArray(queue) && queue.length > 1) {
-          queue.sort((a, b) => sortDesc64 ? ((b.wrongCount || 0) - (a.wrongCount || 0)) : ((a.wrongCount || 0) - (b.wrongCount || 0)));
-          if (typeof renderCurrentCard === 'function') renderCurrentCard();
-        }
-      };
-    }
-
-    wrap.style.display = isFilterOn ? 'flex' : 'none';
-    if (isFilterOn && Array.isArray(queue) && queue.length > 0) {
-      const badges = document.getElementById('filterStatusBadges64');
-      const cur = queue[0];
-      if (badges && cur) {
-        const w = cur.wrongCount || 0;
-        const rem = Math.max(0, queue.length - 1);
-        badges.innerHTML = cur.fav
-          ? `<span style="padding:3px 9px;border-radius:999px;background:#f0fdf4;border:1.5px solid #16a34a;color:#15803d;font-size:11.5px;font-weight:800;">▶ Fav: ${escapeHtml(cur.en)} (peste ${rem})</span>`
-          : `<span style="padding:3px 9px;border-radius:999px;background:#fef2f2;border:1.5px solid #dc2626;color:#b91c1c;font-size:11.5px;font-weight:800;">❌ Greșit (${w}): ${escapeHtml(cur.en)} (peste ${rem})</span>`;
-      }
-    }
+  const removeOldKnownOption = () => {
+    const ms = document.getElementById('modeSelect');
+    if (!ms) return;
+    Array.from(ms.options).forEach(opt => {
+      if (/Cuvinte\s*Știute\s*\(Verzi\)/i.test(opt.textContent || '')) opt.remove();
+    });
   };
-  setInterval(ensureFilterControlsBar64, 150);
-
-  
+  setInterval(removeOldKnownOption, 300);
+    
+   
 })();
 
 
