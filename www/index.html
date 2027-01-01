@@ -7987,24 +7987,7 @@ async function processBulkText() {
     if (typeof window.updateHardCount === 'function') window.updateHardCount();
     if (typeof window.renderCurrentCard === 'function') window.renderCurrentCard();
   }, 60);
-  // ==================== OPRIRE REALĂ A TUTUROR CEASURILOR DE FUNDAL (ELIMINĂ 100% LAG-UL) ====================
-  setTimeout(() => {
-    const maxId = setInterval(() => {}, 999999);
-    for (let i = 1; i <= maxId; i++) clearInterval(i);
 
-    // Păstrăm UN SINGUR ceas ultra-ușor la 800ms doar pentru legarea link-ului de duplicate
-    setInterval(() => {
-      const el = Array.from(document.querySelectorAll('div, p')).find(node =>
-        /Duplicate îmbinate\/ignorate:/i.test(node.textContent || '') && (node.textContent || '').length < 120
-      );
-      if (el && !el.dataset.dupClickV62) {
-        el.dataset.dupClickV62 = '1';
-        el.style.cursor = 'pointer';
-        el.style.textDecoration = 'underline';
-      }
-    }, 800);
-  }, 1200);
-    
    
 })();
 
