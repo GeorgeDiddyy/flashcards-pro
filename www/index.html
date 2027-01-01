@@ -7688,23 +7688,25 @@ async function processBulkText() {
   setInterval(fixHardTabsCountAndClick, 250);
   setTimeout(fixHardTabsCountAndClick, 60);
 })();
-// ==================== 64. BUTOANE GRI -> COLORATE LA ACTIVARE + BUTOANE SORTARE „➖” (ROȘU) ȘI „➕” (VERDE) ====================
-(function modalTabsColorsAndSortButtonsV64() {
-  const KNOWN_KEY = 'fc_known_streak_map_v1';
-  let activeTab = 'all'; // 'all' | 'fav' | 'known' | 'h1' | 'h2' | 'top'
-  let sortMode = '';     // '' | 'mostWrong' | 'mostKnown'
 
-  const getKnownCount = (c) => {
-    if (!c || (c.wrongCount || 0) > 0) return 0;
-    try {
-      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
-      if ((km[c.id] || 0) > 0) return km[c.id];
-      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
-      if (firstSet.has(c.id)) return 1;
-    } catch (e) {}
-    return 0;
+// ==================== 64. FINAL CURAT: 🎯 STRICT 1 GREȘEALĂ (ZERO ALBASTRE) + BUTOANE GRI->COLORATE + CONTOR STABIL ====================
+(function finalCleanPolishV64() {
+  let activeTab = 'all';
+  let lastStablePos = 0;
+
+  // 1. Păstrăm contorul stabil după Undo
+  const _prevUndo64 = window.undoLast;
+  window.undoLast = function() {
+    const cnt = document.getElementById('cardCounter');
+    const beforeTxt = cnt ? cnt.textContent : '';
+    if (typeof _prevUndo64 === 'function') _prevUndo64();
+    if (cnt && beforeTxt) {
+      const m = beforeTxt.match(/^(\d+)\//);
+      if (m) lastStablePos = Number(m[1]);
+    }
   };
 
+  // 2. Butoane gri când sunt neapăsate -> colorate când sunt apăsate + contoare exacte (🎯 = strict 1, 🔥 ≥2x = 2+)
   const paintAllModalButtons = () => {
     const bAll = document.getElementById('btnModalAll');
     const bFav = document.getElementById('btnModalFav');
@@ -7712,6 +7714,9 @@ async function processBulkText() {
     const bH1 = document.getElementById('btnModalH1Fix');
     const bH2 = document.getElementById('btnModalH2Fix');
     const bTop = document.getElementById('btnModalTopWrong');
+
+    if (bH1 && Array.isArray(cards)) bH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) === 1).length})`;
+    if (bH2 && Array.isArray(cards)) bH2.textContent = `🔥 ≥2x (${cards.filter(c => (c.wrongCount || 0) >= 2).length})`;
 
     const applyTabStyle = (btn, isOn, activeBg, activeFg) => {
       if (!btn) return;
@@ -7727,13 +7732,9 @@ async function processBulkText() {
     applyTabStyle(bH1, activeTab === 'h1', '#dc2626', '#ffffff');
     applyTabStyle(bH2, activeTab === 'h2', '#2563eb', '#ffffff');
     applyTabStyle(bTop, activeTab === 'top', '#7c3aed', '#ffffff');
-
-    const bMinus = document.getElementById('btnSortMostWrong64');
-    const bPlus = document.getElementById('btnSortMostKnown64');
-    applyTabStyle(bMinus, sortMode === 'mostWrong', '#dc2626', '#ffffff');
-    applyTabStyle(bPlus, sortMode === 'mostKnown', '#16a34a', '#ffffff');
   };
 
+  // 3. Randare strictă: 🎯 = DOAR 1 greșeală (toate roșii!), 🔥 ≥2x = DOAR 2+ greșeli
   const renderCustomTabList64 = () => {
     const box = document.getElementById('allWordsContainer');
     const cnt = document.getElementById('allWordsCount');
@@ -7741,28 +7742,13 @@ async function processBulkText() {
 
     const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
     let list = [];
-    let borderCol = '#cbd5e1';
-    let titleCol = '#0f172a';
 
-    if (activeTab === 'h1') {
-      list = cards.filter(c => (c.wrongCount || 0) >= 1);
-      borderCol = '#dc2626';
-      titleCol = '#dc2626';
-    } else if (activeTab === 'h2') {
-      list = cards.filter(c => (c.wrongCount || 0) >= 2);
-      borderCol = '#2563eb';
-      titleCol = '#2563eb';
-    } else if (activeTab === 'top') {
-      list = cards.filter(c => (c.wrongCount || 0) > 0).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
-      borderCol = '#7c3aed';
-      titleCol = '#7c3aed';
-    } else {
-      return; // 'all', 'fav', 'known' sunt randate de motorul standard, apoi sortate dacă e activ ➖/➕
-    }
+    if (activeTab === 'h1') list = cards.filter(c => (c.wrongCount || 0) === 1);
+    else if (activeTab === 'h2') list = cards.filter(c => (c.wrongCount || 0) >= 2);
+    else if (activeTab === 'top') list = cards.filter(c => (c.wrongCount || 0) > 0).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
+    else return;
 
     if (q) list = list.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q));
-    if (sortMode === 'mostWrong') list = [...list].sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
-    if (sortMode === 'mostKnown') list = [...list].sort((a, b) => getKnownCount(b) - getKnownCount(a));
 
     if (cnt) cnt.textContent = list.length;
     box.innerHTML = list.map((c, idx) => {
@@ -7773,31 +7759,6 @@ async function processBulkText() {
       const itemCol = w >= 5 ? '#d97706' : (w >= 2 ? '#2563eb' : '#dc2626');
       return `<div class="search-item" style="border-left:3.5px solid ${itemCol};border-radius:8px;"><div><strong style="color:${itemCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${w}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${fBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${fIc}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button></div></div>`;
     }).join('');
-  };
-
-  const applySortToStandardDom = () => {
-    if (!sortMode || activeTab === 'h1' || activeTab === 'h2' || activeTab === 'top') return;
-    const box = document.getElementById('allWordsContainer');
-    if (!box || !Array.isArray(cards)) return;
-    const byEn = new Map();
-    cards.forEach(c => { if (c && c.en) byEn.set(normStr(c.en).trim(), c); });
-
-    const rows = Array.from(box.children);
-    rows.sort((ra, rb) => {
-      const sa = ra.querySelector('strong');
-      const sb = rb.querySelector('strong');
-      const ca = sa ? byEn.get(normStr(sa.textContent.replace(/^\d+\.\s*/, '')).trim()) : null;
-      const cb = sb ? byEn.get(normStr(sb.textContent.replace(/^\d+\.\s*/, '')).trim()) : null;
-      if (sortMode === 'mostWrong') return ((cb && cb.wrongCount) || 0) - ((ca && ca.wrongCount) || 0);
-      if (sortMode === 'mostKnown') return getKnownCount(cb) - getKnownCount(ca);
-      return 0;
-    });
-
-    rows.forEach((row, idx) => {
-      const st = row.querySelector('strong');
-      if (st) st.textContent = st.textContent.replace(/^\d+\.\s*/, `${idx + 1}. `);
-      box.appendChild(row);
-    });
   };
 
   const setupModalControls64 = () => {
@@ -7823,51 +7784,11 @@ async function processBulkText() {
           if (item.custom) {
             e.stopImmediatePropagation();
             renderCustomTabList64();
-          } else {
-            setTimeout(applySortToStandardDom, 40);
           }
           paintAllModalButtons();
         }, true);
       }
     });
-
-    // Injectăm rândul cu butonul ➖ (stânga, sub Primul) și ➕ (dreapta, sub Ultimul)
-    const modal = document.getElementById('allWordsModal');
-    if (modal && !document.getElementById('sortMinusPlusRow64')) {
-      const firstBtn = Array.from(modal.querySelectorAll('button')).find(b => /Primul\s*\(#1\)/i.test(b.textContent || ''));
-      if (firstBtn && firstBtn.parentElement) {
-        const sortRow = document.createElement('div');
-        sortRow.id = 'sortMinusPlusRow64';
-        sortRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 8px 0;width:100%;';
-
-        const bMinus = document.createElement('button');
-        bMinus.id = 'btnSortMostWrong64';
-        bMinus.type = 'button';
-        bMinus.textContent = '➖ Cele mai greșite';
-        bMinus.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;font-weight:800;font-size:12.5px;cursor:pointer;';
-        bMinus.onclick = () => {
-          sortMode = sortMode === 'mostWrong' ? '' : 'mostWrong';
-          if (activeTab === 'h1' || activeTab === 'h2' || activeTab === 'top') renderCustomTabList64();
-          else if (typeof renderAllWordsList === 'function') { renderAllWordsList(); setTimeout(applySortToStandardDom, 30); }
-          paintAllModalButtons();
-        };
-
-        const bPlus = document.createElement('button');
-        bPlus.id = 'btnSortMostKnown64';
-        bPlus.type = 'button';
-        bPlus.textContent = '➕ Cele mai știute';
-        bPlus.style.cssText = 'padding:8px 6px;border:none;border-radius:10px;font-weight:800;font-size:12.5px;cursor:pointer;';
-        bPlus.onclick = () => {
-          sortMode = sortMode === 'mostKnown' ? '' : 'mostKnown';
-          if (activeTab === 'h1' || activeTab === 'h2' || activeTab === 'top') renderCustomTabList64();
-          else if (typeof renderAllWordsList === 'function') { renderAllWordsList(); setTimeout(applySortToStandardDom, 30); }
-          paintAllModalButtons();
-        };
-
-        sortRow.append(bMinus, bPlus);
-        firstBtn.parentElement.insertAdjacentElement('afterend', sortRow);
-      }
-    }
 
     paintAllModalButtons();
   };
@@ -7875,7 +7796,6 @@ async function processBulkText() {
   const _prevOpen64 = window.openAllWordsModal;
   window.openAllWordsModal = function() {
     activeTab = 'all';
-    sortMode = '';
     if (typeof _prevOpen64 === 'function') _prevOpen64();
     setTimeout(setupModalControls64, 30);
   };
@@ -7883,9 +7803,19 @@ async function processBulkText() {
   setInterval(() => {
     const modal = document.getElementById('allWordsModal');
     if (modal && modal.style.display !== 'none') setupModalControls64();
-  }, 200);
+
+    const cnt = document.getElementById('cardCounter');
+    const ms = document.getElementById('modeSelect');
+    if (cnt && lastStablePos > 0 && (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
+      const m = (cnt.textContent || '').match(/^(\d+)\/(\d+)$/);
+      if (m && Number(m[1]) < lastStablePos - 1) {
+        cnt.textContent = `${lastStablePos}/${m[2]}`;
+      }
+    }
+  }, 90);
 })();
 
+  
 </script>
   
 </body>
