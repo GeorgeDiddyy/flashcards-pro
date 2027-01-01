@@ -216,8 +216,7 @@
         <option value="190">Mod Test: 190 cuvinte random</option>
         <option value="200">Mod Test: 200 cuvinte random</option>
       </select>
-      <button class="btn-shuffle" onclick="shuffleQueue()">🔀 Amestecă</button>
-        <style>
+      <style>
       #btnHardOnly { background:#dc2626 !important; color:#fff !important; }
       #btnHard2Only { background:#2563eb !important; color:#fff !important; }
       #btnFavOnly { background:#eab308 !important; color:#fff !important; }
@@ -6575,29 +6574,8 @@ async function processBulkText() {
     return false;
   };
 
-  // 1. Adăugăm opțiunea „☑️ Cuvinte Știute (Verzi)” în dropdown-ul „Mod Normal (Toată baza)”
-  const ms = document.getElementById('modeSelect');
-  if (ms && !ms.querySelector('option[value="greenOnly"]')) {
-    const opt = document.createElement('option');
-    opt.value = 'greenOnly';
-    opt.textContent = '☑️ Cuvinte Știute (Verzi)';
-    ms.appendChild(opt);
 
-    ms.addEventListener('change', () => {
-      if (ms.value === 'greenOnly' && Array.isArray(cards)) {
-        const greenList = cards.filter(c => isGreenWord(c));
-        if (!greenList.length) {
-          alert('Nu ai încă niciun cuvânt verde (știut).');
-          ms.value = 'all';
-          return;
-        }
-        queue.splice(0, queue.length, ...greenList);
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
-      } else if (ms.value === 'all') {
-        restoreNormalPosition();
-      }
-    });
-  }
+  
 
   // 2. Salvăm permanent ID-ul cardului curent în Mod Normal
   const saveNormalPosition = () => {
@@ -7845,38 +7823,7 @@ async function processBulkText() {
 
   setInterval(enforceStrict64, 200);
 
-  // Comutator ON/OFF pe „🔀 Amestecă”
-  let isShuffled64 = false;
-  const setupShuffleToggle64 = () => {
-    const shufBtn = Array.from(document.querySelectorAll('button')).find(b => /Amestec/i.test(b.textContent || ''));
-    if (!shufBtn || shufBtn.dataset.toggle64) return;
-    shufBtn.dataset.toggle64 = '1';
 
-    shufBtn.addEventListener('click', (e) => {
-      e.stopImmediatePropagation();
-      if (!Array.isArray(cards) || !Array.isArray(queue)) return;
-
-      isShuffled64 = !isShuffled64;
-      if (isShuffled64) {
-        for (let i = queue.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [queue[i], queue[j]] = [queue[j], queue[i]];
-        }
-        shufBtn.textContent = '🔀 Amestecat ON';
-        shufBtn.style.setProperty('background', '#7c3aed', 'important');
-        shufBtn.style.setProperty('color', '#ffffff', 'important');
-      } else {
-        const activeIds = new Set(queue.map(c => c.id));
-        const ordered = cards.filter(c => activeIds.has(c.id));
-        queue.splice(0, queue.length, ...ordered);
-        shufBtn.textContent = '🔀 Amestecă';
-        shufBtn.style.removeProperty('background');
-        shufBtn.style.removeProperty('color');
-      }
-      if (typeof renderCurrentCard === 'function') renderCurrentCard();
-    }, true);
-  };
-  setInterval(setupShuffleToggle64, 300);
 
   // 1. Oprim pâlpâirea pe butonul galben ⭐ (fără cuvântul „Favorite”) și pe contorul 1/6 din Seiful Verde
   const _prevHardCountPatch = window.updateHardCount;
@@ -7941,16 +7888,7 @@ async function processBulkText() {
     enforceStrict64();
   }, true);
 
-  const removeOldKnownOption = () => {
-    const ms = document.getElementById('modeSelect');
-    if (!ms) return;
-    Array.from(ms.options).forEach(opt => {
-      if (/Cuvinte\s*Știute\s*\(Verzi\)/i.test(opt.textContent || '')) opt.remove();
-    });
-  };
-  setInterval(removeOldKnownOption, 300);
-    
-   
+  
 })();
 
 
