@@ -7645,6 +7645,132 @@ async function processBulkText() {
     
   setInterval(bindHardTabsLock, 250);
 })();
+// ==================== 62. FEREASTRĂ MICĂ DUPLICATE CÂND ADAUGI CUVINTE (VERDE = NOU, ROȘU = DUPLICAT) ====================
+(function compactAddDuplicateModalV62() {
+  const normEnKey = (s) => String(s || '').toLowerCase().trim().replace(/\s+/g, ' ');
+
+  const showCompactAddReport = (items) => {
+    if (!items || !items.length) return;
+    const dupCount = items.filter(x => x.isDup).length;
+    const newCount = items.length - dupCount;
+
+    let overlay = document.getElementById('compactDupOverlay');
+    if (overlay) overlay.remove();
+
+    overlay = document.createElement('div');
+    overlay.id = 'compactDupOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#ffffff;border-radius:16px;width:100%;max-width:340px;max-height:70vh;display:flex;flex-direction:column;box-shadow:0 18px 40px rgba(0,0,0,0.28);overflow:hidden;';
+
+    box.innerHTML = `
+      <div style="padding:12px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+        <div style="font-weight:900;font-size:14px;color:#0f172a;">🔍 Verificare Cuvinte Adăugate</div>
+        <button id="closeDupModalBtn" type="button" style="border:none;background:#e2e8f0;color:#0f172a;font-weight:900;border-radius:8px;padding:4px 9px;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:8px 14px;background:#f1f5f9;font-size:12px;font-weight:800;display:flex;gap:12px;justify-content:center;">
+        <span style="color:#15803d;">🟢 Noi: ${newCount}</span>
+        <span style="color:#dc2626;">🔴 Duplicate: ${dupCount}</span>
+      </div>
+      <div style="padding:10px 14px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:6px;">
+        ${items.map(it => `
+          <div style="padding:6px 10px;border-radius:8px;background:${it.isDup ? '#fef2f2' : '#f0fdf4'};border-left:4px solid ${it.isDup ? '#dc2626' : '#16a34a'};display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:900;font-size:13.5px;color:${it.isDup ? '#dc2626' : '#15803d'};">${escapeHtml(it.enPart)}</span>
+            <span style="font-size:10.5px;font-weight:800;color:${it.isDup ? '#dc2626' : '#15803d'};">${it.isDup ? 'DUPLICAT' : 'NOU'}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    document.getElementById('closeDupModalBtn').onclick = () => overlay.remove();
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  };
+
+  const evaluateRawLines = (rawText) => {
+    const existingSet = new Set(Array.isArray(cards) ? cards.map(c => normEnKey(c.en)) : []);
+    const seen = new Set();
+    const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const items = lines.map(line => {
+      // Extragem doar cuvântul netradus (EN) dinainte de '=' / '-' / ':' / '('
+      const enPart = line.split(/\s*[=:\-–—]\s*/)[0].replace(/\([^)]*\)/g, '').trim();
+      const key = normEnKey(enPart);
+      const isDup = existingSet.has(key) || seen.has(key);
+      if (key) seen.add(key);
+      return { enPart, isDup };
+    }).filter(x => x.enPart);
+
+    // Punem duplicatele roșii primele ca să sară imediat în ochi, urmate de cele verzi noi
+    items.sort((a, b) => (b.isDup ? 1 : 0) - (a.isDup ? 1 : 0));
+    return items;
+  };
+
+  // Interceptăm click-ul pe butonul „Adaugă” (pentru un cuvânt) sau pe butonul de confirmare din „Lipește lista”
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+
+    // 1. Când apeși pe butonul „Adaugă” de lângă „Scrie un cuvânt (RO sau EN)...”
+    if (/^Adaugă$/i.test(txt)) {
+      const inp = btn.parentElement ? btn.parentElement.querySelector('input') : null;
+      if (inp && inp.value.trim()) {
+        const report = evaluateRawLines(inp.value);
+        setTimeout(() => showCompactAddReport(report), 250);
+      }
+    }
+
+    // 2. Când apeși pe butonul de adăugare din fereastra „Lipește lista de cuvinte”
+    if (/Adaugă\s+(lista|cuvintele|în\s+bază)/i.test(txt)) {
+      const modal = btn.closest('div[style*="fixed"], .modal, [id*="Modal"]');
+      const ta = modal ? modal.querySelector('textarea') : document.querySelector('textarea');
+      if (ta && ta.value.trim()) {
+        const report = evaluateRawLines(ta.value);
+        setTimeout(() => showCompactAddReport(report), 300);
+      }
+    }
+  }, true);
+})();
+// ==================== 63. SEPARARE STRICTĂ ÎNTRE 🎯 (≥1) ȘI 🔥 ≥2x (STRICT wrongCount >= 2, FĂRĂ hardPerm) ====================
+(function strictSeparateHardTabsV63() {
+  const fixHardTabsCountAndClick = () => {
+    if (!Array.isArray(cards)) return;
+    const h1Btn = document.getElementById('btnModalH1Fix');
+    const h2Btn = document.getElementById('btnModalH2Fix');
+    if (!h1Btn || !h2Btn) return;
+
+    const list1 = cards.filter(c => (c.wrongCount || 0) >= 1);
+    const list2 = cards.filter(c => (c.wrongCount || 0) >= 2);
+
+    h1Btn.textContent = `🎯 (${list1.length})`;
+    h2Btn.textContent = `🔥 ≥2x (${list2.length})`;
+
+    if (!h2Btn.dataset.strictBound63) {
+      h2Btn.dataset.strictBound63 = '1';
+      h2Btn.onclick = (e) => {
+        if (e) e.stopImmediatePropagation();
+        const box = document.getElementById('allWordsContainer');
+        const cnt = document.getElementById('allWordsCount');
+        if (!box) return;
+        const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+        const filtered = cards.filter(c => (c.wrongCount || 0) >= 2 && (!q || normStr(c.en).includes(q) || normStr(c.ro).includes(q)));
+        if (cnt) cnt.textContent = filtered.length;
+        box.innerHTML = filtered.map((c, idx) => {
+          const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
+          const fBg = c.fav ? '#fef08a' : '#f1f5f9';
+          const fIc = c.fav ? '⭐' : '☆';
+          return `<div class="search-item" style="border-left:3.5px solid #2563eb;border-radius:8px;"><div><strong style="color:#2563eb;">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${c.wrongCount || 0}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button class="btn-icon" style="background:${fBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${fIc}</button><button class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button></div></div>`;
+        }).join('');
+      };
+    }
+  };
+
+  setInterval(fixHardTabsCountAndClick, 250);
+  setTimeout(fixHardTabsCountAndClick, 60);
+})();
 
 </script>
   
