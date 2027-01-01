@@ -7175,7 +7175,11 @@ async function processBulkText() {
       else if (isReq5) col = '#ec4899';
       else if (w >= 2) col = c2.textCol;
       else if (w === 1) col = c1.textCol;
-      else if (isGreenKnownWord(cur)) col = '#15803d';
+            else if (isGreenKnownWord(cur)) {
+        let km = {};
+        try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
+        col = (km[cur.id] || 0) >= 3 ? '#15803d' : '#10b981';
+      }
 
       if (col) {
         wordEl.style.setProperty('color', col, 'important');
@@ -7205,7 +7209,12 @@ async function processBulkText() {
         if (w >= 5) st.style.setProperty('color', cF.textCol, 'important');
         else if (w >= 2) st.style.setProperty('color', c2.textCol, 'important');
         else if (w === 1) st.style.setProperty('color', c1.textCol, 'important');
-        else if (isGreenKnownWord(c)) st.style.setProperty('color', '#15803d', 'important');
+                else if (isGreenKnownWord(c)) {
+          let km = {};
+          try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
+          st.style.setProperty('color', (km[c.id] || 0) >= 3 ? '#15803d' : '#10b981', 'important');
+        }
+
       }
     };
 
