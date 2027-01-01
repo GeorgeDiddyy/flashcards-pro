@@ -7505,6 +7505,40 @@ async function processBulkText() {
   };
 })();
 
+// ==================== 60. RESTAURARE INSTANTANEE (0ms) A POZIȚIEI LA PORNIRE (FĂRĂ 1/10203 ATONEMENT) ====================
+(function instantRestorePositionZeroDelayV60() {
+  const TRUE_ID_KEY = 'fc_true_forward_id_v52';
+  const TRUE_IDX_KEY = 'fc_true_forward_idx_v52';
+  const KNOWN_KEY = 'fc_known_streak_map_v1';
+
+  const isGreenKnown = (c) => {
+    if (!c || (c.wrongCount || 0) > 0) return false;
+    try {
+      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+      if ((km[c.id] || 0) >= 3) return true;
+      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+      if (firstSet.has(c.id)) return true;
+    } catch (e) {}
+    return false;
+  };
+
+  // Restaurare sincronă imediată (0ms) chiar la încărcarea scriptului
+  const ms = document.getElementById('modeSelect');
+  if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && Array.isArray(cards) && cards.length > 0) {
+    const nonGreen = cards.filter(c => !isGreenKnown(c));
+    const savedId = Number(localStorage.getItem(TRUE_ID_KEY) || 0);
+    const savedIdx = Number(localStorage.getItem(TRUE_IDX_KEY) || 0);
+
+    let targetIdx = savedId ? nonGreen.findIndex(c => c.id === savedId) : -1;
+    if (targetIdx < 0 && savedIdx > 0 && savedIdx < nonGreen.length) targetIdx = savedIdx;
+
+    if (targetIdx > 0) {
+      const reordered = nonGreen.slice(targetIdx).concat(nonGreen.slice(0, targetIdx));
+      queue.splice(0, queue.length, ...reordered);
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }
+  }
+})();
       
 
 </script>
