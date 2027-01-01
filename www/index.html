@@ -7383,6 +7383,62 @@ async function processBulkText() {
   setInterval(paintBtn57, 300);
   setTimeout(paintBtn57, 80);
 })();
+// ==================== 58. ZERO ÎNTÂRZIERE LA PORNIRE (0ms) + ELIMINARE DEFINITIVĂ 💎 ≥5x & 10335 ====================
+(function instantZeroDelayPolishV58() {
+  const KNOWN_KEY = 'fc_known_streak_map_v1';
+  const isGreenKnown = (c) => {
+    if (!c || (c.wrongCount || 0) > 0) return false;
+    try {
+      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
+      if ((km[c.id] || 0) >= 3) return true;
+      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
+      if (firstSet.has(c.id)) return true;
+    } catch (e) {}
+    return false;
+  };
+
+  // 1. Populează imediat textul pe butonul verde ✅ și contorul real (908/10203) înainte de afișare
+  const paintNow58 = () => {
+    if (!Array.isArray(cards)) return;
+    const gList = cards.filter(c => isGreenKnown(c));
+    const nonGreen = cards.filter(c => !isGreenKnown(c));
+
+    const gBtn = document.getElementById('btnGreenVaultClean');
+    if (gBtn && (!gBtn.textContent || gBtn.textContent.includes('...'))) {
+      gBtn.textContent = `✅ (${gList.length > 0 ? 1 : 0}/${gList.length})`;
+    }
+
+    const ms = document.getElementById('modeSelect');
+    const cnt = document.getElementById('cardCounter');
+    if (cnt && (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && Array.isArray(queue) && queue.length > 0) {
+      const head = queue.slice(0, 1).pop();
+      const rightSign = document.getElementById('cardLangRightSign');
+      const isInjected = head && (head._sourceTag || head._wasWrongReinserted || (rightSign && rightSign.style.display !== 'none'));
+      if (head && !isInjected) {
+        const idx = nonGreen.findIndex(c => c.id === head.id);
+        if (idx >= 0) cnt.textContent = `${idx + 1}/${nonGreen.length}`;
+      }
+    }
+  };
+
+  // 2. Ascunde instantaneu (0ms) butonul maro 💎 ≥5x din Toată lista prin CSS + la deschidere
+  const hideVaultCss = document.createElement('style');
+  hideVaultCss.textContent = `
+    #btnModalVault10 { display: none !important; }
+    #injectedHardTabs { grid-template-columns: 1fr 1fr 1fr !important; }
+  `;
+  document.head.appendChild(hideVaultCss);
+
+  // 3. Oprim Secțiunea 51 să mai scrie 1040/10335 peste contorul curat (908/10203)
+  const _prevRender58 = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRender58 === 'function') _prevRender58();
+    paintNow58();
+  };
+
+  paintNow58();
+  setInterval(paintNow58, 90);
+})();
 
 
 </script>
