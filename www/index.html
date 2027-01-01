@@ -7877,6 +7877,72 @@ async function processBulkText() {
     }, true);
   };
   setInterval(setupShuffleToggle64, 300);
+
+  // 1. Oprim pâlpâirea pe butonul galben ⭐ (fără cuvântul „Favorite”) și pe contorul 1/6 din Seiful Verde
+  const _prevHardCountPatch = window.updateHardCount;
+  window.updateHardCount = function() {
+    if (typeof _prevHardCountPatch === 'function') _prevHardCountPatch();
+    const bF = document.getElementById('btnFavOnly');
+    if (bF) bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
+  };
+
+  setInterval(() => {
+    const bF = document.getElementById('btnFavOnly');
+    if (bF && /Favorite/i.test(bF.textContent || '')) {
+      bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
+    }
+    const ms = document.getElementById('modeSelect');
+    const gBtn = document.getElementById('btnGreenVaultClean');
+    const cnt = document.getElementById('cardCounter');
+    if (ms && ms.value === 'greenVault' && gBtn && cnt) {
+      const m = (gBtn.textContent || '').match(/\((\d+\/\d+)\)/);
+      if (m && cnt.textContent !== m[1]) cnt.textContent = m[1];
+    }
+  }, 80);
+
+  // 2. Reparăm steluța individuală (☆ -> ⭐) și butonul „⭐ Selectează toate ca Favorite” în 🎯, 🔥 ≥2x și 📊 Top 🎯
+  document.addEventListener('click', (e) => {
+    const starBtn = e.target && e.target.closest ? e.target.closest('.search-item-actions button') : null;
+    if (starBtn && activeCustom) {
+      const txt = (starBtn.textContent || '').trim();
+      if (txt === '⭐' || txt === '☆') {
+        setTimeout(() => {
+          renderStrict64();
+          enforceStrict64();
+        }, 30);
+        return;
+      }
+    }
+
+    const bulkBtn = e.target && e.target.closest ? e.target.closest('#btnBulkFavAction') : null;
+    if (!bulkBtn || !activeCustom) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
+    let targetList = [];
+    if (activeCustom === 'h1') targetList = cards.filter(c => (c.wrongCount || 0) === 1);
+    else if (activeCustom === 'h2') targetList = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
+    else if (activeCustom === 'top') targetList = cards.filter(c => (c.wrongCount || 0) > 0);
+    if (q) targetList = targetList.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q));
+    if (!targetList.length) return;
+
+    const allFav = targetList.every(c => Boolean(c.fav));
+    const nextState = !allFav;
+    if (!confirm(nextState
+      ? `Adaugi toate cele ${targetList.length} cuvinte din această listă la ⭐ Favorite?`
+      : `Scoți toate cele ${targetList.length} cuvinte din această listă de la ⭐ Favorite?`)) return;
+
+    targetList.forEach(c => { c.fav = nextState; });
+    if (typeof saveDatabase === 'function') saveDatabase();
+    if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    if (typeof saveCurrentListProgress === 'function') saveCurrentListProgress();
+    renderStrict64();
+    enforceStrict64();
+  }, true);
+
+
+   
 })();
 
 
