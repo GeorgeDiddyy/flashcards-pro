@@ -7750,19 +7750,32 @@ async function processBulkText() {
 
   setInterval(enforceStrict64, 150);
 })();
-
-  // 1. Elimină definitiv bulina verde de pe ambele nuanțe de verde (deschis și închis)
+  // 1. Elimină bulina verde + șterge definitiv dublura de butoane de sub #injectedHardTabs
   const noGreenDotCss = document.createElement('style');
   noGreenDotCss.textContent = `
-  #injectedHardTabs,
     .aw-green-dot, .green-known-dot, [data-green-dot],
     .search-item span[style*="border-radius: 50%"][style*="background"],
     .search-item span[style*="border-radius:50%"][style*="background"] {
       display: none !important;
     }
+    #injectedHardTabs { position: relative !important; z-index: 10 !important; background: #ffffff !important; }
   `;
   document.head.appendChild(noGreenDotCss);
 
+  const removeDuplicateHardRow64 = () => {
+    const modal = document.getElementById('allWordsModal');
+    const cleanRow = document.getElementById('injectedHardTabs');
+    if (!modal || !cleanRow) return;
+    Array.from(modal.querySelectorAll('div')).forEach(div => {
+      if (div !== cleanRow && !cleanRow.contains(div) && !div.contains(cleanRow)) {
+        const txt = div.textContent || '';
+        if ((txt.includes('🎯') || txt.includes('≥2x')) && div.querySelectorAll('button').length >= 2 && div.querySelectorAll('button').length <= 4) {
+          div.remove();
+        }
+      }
+    });
+  };
+  setInterval(removeDuplicateHardRow64, 250);
   // 2. Transformă butonul „🔀 Amestecă” într-un comutator ON / OFF real
   let isShuffled64 = false;
   const setupShuffleToggle64 = () => {
