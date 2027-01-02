@@ -8011,25 +8011,59 @@ async function processBulkText() {
     inputEl.value = '';
   };
 
-  // ==================== 65. FIX REAL: PORNIRE DIRECT PE POZIȚIA SALVATĂ (FĂRĂ #1) + 0ms LAG LA ORICE BUTON ====================
-  (function zeroLagAndInstantBootRestoreV65() {
-    const TRUE_ID_KEY = 'fc_true_forward_id_v52';
-    const TRUE_IDX_KEY = 'fc_true_forward_idx_v52';
-    const KNOWN_KEY = 'fc_known_streak_map_v1';
+  // ==================== 65. FIX REAL: RESTAURARE .JSON 100% + ZERO LAG (OPRIRE CPU BURN) ====================
+  (function zeroLagAndSafeJsonRestoreV65() {
+    let _isRestoringJson = false;
 
-    // 1. Restaurare SINCRONĂ imediată (înainte de afișarea ecranului) -> dispare complet #1 / interfața veche la pornire
+    // 1. Protejăm restaurarea .json: oprim orice scriere automată în localStorage în timpul reload-ului
+    const _origImport65 = window.importFullProgressBackup;
+    window.importFullProgressBackup = function(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(String((ev.target && ev.target.result) || '{}'));
+          _isRestoringJson = true;
+          localStorage.clear();
+          if (data && data.storage && typeof data.storage === 'object') {
+            Object.keys(data.storage).forEach(k => {
+              if (data.storage[k] !== null && data.storage[k] !== undefined) {
+                localStorage.setItem(k, String(data.storage[k]));
+              }
+            });
+          } else if (Array.isArray(data)) {
+            localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data));
+          } else if (data && Array.isArray(data.cards)) {
+            localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data.cards));
+          } else {
+            _isRestoringJson = false;
+            alert('Fișier .json invalid.');
+            return;
+          }
+          alert('✅ Progresul a fost restaurat! Se reîncarcă...');
+          window.location.href = window.location.href.split('#')[0];
+        } catch (err) {
+          _isRestoringJson = false;
+          alert('Eroare la citirea fișierului .json: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      inputEl.value = '';
+    };
+
+    // 2. Restaurare imediată a poziției salvate la deschidere (fără să arate #1)
     try {
       if (Array.isArray(cards) && cards.length > 0) {
         let km = {};
         let fs = new Set();
-        try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
+        try { km = JSON.parse(localStorage.getItem('fc_known_streak_map_v1') || '{}') || {}; } catch (e) {}
         try { fs = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
-
         const nonGreen = cards.filter(c => !((c.wrongCount || 0) === 0 && (fs.has(c.id) || (km[c.id] || 0) >= 3)));
         const ms = document.getElementById('modeSelect');
         if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && nonGreen.length > 0) {
-          const savedId = Number(localStorage.getItem(TRUE_ID_KEY) || 0);
-          const savedIdx = Number(localStorage.getItem(TRUE_IDX_KEY) || 0);
+          const savedId = Number(localStorage.getItem('fc_true_forward_id_v52') || 0);
+          const savedIdx = Number(localStorage.getItem('fc_true_forward_idx_v52') || 0);
           let targetIdx = savedId ? nonGreen.findIndex(c => c.id === savedId) : -1;
           if (targetIdx < 0 && savedIdx > 0 && savedIdx < nonGreen.length) targetIdx = savedIdx;
           if (targetIdx > 0) {
@@ -8045,12 +8079,12 @@ async function processBulkText() {
       }
     } catch (e) {}
 
-    // 2. Elimină lag-ul de 5 secunde la întoarcerea cardului, „Văzut”, „Următorul”, ✓ și ✕:
-    // Scrierea masivă (10.300 cuvinte) se face asincron în fundal, nu în timpul apăsării butonului!
+    // 3. Eliminăm lag-ul: salvarea bazei de 10.300 cuvinte se face o dată la 3 secunde (niciodată în timpul restaurării)
     let _saveDbTimer65 = null;
     let _lastDbCount65 = Array.isArray(cards) ? cards.length : 0;
     const _rawSaveDb65 = window.saveDatabase;
     window.saveDatabase = function(forceNow) {
+      if (_isRestoringJson) return;
       const curCount = Array.isArray(cards) ? cards.length : 0;
       if (forceNow === true || Math.abs(curCount - _lastDbCount65) > 1) {
         clearTimeout(_saveDbTimer65);
@@ -8060,30 +8094,20 @@ async function processBulkText() {
       }
       clearTimeout(_saveDbTimer65);
       _saveDbTimer65 = setTimeout(() => {
+        if (_isRestoringJson) return;
         _lastDbCount65 = Array.isArray(cards) ? cards.length : 0;
         if (typeof _rawSaveDb65 === 'function') _rawSaveDb65();
-      }, 1200);
+      }, 3000);
     };
 
-    let _saveProgTimer65 = null;
-    const _rawSaveProg65 = window.saveCurrentListProgress;
-    window.saveCurrentListProgress = function() {
-      clearTimeout(_saveProgTimer65);
-      _saveProgTimer65 = setTimeout(() => {
-        if (typeof _rawSaveProg65 === 'function') _rawSaveProg65();
-      }, 500);
-    };
-
-    // Salvare imediată la ieșirea din aplicație sau la trecerea în fundal
-    const flushNow65 = () => {
-      clearTimeout(_saveDbTimer65);
-      clearTimeout(_saveProgTimer65);
-      if (typeof _rawSaveDb65 === 'function') _rawSaveDb65();
-      if (typeof _rawSaveProg65 === 'function') _rawSaveProg65();
-    };
-    window.addEventListener('pagehide', flushNow65);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow65(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && !_isRestoringJson) {
+        clearTimeout(_saveDbTimer65);
+        if (typeof _rawSaveDb65 === 'function') _rawSaveDb65();
+      }
+    });
   })();
+
 
 
 })();
