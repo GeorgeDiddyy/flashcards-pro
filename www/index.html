@@ -8011,6 +8011,79 @@ async function processBulkText() {
     inputEl.value = '';
   };
 
+  // ==================== 65. FIX REAL: PORNIRE DIRECT PE POZIȚIA SALVATĂ (FĂRĂ #1) + 0ms LAG LA ORICE BUTON ====================
+  (function zeroLagAndInstantBootRestoreV65() {
+    const TRUE_ID_KEY = 'fc_true_forward_id_v52';
+    const TRUE_IDX_KEY = 'fc_true_forward_idx_v52';
+    const KNOWN_KEY = 'fc_known_streak_map_v1';
+
+    // 1. Restaurare SINCRONĂ imediată (înainte de afișarea ecranului) -> dispare complet #1 / interfața veche la pornire
+    try {
+      if (Array.isArray(cards) && cards.length > 0) {
+        let km = {};
+        let fs = new Set();
+        try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
+        try { fs = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
+
+        const nonGreen = cards.filter(c => !((c.wrongCount || 0) === 0 && (fs.has(c.id) || (km[c.id] || 0) >= 3)));
+        const ms = document.getElementById('modeSelect');
+        if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && nonGreen.length > 0) {
+          const savedId = Number(localStorage.getItem(TRUE_ID_KEY) || 0);
+          const savedIdx = Number(localStorage.getItem(TRUE_IDX_KEY) || 0);
+          let targetIdx = savedId ? nonGreen.findIndex(c => c.id === savedId) : -1;
+          if (targetIdx < 0 && savedIdx > 0 && savedIdx < nonGreen.length) targetIdx = savedIdx;
+          if (targetIdx > 0) {
+            const reordered = nonGreen.slice(targetIdx).concat(nonGreen.slice(0, targetIdx));
+            queue.splice(0, queue.length, ...reordered);
+            if (typeof renderCurrentCard === 'function') renderCurrentCard();
+          }
+        }
+      }
+      if (document.body) {
+        document.body.classList.remove('fc-booting');
+        document.body.classList.add('fc-ready');
+      }
+    } catch (e) {}
+
+    // 2. Elimină lag-ul de 5 secunde la întoarcerea cardului, „Văzut”, „Următorul”, ✓ și ✕:
+    // Scrierea masivă (10.300 cuvinte) se face asincron în fundal, nu în timpul apăsării butonului!
+    let _saveDbTimer65 = null;
+    let _lastDbCount65 = Array.isArray(cards) ? cards.length : 0;
+    const _rawSaveDb65 = window.saveDatabase;
+    window.saveDatabase = function(forceNow) {
+      const curCount = Array.isArray(cards) ? cards.length : 0;
+      if (forceNow === true || Math.abs(curCount - _lastDbCount65) > 1) {
+        clearTimeout(_saveDbTimer65);
+        _lastDbCount65 = curCount;
+        if (typeof _rawSaveDb65 === 'function') _rawSaveDb65();
+        return;
+      }
+      clearTimeout(_saveDbTimer65);
+      _saveDbTimer65 = setTimeout(() => {
+        _lastDbCount65 = Array.isArray(cards) ? cards.length : 0;
+        if (typeof _rawSaveDb65 === 'function') _rawSaveDb65();
+      }, 1200);
+    };
+
+    let _saveProgTimer65 = null;
+    const _rawSaveProg65 = window.saveCurrentListProgress;
+    window.saveCurrentListProgress = function() {
+      clearTimeout(_saveProgTimer65);
+      _saveProgTimer65 = setTimeout(() => {
+        if (typeof _rawSaveProg65 === 'function') _rawSaveProg65();
+      }, 500);
+    };
+
+    // Salvare imediată la ieșirea din aplicație sau la trecerea în fundal
+    const flushNow65 = () => {
+      clearTimeout(_saveDbTimer65);
+      clearTimeout(_saveProgTimer65);
+      if (typeof _rawSaveDb65 === 'function') _rawSaveDb65();
+      if (typeof _rawSaveProg65 === 'function') _rawSaveProg65();
+    };
+    window.addEventListener('pagehide', flushNow65);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow65(); });
+  })();
 
 
 })();
