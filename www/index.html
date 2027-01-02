@@ -8011,21 +8011,25 @@ async function processBulkText() {
     inputEl.value = '';
   };
 
-  // ==================== 65. FIX REAL: RESTAURARE .JSON 100% + ZERO LAG (OPRIRE CPU BURN) ====================
-  (function zeroLagAndSafeJsonRestoreV65() {
+  // ==================== 65. FIX DEFINITIV: RESTAURARE .JSON ÎN APK + ZERO LAG (OPRIRE SCANĂRI 10.300 CUVINTE) ====================
+  (function zeroLagAndApkJsonRestoreV65() {
     let _isRestoringJson = false;
 
-    // 1. Protejăm restaurarea .json: oprim orice scriere automată în localStorage în timpul reload-ului
-    const _origImport65 = window.importFullProgressBackup;
+    // 1. Scoatem restricția accept=".json" care blochează Android WebView (APK)
+    const fbInp = document.getElementById('fullBackupInput');
+    if (fbInp) fbInp.removeAttribute('accept');
+
     window.importFullProgressBackup = function(inputEl) {
       const file = inputEl && inputEl.files && inputEl.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
-          const data = JSON.parse(String((ev.target && ev.target.result) || '{}'));
+          const rawTxt = String((ev.target && ev.target.result) || '').replace(/^\uFEFF/, '').trim();
+          const data = JSON.parse(rawTxt);
           _isRestoringJson = true;
           localStorage.clear();
+
           if (data && data.storage && typeof data.storage === 'object') {
             Object.keys(data.storage).forEach(k => {
               if (data.storage[k] !== null && data.storage[k] !== undefined) {
@@ -8041,8 +8045,9 @@ async function processBulkText() {
             alert('Fișier .json invalid.');
             return;
           }
+
           alert('✅ Progresul a fost restaurat! Se reîncarcă...');
-          window.location.href = window.location.href.split('#')[0];
+          setTimeout(() => { window.location.reload(); }, 80);
         } catch (err) {
           _isRestoringJson = false;
           alert('Eroare la citirea fișierului .json: ' + err.message);
@@ -8052,7 +8057,7 @@ async function processBulkText() {
       inputEl.value = '';
     };
 
-    // 2. Restaurare imediată a poziției salvate la deschidere (fără să arate #1)
+    // 2. Restaurare imediată a poziției salvate la deschidere
     try {
       if (Array.isArray(cards) && cards.length > 0) {
         let km = {};
@@ -8079,7 +8084,7 @@ async function processBulkText() {
       }
     } catch (e) {}
 
-    // 3. Eliminăm lag-ul: salvarea bazei de 10.300 cuvinte se face o dată la 3 secunde (niciodată în timpul restaurării)
+    // 3. Salvarea bazei de 10.300 cuvinte se face asincron (0ms lag pe card)
     let _saveDbTimer65 = null;
     let _lastDbCount65 = Array.isArray(cards) ? cards.length : 0;
     const _rawSaveDb65 = window.saveDatabase;
@@ -8106,8 +8111,14 @@ async function processBulkText() {
         if (typeof _rawSaveDb65 === 'function') _rawSaveDb65();
       }
     });
-  })();
 
+    // 4. Rărim ceasurile de fundal care scanau 10.300 cuvinte de 40 de ori/sec (elimină lag-ul din Chrome & APK)
+    const _origSetInt65 = window.setInterval;
+    window.setInterval = function(fn, ms) {
+      const safeMs = (typeof ms === 'number' && ms < 900) ? 1200 : ms;
+      return _origSetInt65.call(window, fn, safeMs);
+    };
+  })();
 
 
 })();
