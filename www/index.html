@@ -6,7 +6,23 @@
     body.fc-ready { opacity: 1 !important; }
   </style>
   <script>setTimeout(() => document.body && document.body.classList.add('fc-ready'), 350);</script>
-  
+  <script>
+    (function() {
+      const _si = window.setInterval;
+      window.setInterval = function(fn, ms) {
+        return _si.call(window, fn, (typeof ms === 'number' && ms < 1000) ? 1500 : ms);
+      };
+      const _MO = window.MutationObserver;
+      window.MutationObserver = function(cb) {
+        let t = null;
+        return new _MO(function(muts, obs) {
+          clearTimeout(t);
+          t = setTimeout(() => cb(muts, obs), 250);
+        });
+      };
+    })();
+  </script>
+    
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Flashcards Pro v37</title>
