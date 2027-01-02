@@ -7395,133 +7395,295 @@ async function processBulkText() {
 
   setInterval(enforceMonotonicCounter, 80);
 })();
+ // ==================== 54. TOATE CELE 10 FUNCTII (0ms LAG - FARA CEASURI DE FUNDAL) ====================
+(function cleanMasterSuiteV54() {
+  const STREAK_KEY = 'fc_known_streak_map_v1';
+  const FROM_FAV_KEY = 'fc_from_fav_cycle_v1';
+  const POS_ID_KEY = 'fc_true_forward_id_v52';
+  const POS_IDX_KEY = 'fc_true_forward_idx_v52';
 
+  let _streakMap = {};
+  let _fromFavMap = {};
+  try { _streakMap = JSON.parse(localStorage.getItem(STREAK_KEY) || '{}') || {}; } catch (e) {}
+  try { _fromFavMap = JSON.parse(localStorage.getItem(FROM_FAV_KEY) || '{}') || {}; } catch (e) {}
 
-// ==================== 54. FIX COMPLET: RESTAURARE .JSON + ZERO LAG + PORNIRE DIRECT PE POZIȚIE ====================
-(function cleanFixV54() {
-  // 1. Elimină flash-ul albastru la atingere pe Android
-  if (!document.getElementById('noTapHighlight54')) {
+  const saveMaps = () => {
+    try {
+      localStorage.setItem(STREAK_KEY, JSON.stringify(_streakMap));
+      localStorage.setItem(FROM_FAV_KEY, JSON.stringify(_fromFavMap));
+    } catch (e) {}
+  };
+
+  const isGreenVaultCard = (c) => c && (c.wrongCount || 0) === 0 && (_streakMap[c.id] || 0) >= 3;
+
+  // 1. Elimină flash-ul albastru la atingere, bulina verde de sus și butonul maro >=5x din modal
+  if (!document.getElementById('cleanMasterCss54')) {
     const st = document.createElement('style');
-    st.id = 'noTapHighlight54';
-    st.textContent = '* { -webkit-tap-highlight-color: transparent !important; outline: none !important; }';
+    st.id = 'cleanMasterCss54';
+    st.textContent = `
+      * { -webkit-tap-highlight-color: transparent !important; outline: none !important; }
+      #knownPillTop, #knownCounterPill, .known-pill-top { display: none !important; }
+      #btnModalVault5x, #btnVault5xModal, [data-filter="vault5"] { display: none !important; }
+    `;
     document.head.appendChild(st);
   }
 
-  // 2. Restaurare & Export .JSON 100% funcționale în APK și Chrome
-  const fbInp = document.getElementById('fullBackupInput');
-  if (fbInp) fbInp.removeAttribute('accept');
+  document.querySelectorAll('.top-bar span, .top-bar div, .stats-row span, .stats-row div').forEach(el => {
+    if (/Știute\s*:/i.test(el.textContent || '') && el.children.length === 0) {
+      el.style.display = 'none';
+    }
+  });
 
-  let _isRestoringJson54 = false;
-
-  window.exportFullProgressBackup = function() {
-    try {
-      const dump = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k) dump[k] = localStorage.getItem(k);
+  // 2. Înlocuire definitivă Seif (💎) cu Cuvinte Știute Verzi (☑️) în dropdown și pe butonul principal
+  const modeSel = document.getElementById('modeSelect');
+  if (modeSel) {
+    Array.from(modeSel.options).forEach(opt => {
+      if (/seif|≥\s*5/i.test(opt.textContent || '') || opt.value === 'vault') {
+        opt.value = 'green_vault';
+        opt.textContent = '☑️ Cuvinte Știute (Verzi)';
       }
-      const payload = JSON.stringify({
-        app: 'FlashcardsPro',
-        exportedAt: new Date().toISOString(),
-        dbKey: typeof DB_KEY === 'string' ? DB_KEY : 'flashcards_pro_db_v28',
-        storage: dump
-      });
-      const now = new Date();
-      const fname = `flashcards_pro_backup_${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}.json`;
-      saveTextFileUniversal(fname, payload, `${Array.isArray(cards) ? cards.length : 0} cuvinte`);
-    } catch (e) {
-      alert('Eroare la exportul .json: ' + e.message);
+    });
+  }
+
+  const vaultMainBtn = document.getElementById('btnVaultMode') || Array.from(document.querySelectorAll('button')).find(b => /💎/.test(b.textContent || '') && !b.closest('.modal-card'));
+  let greenVaultActive = false;
+
+  const updateAllCounters54 = () => {
+    const err1 = cards.filter(c => (c.wrongCount || 0) === 1).length;
+    const err24 = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length;
+    const favCnt = cards.filter(c => Boolean(c.fav)).length;
+    const greenCnt = cards.filter(isGreenVaultCard).length;
+
+    const b1 = document.getElementById('btnHard1') || Array.from(document.querySelectorAll('button')).find(b => /🎯\s*\(/.test(b.textContent || '') && !b.closest('.modal-card'));
+    const b2 = document.getElementById('btnHard2') || Array.from(document.querySelectorAll('button')).find(b => /🔥\s*≥2x/.test(b.textContent || '') && !b.closest('.modal-card'));
+    const bFav = document.getElementById('btnFavMode') || Array.from(document.querySelectorAll('button')).find(b => /⭐\s*\(/.test(b.textContent || '') && !b.closest('.modal-card'));
+
+    const cur = queue[0];
+    const p1 = (b1 && hardMinErrors === 1 && cur) ? `${queue.indexOf(cur) + 1}/${err1}` : `${err1 > 0 ? 1 : 0}/${err1}`;
+    const p2 = (b2 && hardMinErrors === 2 && cur) ? `${queue.indexOf(cur) + 1}/${err24}` : `${err24 > 0 ? 1 : 0}/${err24}`;
+    const pf = (bFav && favOnlyMode && cur) ? `${queue.indexOf(cur) + 1}/${favCnt}` : `${favCnt > 0 ? 1 : 0}/${favCnt}`;
+    const pg = (greenVaultActive && cur) ? `${queue.indexOf(cur) + 1}/${greenCnt}` : `${greenCnt > 0 ? 1 : 0}/${greenCnt}`;
+
+    if (b1) b1.textContent = `🎯 (${p1})`;
+    if (b2) b2.textContent = `🔥 ≥2x (${p2})`;
+    if (bFav) bFav.textContent = `⭐ (${pf})`;
+    if (vaultMainBtn) {
+      vaultMainBtn.style.background = greenVaultActive ? '#15803d' : '#16a34a';
+      vaultMainBtn.style.color = '#fff';
+      vaultMainBtn.style.borderColor = '#15803d';
+      vaultMainBtn.textContent = `☑️ (${pg})`;
     }
   };
-
-  window.importFullProgressBackup = function(inputEl) {
-    const file = inputEl && inputEl.files && inputEl.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const rawTxt = String((ev.target && ev.target.result) || '').replace(/^\uFEFF/, '').trim();
-        const data = JSON.parse(rawTxt);
-        const activeDbKey = (typeof DB_KEY === 'string' && DB_KEY) ? DB_KEY : 'flashcards_pro_db_v28';
-
-        let foundCards = null;
-        const findCardsArray = (obj, depth = 0) => {
-          if (!obj || depth > 4) return;
-          if (Array.isArray(obj) && obj.length > 0 && obj[0] && (obj[0].en !== undefined || obj[0].ro !== undefined)) {
-            if (!foundCards || obj.length > foundCards.length) foundCards = obj;
-            return;
-          }
-          if (typeof obj === 'string' && obj.startsWith('[')) {
-            try { findCardsArray(JSON.parse(obj), depth + 1); } catch (e) {}
-            return;
-          }
-          if (typeof obj === 'object') {
-            Object.values(obj).forEach(v => findCardsArray(v, depth + 1));
-          }
-        };
-        findCardsArray(data);
-
-        _isRestoringJson54 = true;
-        localStorage.clear();
-
-        if (data && data.storage && typeof data.storage === 'object') {
-          Object.keys(data.storage).forEach(k => {
-            if (data.storage[k] !== null && data.storage[k] !== undefined) {
-              localStorage.setItem(k, String(data.storage[k]));
-            }
-          });
-        } else if (data && typeof data === 'object' && !Array.isArray(data)) {
-          Object.keys(data).forEach(k => {
-            const v = data[k];
-            if (v !== null && v !== undefined && k !== 'app' && k !== 'exportedAt' && k !== 'dbKey') {
-              localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-            }
-          });
+  // 3. Butonul „🔀 Amestecă” cu stare ON / OFF (revine la ordinea normală pe OFF)
+  let shuffleOn54 = false;
+  const shuffleBtn = document.getElementById('btnShuffle') || Array.from(document.querySelectorAll('button')).find(b => /amestecă/i.test(b.textContent || ''));
+  if (shuffleBtn) {
+    shuffleBtn.textContent = '🔀 Amestecă OFF';
+    shuffleBtn.onclick = function() {
+      shuffleOn54 = !shuffleOn54;
+      if (shuffleOn54) {
+        shuffleBtn.textContent = '🔀 Amestecă ON';
+        shuffleBtn.style.background = '#f59e0b';
+        shuffleBtn.style.color = '#fff';
+        for (let i = queue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [queue[i], queue[j]] = [queue[j], queue[i]];
         }
-
-        if (foundCards && foundCards.length > 0) {
-          localStorage.setItem(activeDbKey, JSON.stringify(foundCards));
-          alert(`✅ Restaurat complet: ${foundCards.length} cuvinte + tot progresul! Se reîncarcă...`);
-          setTimeout(() => window.location.reload(), 80);
-        } else {
-          _isRestoringJson54 = false;
-          alert('❌ Nu am găsit o listă validă de cuvinte în fișierul .json.');
-        }
-      } catch (err) {
-        _isRestoringJson54 = false;
-        alert('Eroare la citirea fișierului .json: ' + err.message);
+      } else {
+        shuffleBtn.textContent = '🔀 Amestecă OFF';
+        shuffleBtn.style.background = '';
+        shuffleBtn.style.color = '';
+        const baseList = getActivePool54();
+        queue.splice(0, queue.length, ...baseList);
       }
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
     };
-    reader.readAsText(file);
-    inputEl.value = '';
-  };
+  }
 
-  // 3. Pornire directă pe poziția salvată (fără să arate #1 sau interfața veche la deschidere)
-  try {
-    const ms = document.getElementById('modeSelect');
-    if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && Array.isArray(cards) && cards.length > 0) {
-      const savedId = Number(localStorage.getItem('fc_true_forward_id_v52') || 0);
-      const savedIdx = Number(localStorage.getItem('fc_true_forward_idx_v52') || 0);
-      let targetIdx = savedId ? cards.findIndex(c => c.id === savedId) : -1;
-      if (targetIdx < 0 && savedIdx > 0 && savedIdx < cards.length) targetIdx = savedIdx;
-      if (targetIdx > 0) {
-        const reordered = cards.slice(targetIdx).concat(cards.slice(0, targetIdx));
-        queue.splice(0, queue.length, ...reordered);
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+  // 4. Separare strictă a listelor (1x, 2-4x, Fav 5+, Cuvinte Verzi) & excludere Cuvinte Verzi din lista principală
+  function getActivePool54() {
+    if (greenVaultActive || (modeSel && modeSel.value === 'green_vault')) {
+      return cards.filter(isGreenVaultCard);
+    }
+    if (favOnlyMode) return cards.filter(c => Boolean(c.fav));
+    if (hardMinErrors === 1) return cards.filter(c => (c.wrongCount || 0) === 1);
+    if (hardMinErrors === 2) return cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
+    return cards.filter(c => !isGreenVaultCard(c));
+  }
+
+  window.getFilteredPool = getActivePool54;
+
+  // Click pe butonul verde ☑️ (Cuvinte Știute Verzi)
+  if (vaultMainBtn) {
+    vaultMainBtn.onclick = function() {
+      greenVaultActive = !greenVaultActive;
+      if (greenVaultActive) {
+        favOnlyMode = false;
+        hardMinErrors = 0;
+        if (modeSel) modeSel.value = 'green_vault';
+        const gList = cards.filter(isGreenVaultCard);
+        if (!gList.length) {
+          greenVaultActive = false;
+          if (modeSel) modeSel.value = 'all';
+          alert('Nu ai încă niciun cuvânt confirmat de 3 ori (✅ 3) în Cuvinte Știute (Verzi).');
+          return;
+        }
+        queue.splice(0, queue.length, ...gList);
+      } else {
+        if (modeSel) modeSel.value = 'all';
+        restoreMainPosition54();
+      }
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    };
+  }
+
+  if (modeSel) {
+    modeSel.addEventListener('change', () => {
+      greenVaultActive = (modeSel.value === 'green_vault');
+      if (greenVaultActive) {
+        favOnlyMode = false;
+        hardMinErrors = 0;
+        queue.splice(0, queue.length, ...cards.filter(isGreenVaultCard));
+      } else if (modeSel.value === 'all') {
+        restoreMainPosition54();
+      }
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    });
+  }
+
+  // 5. Logica exactă de greșeli (1 -> 2..4 -> 5 Fav), ciclu de revenire din Fav cu NEGRU la ✅ 1, ✅ 2, ✅ 3 și auto-avansare
+  window.markCard = function(isCorrect) {
+    const c = queue[0];
+    if (!c) return;
+
+    if (!isCorrect) {
+      delete _streakMap[c.id];
+      c.wrongCount = (c.wrongCount || 0) + 1;
+      c.wrong = (c.wrong || 0) + 1;
+      if (c.wrongCount >= 5) {
+        c.fav = true;
+        _fromFavMap[c.id] = 1;
+      }
+    } else {
+      c.right = (c.right || 0) + 1;
+      if ((c.wrongCount || 0) > 0) {
+        c.wrongCount = Math.max(0, (c.wrongCount || 0) - 1);
+        if (c.wrongCount === 0) {
+          c.fav = false;
+          _streakMap[c.id] = 1;
+        }
+      } else {
+        const prevS = _streakMap[c.id] || 0;
+        _streakMap[c.id] = Math.min(3, prevS + 1);
+        if (_streakMap[c.id] >= 3) {
+          delete _fromFavMap[c.id];
+        }
       }
     }
-    if (document.body) {
-      document.body.classList.remove('fc-booting');
-      document.body.classList.add('fc-ready');
-    }
-  } catch (e) {}
 
-  // 4. Zero lag la apăsări: salvare asincronă în fundal + cache în RAM pe listele filtrate
+    saveMaps();
+    saveDatabase();
+
+    const curModeNormal = !greenVaultActive && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && (!modeSel || modeSel.value === 'all');
+    if (curModeNormal && queue[1]) {
+      localStorage.setItem(POS_ID_KEY, String(queue[1].id));
+    }
+
+    queue.shift();
+    if (!isCorrect) {
+      queue.splice(Math.min(4, queue.length), 0, c);
+    } else if (greenVaultActive && queue.length === 0) {
+      greenVaultActive = false;
+      if (modeSel) modeSel.value = 'all';
+      restoreMainPosition54();
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      return;
+    } else if (queue.length === 0) {
+      queue.splice(0, 0, ...getActivePool54());
+    }
+
+    if (typeof sessionOk !== 'undefined' && typeof sessionErr !== 'undefined') {
+      if (isCorrect) sessionOk++; else sessionErr++;
+      const tot = sessionOk + sessionErr;
+      const pct = tot > 0 ? Math.round((sessionOk / tot) * 100) : 0;
+      const sOk = document.getElementById('sessionOk');
+      const sErr = document.getElementById('sessionErr');
+      const sTot = document.getElementById('sessionTotal');
+      const sPct = document.getElementById('sessionPct');
+      if (sOk) sOk.textContent = sessionOk;
+      if (sErr) sErr.textContent = sessionErr;
+      if (sTot) sTot.textContent = tot;
+      if (sPct) sPct.textContent = pct;
+    }
+
+    if (typeof renderCurrentCard === 'function') renderCurrentCard();
+  };
+  // 6. Culori pe card (1x roșu, 2-4x albastru/mov, Fav galben, revenit din Fav -> NEGRU la ✅1/✅2/✅3, știut din prima -> 2 nuanțe de verde)
+  const _origRender54 = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _origRender54 === 'function') _origRender54();
+    const c = queue[0];
+    const wordEl = document.getElementById('mainWord');
+    if (c && wordEl) {
+      const wc = c.wrongCount || 0;
+      const st = _streakMap[c.id] || 0;
+      const fromFav = Boolean(_fromFavMap[c.id]);
+
+      if (wc >= 5 || c.fav) {
+        wordEl.style.color = '#d97706';
+      } else if (wc >= 2) {
+        wordEl.style.color = '#4f46e5';
+      } else if (wc === 1) {
+        wordEl.style.color = '#dc2626';
+      } else if (st >= 3) {
+        wordEl.style.color = '#15803d';
+      } else if (st > 0 && fromFav) {
+        wordEl.style.color = '#0f172a';
+      } else if (st > 0) {
+        wordEl.style.color = '#22c55e';
+      } else {
+        wordEl.style.color = '#0f172a';
+      }
+    }
+    updateAllCounters54();
+  };
+
+  // 7. Restaurare imediată a poziției salvate la pornire / revenire din Cuvinte Verzi
+  function restoreMainPosition54() {
+    const pool = cards.filter(c => !isGreenVaultCard(c));
+    if (!pool.length) return;
+    const savedId = Number(localStorage.getItem(POS_ID_KEY) || 0);
+    const savedIdx = Number(localStorage.getItem(POS_IDX_KEY) || 0);
+    let idx = savedId ? pool.findIndex(c => c.id === savedId) : -1;
+    if (idx < 0 && savedIdx > 0 && savedIdx < pool.length) idx = savedIdx;
+    const ordered = idx > 0 ? pool.slice(idx).concat(pool.slice(0, idx)) : pool;
+    queue.splice(0, queue.length, ...ordered);
+  }
+
+  // 8. Reparare Modal „Toată lista”: fără limită de 150, contor pe ☑️ (N), buton galben Selectează Favorite (N), click stabil pe 🎯 / 🔥
+  const _origRenderAll54 = window.renderAllWordsList;
+  window.renderAllWordsList = function() {
+    if (typeof _origRenderAll54 === 'function') _origRenderAll54();
+    const modal = document.getElementById('allWordsModal') || document.querySelector('.modal-card');
+    if (!modal) return;
+
+    const greenCnt = cards.filter(isGreenVaultCard).length;
+    const grayCheckBtn = Array.from(modal.querySelectorAll('button')).find(b => /☑️/.test(b.textContent || ''));
+    if (grayCheckBtn) grayCheckBtn.textContent = `☑️ (${greenCnt})`;
+
+    const box = document.getElementById('allWordsContainer');
+    const visibleCount = box ? box.children.length : cards.length;
+    const yellowBulkBtn = Array.from(modal.querySelectorAll('button')).find(b => /selectează toate ca favorite|deselectează toate/i.test(b.textContent || ''));
+    if (yellowBulkBtn) {
+      yellowBulkBtn.textContent = `⭐ Selectează toate ca Favorite (${visibleCount})`;
+    }
+  };
+
+  // 9. Salvare asincronă în fundal (0ms lag la apăsări)
   let _dbTimer54 = null;
   let _lastLen54 = Array.isArray(cards) ? cards.length : 0;
   const _origSaveDb54 = window.saveDatabase;
   window.saveDatabase = function(forceNow) {
-    if (_isRestoringJson54) return;
     const curLen = Array.isArray(cards) ? cards.length : 0;
     if (forceNow === true || Math.abs(curLen - _lastLen54) > 1) {
       clearTimeout(_dbTimer54);
@@ -7531,47 +7693,27 @@ async function processBulkText() {
     }
     clearTimeout(_dbTimer54);
     _dbTimer54 = setTimeout(() => {
-      if (_isRestoringJson54) return;
       _lastLen54 = Array.isArray(cards) ? cards.length : 0;
       if (typeof _origSaveDb54 === 'function') _origSaveDb54();
     }, 1500);
   };
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !_isRestoringJson54) {
+    if (document.hidden) {
       clearTimeout(_dbTimer54);
       if (typeof _origSaveDb54 === 'function') _origSaveDb54();
     }
   });
 
-  // 5. Viteză instantanee în „Toată lista de cuvinte” (randează primele 150 instant, restul la căutare)
-  const _origRenderAll54 = window.renderAllWordsList;
-  window.renderAllWordsList = function() {
-    if (typeof _origRenderAll54 === 'function') _origRenderAll54();
-    const box = document.getElementById('allWordsContainer');
-    if (box && box.children.length > 180) {
-      const total = box.children.length;
-      const kept = Array.from(box.children).slice(0, 150);
-      box.innerHTML = '';
-      kept.forEach(el => box.appendChild(el));
-      const info = document.createElement('div');
-      info.style.cssText = 'padding:10px;text-align:center;color:#475569;font-size:12px;font-weight:700;';
-      info.textContent = `Afișate primele 150 din ${total} cuvinte (folosește căutarea de sus pentru orice cuvânt).`;
-      box.appendChild(info);
-    }
-  };
+  // 10. Sincronizare instantanee la pornire din Recente (contoare + poziție)
+  restoreMainPosition54();
+  if (typeof renderCurrentCard === 'function') renderCurrentCard();
+  if (document.body) {
+    document.body.classList.remove('fc-booting');
+    document.body.classList.add('fc-ready');
+  }
 })();
-
-
-      
-
-  
-  
-  
-
-    
-
-  
+ 
 </script>
   
 <script src="addon.js"></script></body>
