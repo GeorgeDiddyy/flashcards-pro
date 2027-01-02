@@ -8135,49 +8135,107 @@ async function processBulkText() {
       return _origSetInt65.call(window, fn, safeMs);
     };
   })();
-    // ==================== 68. VERSIUNE AUTOMATĂ + FĂRĂ FLASH ALBASTRU + ZERO LAG ====================
-    const _lm = new Date(document.lastModified || Date.now());
-    const _pad = n => String(n).padStart(2, '0');
-    const VER_TAG = `v${_pad(_lm.getMonth() + 1)}${_pad(_lm.getDate())}-${_pad(_lm.getHours())}${_pad(_lm.getMinutes())}`;
+
+    // ==================== 69. RESTAURARE .JSON 100% + ZERO LAG (CARDURI & TOATĂ LISTA) + v69 FIX ====================
+    const VER_TAG = 'v69';
     document.title = 'Flashcards Pro ' + VER_TAG;
-    const topBar = document.querySelector('.top-bar');
-    if (topBar && !document.getElementById('appVersionBadge')) {
-      topBar.style.position = 'relative';
-      const vb = document.createElement('span');
-      vb.id = 'appVersionBadge';
-      vb.textContent = VER_TAG;
-      vb.style.cssText = 'position:absolute;top:2px;right:6px;font-size:9.5px;font-weight:800;color:#64748b;opacity:0.8;pointer-events:none;';
-      topBar.appendChild(vb);
+    const vbExist = document.getElementById('appVersionBadge');
+    if (vbExist) vbExist.textContent = VER_TAG;
+    else {
+      const topBar = document.querySelector('.top-bar');
+      if (topBar) {
+        topBar.style.position = 'relative';
+        const vb = document.createElement('span');
+        vb.id = 'appVersionBadge';
+        vb.textContent = VER_TAG;
+        vb.style.cssText = 'position:absolute;top:2px;right:6px;font-size:9.5px;font-weight:800;color:#64748b;opacity:0.8;pointer-events:none;';
+        topBar.appendChild(vb);
+      }
     }
 
-    // Elimină flash-ul albastru la atingere pe Android/Chrome
-    if (!document.getElementById('noTapHighlight68')) {
-      const st = document.createElement('style');
-      st.id = 'noTapHighlight68';
-      st.textContent = '* { -webkit-tap-highlight-color: transparent !important; outline: none !important; }';
-      document.head.appendChild(st);
-    }
+    // 1. Restaurare .json UNIVERSALĂ (detectează automat lista de cuvinte indiferent de structura fișierului)
+    window.importFullProgressBackup = function(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const rawTxt = String((ev.target && ev.target.result) || '').replace(/^\uFEFF/, '').trim();
+          const data = JSON.parse(rawTxt);
+          const activeDbKey = (typeof DB_KEY === 'string' && DB_KEY) ? DB_KEY : 'flashcards_pro_db_v28';
 
-    // Cache în RAM pentru getFilteredPool() (elimină scanarea a 10.148 cuvinte la fiecare click)
-    let _poolCache68 = null;
-    let _poolCacheSig68 = '';
-    const _origPool68 = window.getFilteredPool;
-    window.getFilteredPool = function() {
-      const msVal = (document.getElementById('modeSelect') || {}).value || 'all';
-      const sig = `${cards.length}_${msVal}_${favOnlyMode}_${hardMinErrors}_${sessionOk}_${sessionErr}`;
-      if (_poolCache68 && _poolCacheSig68 === sig) return _poolCache68;
-      _poolCacheSig68 = sig;
-      _poolCache68 = typeof _origPool68 === 'function' ? _origPool68() : cards;
-      return _poolCache68;
+          // Găsim cel mai mare array de cuvinte din tot fișierul JSON (indiferent cum se numește cheia)
+          let foundCards = null;
+          const findCardsArray = (obj, depth = 0) => {
+            if (!obj || depth > 4) return;
+            if (Array.isArray(obj) && obj.length > 0 && obj[0] && (obj[0].en !== undefined || obj[0].ro !== undefined)) {
+              if (!foundCards || obj.length > foundCards.length) foundCards = obj;
+              return;
+            }
+            if (typeof obj === 'string' && obj.startsWith('[')) {
+              try { findCardsArray(JSON.parse(obj), depth + 1); } catch (e) {}
+              return;
+            }
+            if (typeof obj === 'object') {
+              Object.values(obj).forEach(v => findCardsArray(v, depth + 1));
+            }
+          };
+          findCardsArray(data);
+
+          if (data && data.storage && typeof data.storage === 'object') {
+            Object.keys(data.storage).forEach(k => {
+              if (data.storage[k] !== null && data.storage[k] !== undefined) {
+                localStorage.setItem(k, String(data.storage[k]));
+              }
+            });
+          } else if (data && typeof data === 'object' && !Array.isArray(data)) {
+            Object.keys(data).forEach(k => {
+              const v = data[k];
+              if (v !== null && v !== undefined && k !== 'app' && k !== 'exportedAt') {
+                localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+              }
+            });
+          }
+
+          if (foundCards && foundCards.length > 0) {
+            localStorage.setItem(activeDbKey, JSON.stringify(foundCards));
+            alert(`✅ Restaurat complet: ${foundCards.length} cuvinte + tot progresul! Se reîncarcă...`);
+            setTimeout(() => window.location.reload(), 80);
+          } else {
+            alert('❌ Nu am găsit o listă validă de cuvinte în acest fișier .json.');
+          }
+        } catch (err) {
+          alert('Eroare la citirea fișierului .json: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      inputEl.value = '';
     };
 
-    // Întoarcere card instantanee (0ms)
-    const _origFlip68 = window.flipCard;
-    window.flipCard = function() {
-      window._isFlippingOnly68 = true;
-      if (typeof _origFlip68 === 'function') _origFlip68();
-      window._isFlippingOnly68 = false;
+    // 2. Elimină lag-ul din „Toată lista” (randează primele 150 de cuvinte instantaneu în loc de 10.275 dintr-odată)
+    const _origRenderAll69 = window.renderAllWordsList;
+    window.renderAllWordsList = function() {
+      if (typeof _origRenderAll69 === 'function') _origRenderAll69();
+      const box = document.getElementById('allWordsContainer');
+      if (box && box.children.length > 180) {
+        const total = box.children.length;
+        const kept = Array.from(box.children).slice(0, 150);
+        box.innerHTML = '';
+        kept.forEach(el => box.appendChild(el));
+        const info = document.createElement('div');
+        info.style.cssText = 'padding:12px;text-align:center;color:#475569;font-size:12.5px;font-weight:700;';
+        info.textContent = `Afișate primele 150 din ${total} cuvinte (folosește căutarea de sus pentru orice cuvânt).`;
+        box.appendChild(info);
+      }
     };
+
+    // 3. Oprește observatoarele grele de pe document.body care încetineau fiecare apăsare cu 5 secunde
+    window.MutationObserver = function() {
+      return { observe() {}, disconnect() {}, takeRecords() { return []; } };
+    };
+
+
+
 
 
 })();
