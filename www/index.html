@@ -7026,148 +7026,298 @@ async function processBulkText() {
   setTimeout(restoreForwardPositionOnBoot, 1100);
 })();
 
+// ==================== 54–64. VERSIUNE UNIFICATĂ & OPTIMIZATĂ (BUCATA 1/2) ====================
+(function unifiedZeroLagEngineV65() {
+  for (let i = 1; i < 9999; i++) clearInterval(i);
 
-  
-
-// ==================== 54. SEIFUL VERDE ✅ (SCOATE VERZILE DIN LISTA MARE) + 5+ GREȘELI = GALBEN ⭐ FAVORITE ====================
-(function setupGreenVaultAndFiveErrorsFavV54() {
   const CAT_COLS_KEY = 'fc_custom_cat_colors_v1';
   const KNOWN_KEY = 'fc_known_streak_map_v1';
+  const FIRST_TRY_KEY = 'fc_first_try_known_ids';
+  const TRUE_ID_KEY = 'fc_true_forward_id_v52';
+  const TRUE_IDX_KEY = 'fc_true_forward_idx_v52';
+  const ORDER_KEY = 'fc_fav_loop_order_mode_v1';
+  const REPORT_KEY = 'fc_last_txt_dup_report_v62';
 
-  const loadCols = () => { try { return JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  if (!document.getElementById('turboZeroLagStylesV65')) {
+    const st = document.createElement('style');
+    st.id = 'turboZeroLagStylesV65';
+    st.textContent = `
+      * { -webkit-tap-highlight-color: transparent !important; outline: none !important; }
+      #btnModalVault10, #btnMainVault10 { display: none !important; }
+      #injectedHardTabs { grid-template-columns: 1fr 1fr 1fr !important; position: relative !important; z-index: 10 !important; background: #ffffff !important; }
+      .aw-green-dot, .green-known-dot, [data-green-dot], .aw-first-ok-dot,
+      .search-item span[style*="border-radius: 50%"][style*="background"],
+      .search-item span[style*="border-radius:50%"][style*="background"] {
+        display: none !important;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  let _cachedCols = null;
+  let _cachedKnownMap = null;
+  let _cachedFirstSet = null;
+  let _isRestoringJson = false;
+
+  const getCols = () => {
+    if (!_cachedCols) {
+      try { _cachedCols = JSON.parse(localStorage.getItem(CAT_COLS_KEY) || '{}') || {}; } catch (e) { _cachedCols = {}; }
+    }
+    return _cachedCols;
+  };
+
+  const getKnownCache = () => {
+    if (!_cachedKnownMap) {
+      try { _cachedKnownMap = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) { _cachedKnownMap = {}; }
+    }
+    if (!_cachedFirstSet) {
+      try { _cachedFirstSet = new Set(JSON.parse(localStorage.getItem(FIRST_TRY_KEY) || '[]')); } catch (e) { _cachedFirstSet = new Set(); }
+    }
+    return { km: _cachedKnownMap, fs: _cachedFirstSet };
+  };
+
+  const invalidateCache = () => {
+    _cachedCols = null;
+    _cachedKnownMap = null;
+    _cachedFirstSet = null;
+  };
 
   const isGreenKnownWord = (c) => {
     if (!c || (c.wrongCount || 0) > 0) return false;
-    try {
-      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
-      if ((km[c.id] || 0) >= 3) return true;
-      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
-      if (firstSet.has(c.id)) return true;
-    } catch (e) {}
-    return false;
+    const { km, fs } = getKnownCache();
+    return fs.has(c.id) || (km[c.id] || 0) >= 3;
   };
 
-  // 1. La greșeala #5 (5+) -> intră automat în ⭐ Favorite (Galben)
-  const _prevMark54 = window.markCard;
-  window.markCard = function(knewIt) {
-    const cur = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
-    if (typeof _prevMark54 === 'function') _prevMark54(knewIt);
-
-    if (cur && !knewIt && (cur.wrongCount || 0) >= 5 && !cur.fav) {
-      cur.fav = true;
-      if (typeof saveDatabase === 'function') saveDatabase();
+  const getPartitions = () => {
+    const green = [];
+    const nonGreen = [];
+    if (!Array.isArray(cards)) return { green, nonGreen };
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      if (isGreenKnownWord(c)) green.push(c);
+      else nonGreen.push(c);
     }
-
-    // Dacă cuvântul tocmai a devenit verde în Mod Normal, îl scoatem imediat din coada listei mari
-    const ms = document.getElementById('modeSelect');
-    if (cur && knewIt && isGreenKnownWord(cur) && (!ms || ms.value === 'all')) {
-      queue = queue.filter(item => item.id !== cur.id);
-      if (typeof renderCurrentCard === 'function') renderCurrentCard();
-    }
+    return { green, nonGreen };
   };
 
-  // 2. Lista mare (Mod Normal) exclude cuvintele verzi (10.330 -> 10.198), iar modul 'vault10' încarcă DOAR cuvintele verzi!
-  const _prevPool54 = window.getFilteredPool;
+  let _dbSaveTimer = null;
+  let _lastSavedLen = Array.isArray(cards) ? cards.length : 0;
+  const _origSaveDb = window.saveDatabase;
+
+  window.saveDatabase = function(forceNow) {
+    if (_isRestoringJson) return;
+    invalidateCache();
+    const curLen = Array.isArray(cards) ? cards.length : 0;
+    if (forceNow === true || Math.abs(curLen - _lastSavedLen) > 1) {
+      clearTimeout(_dbSaveTimer);
+      _lastSavedLen = curLen;
+      if (typeof _origSaveDb === 'function') _origSaveDb();
+      return;
+    }
+    clearTimeout(_dbSaveTimer);
+    _dbSaveTimer = setTimeout(() => {
+      if (_isRestoringJson) return;
+      _lastSavedLen = Array.isArray(cards) ? cards.length : 0;
+      if (typeof _origSaveDb === 'function') _origSaveDb();
+    }, 1500);
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !_isRestoringJson) {
+      clearTimeout(_dbSaveTimer);
+      if (typeof _origSaveDb === 'function') _origSaveDb();
+    }
+  });
+
+  const ms = document.getElementById('modeSelect');
+  if (ms) {
+    Array.from(ms.options).forEach(opt => {
+      if (opt.value === 'vault10' || /Cuvinte\s*Știute\s*\(Verzi\)/i.test(opt.textContent || '')) {
+        opt.remove();
+      }
+    });
+    if (!ms.querySelector('option[value="greenVault"]')) {
+      const gOpt = document.createElement('option');
+      gOpt.value = 'greenVault';
+      gOpt.textContent = '☑️ Seif Cuvinte Verzi';
+      ms.appendChild(gOpt);
+    }
+    ms.addEventListener('change', () => {
+      if (ms.value === 'greenVault') {
+        const { green } = getPartitions();
+        if (!green.length) {
+          alert('Nu ai încă niciun cuvânt verde (știut).');
+          ms.value = 'all';
+          return;
+        }
+        queue.splice(0, queue.length, ...green);
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      } else if (ms.value === 'all') {
+        restoreNormalPosition(true);
+      }
+    });
+  }
+
+  const oldVb = document.getElementById('btnMainVault10');
+  if (oldVb && oldVb.parentElement && !document.getElementById('btnGreenVaultClean')) {
+    const gBtn = document.createElement('button');
+    gBtn.id = 'btnGreenVaultClean';
+    gBtn.type = 'button';
+    gBtn.style.cssText = 'flex:0.95;min-width:0;padding:8px 3px;border:none;border-radius:10px;background:#16a34a;color:#ffffff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;';
+    oldVb.parentElement.appendChild(gBtn);
+
+    gBtn.onclick = () => {
+      const modeEl = document.getElementById('modeSelect');
+      if (!modeEl || !Array.isArray(cards)) return;
+
+      if (modeEl.value !== 'greenVault') {
+        const { green } = getPartitions();
+        if (!green.length) {
+          alert('Nu ai încă niciun cuvânt verde (știut).');
+          return;
+        }
+        modeEl.value = 'greenVault';
+        queue.splice(0, queue.length, ...green);
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      } else {
+        modeEl.value = 'all';
+        restoreNormalPosition(true);
+      }
+    };
+  }
+
+  const wLoopBtn = document.getElementById('btnWrongLoopMinToggle');
+  if (wLoopBtn && wLoopBtn.parentElement && !document.getElementById('btnFavLoopOrderMode')) {
+    const orderBtn = document.createElement('button');
+    orderBtn.id = 'btnFavLoopOrderMode';
+    orderBtn.type = 'button';
+    orderBtn.style.cssText = 'border:none;border-radius:10px;padding:8px 8px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;margin-left:4px;vertical-align:middle;';
+    const paintOrderBtn = () => {
+      const isDesc = (localStorage.getItem(ORDER_KEY) || 'desc') === 'desc';
+      orderBtn.textContent = isDesc ? '🔽 Desc.' : '🔀 Aleat.';
+      orderBtn.style.setProperty('background', isDesc ? '#1e293b' : '#0284c7', 'important');
+      orderBtn.style.setProperty('color', isDesc ? '#facc15' : '#ffffff', 'important');
+    };
+    orderBtn.onclick = () => {
+      const cur = localStorage.getItem(ORDER_KEY) || 'desc';
+      localStorage.setItem(ORDER_KEY, cur === 'desc' ? 'rand' : 'desc');
+      paintOrderBtn();
+    };
+    paintOrderBtn();
+    wLoopBtn.insertAdjacentElement('afterend', orderBtn);
+  }
+  const _prevPool = window.getFilteredPool;
   window.getFilteredPool = function() {
-    const ms = document.getElementById('modeSelect');
-    if (ms && ms.value === 'vault10') {
-      return cards.filter(c => isGreenKnownWord(c));
-    }
-    const base = typeof _prevPool54 === 'function' ? _prevPool54() : cards;
-    if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
+    const modeEl = document.getElementById('modeSelect');
+    if (modeEl && modeEl.value === 'greenVault') return getPartitions().green;
+    if (hardMinErrors === 1) return cards.filter(c => (c.wrongCount || 0) === 1);
+    if (hardMinErrors === 2) return cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
+
+    const base = typeof _prevPool === 'function' ? _prevPool() : cards;
+    if ((!modeEl || modeEl.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
       return base.filter(c => !isGreenKnownWord(c));
     }
     return base;
   };
 
-  // Actualizăm opțiunea din meniul derulant
-  const optVault = document.querySelector('#modeSelect option[value="vault10"]');
-  if (optVault) optVault.textContent = '✅ Cuvinte Știute (Verzi)';
+  const _prevHardCount = window.updateHardCount;
+  window.updateHardCount = function() {
+    if (typeof _prevHardCount === 'function') _prevHardCount();
+    let cnt1 = 0, cnt2 = 0, cntGreen = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      const w = c.wrongCount || 0;
+      if (w === 1) cnt1++;
+      else if (w >= 2 && w <= 4) cnt2++;
+      else if (isGreenKnownWord(c)) cntGreen++;
+    }
 
-  // 3. Butonul de jos (fostul 💎 Seif) devine VERDE „✅ (1/132)” și permite și ștergerea cuvintelor din el
-  const vb = document.getElementById('btnMainVault10');
-  if (vb) {
-    // Eliminăm vechiul blocaj de proprietate textContent ca să putem afișa ✅ (1/132)
-    try { delete vb.textContent; } catch (e) {}
+    const mem = typeof readPosMem === 'function' ? readPosMem() : {};
+    const pos1 = cnt1 === 0 ? 0 : (hardMinErrors === 1 ? Math.max(1, cnt1 - queue.length + 1) : Math.min(cnt1, Math.max(1, parseInt(mem.hard1, 10) || 1)));
+    const pos2 = cnt2 === 0 ? 0 : (hardMinErrors === 2 ? Math.max(1, cnt2 - queue.length + 1) : Math.min(cnt2, Math.max(1, parseInt(mem.hard2, 10) || 1)));
 
-    const toggleGreenVaultMode = (e) => {
-      if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
-      const ms = document.getElementById('modeSelect');
-      if (!ms || !Array.isArray(cards)) return;
+    const b1 = document.getElementById('btnHardOnly');
+    const b2 = document.getElementById('btnHard2Only');
+    const bF = document.getElementById('btnFavOnly');
+    const gBtn = document.getElementById('btnGreenVaultClean');
+    const modeEl = document.getElementById('modeSelect');
+    const isGreenOn = modeEl && modeEl.value === 'greenVault';
 
-      if (ms.value !== 'vault10') {
-        const greenList = cards.filter(c => isGreenKnownWord(c));
-        if (!greenList.length) {
-          alert('Nu ai încă niciun cuvânt verde (știut).');
-          return;
-        }
-        ms.value = 'vault10';
-        queue.splice(0, queue.length, ...greenList);
-      } else {
-        ms.value = 'all';
-        const nonGreen = cards.filter(c => !isGreenKnownWord(c));
-        const savedId = Number(localStorage.getItem('fc_saved_normal_card_id_v2') || 0);
-        const startIdx = savedId ? Math.max(0, nonGreen.findIndex(c => c.id === savedId)) : 0;
-        const reordered = nonGreen.slice(startIdx).concat(nonGreen.slice(0, startIdx));
-        queue.splice(0, queue.length, ...reordered);
+    if (b1) b1.textContent = `🎯 (${pos1}/${cnt1})`;
+    if (b2) b2.textContent = `🔥 ≥2x (${pos2}/${cnt2})`;
+    if (bF) bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
+
+    if (gBtn) {
+      let posG = cntGreen > 0 ? 1 : 0;
+      if (isGreenOn && queue.length > 0 && queue[0]) {
+        const gList = getPartitions().green;
+        const idx = gList.findIndex(c => c.id === queue[0].id);
+        if (idx !== -1) posG = idx + 1;
       }
-      if (typeof renderCurrentCard === 'function') renderCurrentCard();
-    };
+      gBtn.textContent = `✅ (${posG}/${cntGreen})`;
+      gBtn.style.setProperty('background', '#16a34a', 'important');
+      gBtn.style.setProperty('color', '#ffffff', 'important');
+      gBtn.style.setProperty('outline', isGreenOn ? '3px solid #0f172a' : 'none', 'important');
+    }
+  };
+  function restoreNormalPosition(forceRender) {
+    if (!Array.isArray(cards) || !cards.length) return;
+    const { nonGreen } = getPartitions();
+    if (!nonGreen.length) return;
 
-    vb.addEventListener('click', toggleGreenVaultMode, true);
+    const savedId = Number(localStorage.getItem(TRUE_ID_KEY) || 0);
+    const savedIdx = Number(localStorage.getItem(TRUE_IDX_KEY) || 0);
+    let targetIdx = savedId ? nonGreen.findIndex(c => c.id === savedId) : -1;
+    if (targetIdx < 0 && savedIdx > 0 && savedIdx < nonGreen.length) targetIdx = savedIdx;
+    if (targetIdx < 0) targetIdx = 0;
+
+    const reordered = nonGreen.slice(targetIdx).concat(nonGreen.slice(0, targetIdx));
+    queue.splice(0, queue.length, ...reordered);
+    if (forceRender && typeof renderCurrentCard === 'function') renderCurrentCard();
   }
-  // 4. Culori unificate: 1=Roșu, 2-4=Albastru, 5+=Galben (Favorite), Știute=Verde (fără maro!)
-  const syncNewColorsAndGreenVault = () => {
-    if (!Array.isArray(cards)) return;
-    const cols = loadCols();
-    const c1 = cols.err1 || { bg: '#dc2626', fg: '#ffffff', textCol: '#dc2626' };
-    const c2 = cols.err2 || { bg: '#2563eb', fg: '#ffffff', textCol: '#2563eb' };
-    const cF = cols.fav  || { bg: '#eab308', fg: '#1e293b', textCol: '#d97706' };
 
-    const greenList = cards.filter(c => isGreenKnownWord(c));
-    const nonGreenList = cards.filter(c => !isGreenKnownWord(c));
-    const ms = document.getElementById('modeSelect');
-    const isGreenVaultOn = ms && ms.value === 'vault10';
+  const _prevRender = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRender === 'function') _prevRender();
 
-    // Butonul verde de jos ✅ (pos/132)
-    const vbBtn = document.getElementById('btnMainVault10');
-    if (vbBtn) {
-      let pos = greenList.length > 0 ? 1 : 0;
-      if (isGreenVaultOn && Array.isArray(queue) && queue.length > 0) {
-        const head = queue.slice(0, 1).pop();
-        const idx = head ? greenList.findIndex(c => c.id === head.id) : -1;
-        if (idx !== -1) pos = idx + 1;
-      }
-      vbBtn.textContent = `✅ (${pos}/${greenList.length})`;
-      vbBtn.style.setProperty('background', '#16a34a', 'important');
-      vbBtn.style.setProperty('color', '#ffffff', 'important');
-      vbBtn.style.setProperty('outline', isGreenVaultOn ? '3px solid #0f172a' : 'none', 'important');
-    }
-
-    // Contorul din stânga-sus: 1/132 în Seiful Verde, sau 1028/10198 în Lista Principală
+    const modeEl = document.getElementById('modeSelect');
+    const isGreenOn = modeEl && modeEl.value === 'greenVault';
+    const isCleanNormal = (!modeEl || modeEl.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0);
+    const head = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
     const cnt = document.getElementById('cardCounter');
-    if (cnt && Array.isArray(queue) && queue.length > 0) {
-      const head = queue.slice(0, 1).pop();
-      if (isGreenVaultOn) {
-        const idx = head ? greenList.findIndex(c => c.id === head.id) : -1;
-        cnt.textContent = `${idx >= 0 ? idx + 1 : 1}/${greenList.length}`;
-      } else if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
-        if (head && !head._sourceTag && !head._wasWrongReinserted) {
-          const idx = nonGreenList.findIndex(c => c.id === head.id);
-          if (idx >= 0) cnt.textContent = `${idx + 1}/${nonGreenList.length}`;
+
+    if (cnt && head) {
+      if (isGreenOn) {
+        const { green } = getPartitions();
+        const idx = green.findIndex(c => c.id === head.id);
+        cnt.textContent = `${idx >= 0 ? idx + 1 : 1}/${green.length}`;
+      } else if (isCleanNormal) {
+        const rightSign = document.getElementById('cardLangRightSign');
+        const isInjected = head._sourceTag || head._wasWrongReinserted || (rightSign && rightSign.style.display !== 'none');
+        if (!isInjected) {
+          const { nonGreen } = getPartitions();
+          const idx = nonGreen.findIndex(c => c.id === head.id);
+          if (idx >= 0) {
+            cnt.textContent = `${idx + 1}/${nonGreen.length}`;
+            localStorage.setItem(TRUE_ID_KEY, String(head.id));
+            localStorage.setItem(TRUE_IDX_KEY, String(idx));
+          }
         }
       }
     }
 
-    // Culoarea cuvântului pe CARD (5+ = Galben, 2-4 = Albastru, 1 = Roșu, Știut = Verde)
     const wordEl = document.getElementById('mainWord');
-    if (wordEl && Array.isArray(queue) && queue.length > 0) {
-      const cur = queue.slice(0, 1).pop();
-      const w = cur.wrongCount || 0;
+    if (wordEl && head) {
+      const cols = getCols();
+      const c1 = cols.err1 || { textCol: '#dc2626' };
+      const c2 = cols.err2 || { textCol: '#2563eb' };
+      const cF = cols.fav  || { textCol: '#d97706' };
+
+      const w = head.wrongCount || 0;
       const nextTag = document.getElementById('favLoopNextTag');
       const isFavLoop = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
-      const isLoop3 = cur._sourceTag === 'loop3';
-      const isReq5 = cur._sourceTag === 'requeue5' && w > 0;
+      const isLoop3 = head._sourceTag === 'loop3';
+      const isReq5 = head._sourceTag === 'requeue5' && w > 0;
 
       let col = '';
       if (isFavLoop || w >= 5) col = cF.textCol;
@@ -7175,10 +7325,9 @@ async function processBulkText() {
       else if (isReq5) col = '#ec4899';
       else if (w >= 2) col = c2.textCol;
       else if (w === 1) col = c1.textCol;
-            else if (isGreenKnownWord(cur)) {
-        let km = {};
-        try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
-        col = (km[cur.id] || 0) >= 3 ? '#15803d' : '#10b981';
+      else if (isGreenKnownWord(head)) {
+        const { km } = getKnownCache();
+        col = (km[head.id] || 0) >= 3 ? '#15803d' : '#10b981';
       }
 
       if (col) {
@@ -7187,563 +7336,83 @@ async function processBulkText() {
       }
     }
 
-    // În „Toată lista”: ascundem dublura 💎 ≥5x și actualizăm butonul ☑️ cu numărul de verzi
-    const modalVaultBtn = document.getElementById('btnModalVault10');
-    if (modalVaultBtn) modalVaultBtn.style.display = 'none';
-    const hardRow = document.getElementById('injectedHardTabs');
-    if (hardRow) hardRow.style.gridTemplateColumns = '1fr 1fr 1fr';
-    const modalKnownBtn = document.getElementById('btnModalKnownCheck');
-    if (modalKnownBtn) modalKnownBtn.textContent = `☑️ (${greenList.length})`;
-
-    // Culori în „Toată lista” + „Istoric Activitate pe Zi” (5+ = Galben, fără maro)
-    const paintContainerWords = (box) => {
-      if (!box) return;
-      const byEn = new Map();
-      cards.forEach(c => { if (c && c.en) byEn.set(normStr(c.en).trim(), c); });
-      const rows = box.querySelectorAll('strong');
-      for (let i = 0; i < rows.length; i++) {
-        const st = rows.item(i);
-        const c = byEn.get(normStr(st.textContent.replace(/^\d+\.\s*/, '')).trim());
-        if (!c) continue;
-        const w = c.wrongCount || 0;
-        if (w >= 5) st.style.setProperty('color', cF.textCol, 'important');
-        else if (w >= 2) st.style.setProperty('color', c2.textCol, 'important');
-        else if (w === 1) st.style.setProperty('color', c1.textCol, 'important');
-                else if (isGreenKnownWord(c)) {
-          let km = {};
-          try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
-          st.style.setProperty('color', (km[c.id] || 0) >= 3 ? '#15803d' : '#10b981', 'important');
-        }
-
-      }
-    };
-
-    const awModal = document.getElementById('allWordsModal');
-    if (awModal && awModal.style.display !== 'none') paintContainerWords(document.getElementById('allWordsContainer'));
-    const histModal = document.getElementById('dailyHistoryModal');
-    if (histModal && histModal.style.display !== 'none') paintContainerWords(document.getElementById('dailyHistoryBox'));
+    if (typeof window.updateHardCount === 'function') window.updateHardCount();
   };
-
-  const _prevRender54 = window.renderCurrentCard;
-  window.renderCurrentCard = function() {
-    if (typeof _prevRender54 === 'function') _prevRender54();
-    syncNewColorsAndGreenVault();
-  };
-
-  setInterval(syncNewColorsAndGreenVault, 220);
-  setTimeout(syncNewColorsAndGreenVault, 80);
-})();
-
-// ==================== 56. MOD DEDICAT „greenVault” (FĂRĂ NICIO SUPRAPUNERE CU VECHIUL SEIF vault10) ====================
-(function cleanDedicatedGreenVaultV56() {
-  const KNOWN_KEY = 'fc_known_streak_map_v1';
-
-  const isGreenKnown = (c) => {
-    if (!c || (c.wrongCount || 0) > 0) return false;
-    try {
-      const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
-      if ((km[c.id] || 0) >= 3) return true;
-      const firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
-      if (firstSet.has(c.id)) return true;
-    } catch (e) {}
-    return false;
-  };
-
-  // 1. Adăugăm opțiunea proprie 'greenVault' în #modeSelect (complet separată de 'vault10')
-  const ms = document.getElementById('modeSelect');
-  if (ms) {
-    const oldOpt = ms.querySelector('option[value="vault10"]');
-    if (oldOpt) oldOpt.style.display = 'none';
-
-    if (!ms.querySelector('option[value="greenVault"]')) {
-      const gOpt = document.createElement('option');
-      gOpt.value = 'greenVault';
-      gOpt.textContent = '☑️ Seif Cuvinte Verzi';
-      ms.appendChild(gOpt);
-    }
-
-    if (ms.value === 'vault10') ms.value = 'all';
-
-    ms.addEventListener('change', () => {
-      if (ms.value === 'greenVault' && Array.isArray(cards)) {
-        const gList = cards.filter(c => isGreenKnown(c));
-        if (!gList.length) {
-          alert('Nu ai încă niciun cuvânt verde (știut).');
-          ms.value = 'all';
-          return;
-        }
-        queue.splice(0, queue.length, ...gList);
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
-      }
-    });
-  }
-
-  // 2. Ascundem definitiv butonul vechi #btnMainVault10 (ca să nu mai poată licări nimic) și punem butonul curat #btnGreenVaultClean
-  const oldVb = document.getElementById('btnMainVault10');
-  if (oldVb && oldVb.parentElement) {
-    oldVb.style.setProperty('display', 'none', 'important');
-
-    let gBtn = document.getElementById('btnGreenVaultClean');
-    if (!gBtn) {
-      gBtn = document.createElement('button');
-      gBtn.id = 'btnGreenVaultClean';
-      gBtn.type = 'button';
-      gBtn.style.cssText = 'flex:0.95;min-width:0;padding:8px 3px;border:none;border-radius:10px;background:#16a34a;color:#ffffff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;';
-      oldVb.parentElement.appendChild(gBtn);
-
-      gBtn.onclick = () => {
-        const modeEl = document.getElementById('modeSelect');
-        if (!modeEl || !Array.isArray(cards)) return;
-
-        if (modeEl.value !== 'greenVault') {
-          const gList = cards.filter(c => isGreenKnown(c));
-          if (!gList.length) {
-            alert('Nu ai încă niciun cuvânt verde (știut).');
-            return;
-          }
-          modeEl.value = 'greenVault';
-          queue.splice(0, queue.length, ...gList);
-        } else {
-          modeEl.value = 'all';
-          const nonGreen = cards.filter(c => !isGreenKnown(c));
-          const savedId = Number(localStorage.getItem('fc_saved_normal_card_id_v2') || 0);
-          const startIdx = savedId ? Math.max(0, nonGreen.findIndex(c => c.id === savedId)) : 0;
-          const reordered = nonGreen.slice(startIdx).concat(nonGreen.slice(0, startIdx));
-          queue.splice(0, queue.length, ...reordered);
-        }
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
-        syncCleanGreenVaultUi();
-      };
-    }
-  }
-
-  // 3. Sincronizare stabilă (0 licărire, 0 unsavory)
-  const syncCleanGreenVaultUi = () => {
-    if (!Array.isArray(cards)) return;
-    const gList = cards.filter(c => isGreenKnown(c));
-    const nonGreen = cards.filter(c => !isGreenKnown(c));
+  const _prevMark = window.markCard;
+  window.markCard = function(knewIt) {
     const modeEl = document.getElementById('modeSelect');
     const isGreenOn = modeEl && modeEl.value === 'greenVault';
-    const head = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
-
-    const gBtn = document.getElementById('btnGreenVaultClean');
-    if (gBtn) {
-      let pos = gList.length > 0 ? 1 : 0;
-      if (isGreenOn && head) {
-        const idx = gList.findIndex(c => c.id === head.id);
-        if (idx !== -1) pos = idx + 1;
-      }
-      gBtn.textContent = `✅ (${pos}/${gList.length})`;
-      gBtn.style.setProperty('background', '#16a34a', 'important');
-      gBtn.style.setProperty('color', '#ffffff', 'important');
-      gBtn.style.setProperty('outline', isGreenOn ? '3px solid #0f172a' : 'none', 'important');
-    }
-
-    const cnt = document.getElementById('cardCounter');
-    if (cnt && head) {
-      if (isGreenOn) {
-        const idx = gList.findIndex(c => c.id === head.id);
-        cnt.textContent = `${idx >= 0 ? idx + 1 : 1}/${gList.length}`;
-      } else if ((!modeEl || modeEl.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0)) {
-        const rightSign = document.getElementById('cardLangRightSign');
-        const isInjected = head._sourceTag || head._wasWrongReinserted || (rightSign && rightSign.style.display !== 'none');
-        if (!isInjected) {
-          const idx = nonGreen.findIndex(c => c.id === head.id);
-          if (idx >= 0) cnt.textContent = `${idx + 1}/${nonGreen.length}`;
-        }
-      }
-    }
-  };
-
-  setInterval(syncCleanGreenVaultUi, 100);
-  setTimeout(syncCleanGreenVaultUi, 60);
-})();
-// ==================== 57. BUTON „🔽 DESC./🔀 ALEAT.” LÂNGĂ BUCLĂ 3+ ON ====================
-(function restoreDescRandBtnV57() {
-  const ORDER_KEY = 'fc_fav_loop_order_mode_v1';
-  const getOrder = () => localStorage.getItem(ORDER_KEY) || 'desc';
-
-  const paintBtn57 = () => {
-    const wLoopBtn = document.getElementById('btnWrongLoopMinToggle');
-    if (!wLoopBtn || !wLoopBtn.parentElement) return;
-    let btn = document.getElementById('btnFavLoopOrderMode');
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.id = 'btnFavLoopOrderMode';
-      btn.type = 'button';
-      btn.style.cssText = 'border:none;border-radius:10px;padding:8px 8px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;margin-left:4px;vertical-align:middle;';
-      btn.onclick = () => { localStorage.setItem(ORDER_KEY, getOrder() === 'desc' ? 'rand' : 'desc'); paintBtn57(); };
-      wLoopBtn.insertAdjacentElement('afterend', btn);
-    }
-    const isDesc = getOrder() === 'desc';
-    btn.textContent = isDesc ? '🔽 Desc.' : '🔀 Aleat.';
-    btn.style.setProperty('background', isDesc ? '#1e293b' : '#0284c7', 'important');
-    btn.style.setProperty('color', isDesc ? '#facc15' : '#ffffff', 'important');
-  };
-  setInterval(paintBtn57, 300);
-  setTimeout(paintBtn57, 80);
-})();
-
-
-    
-// ==================== 59. SEIFUL VERDE: ZERO CONTORIZARE LA ✓ (SCOR, STATISTICI, ISTORIC, ✅), CONTORIZEAZĂ DOAR ✕ ====================
-(function excludeGreenVaultFromOkStatsAndHistoryV59() {
-  const LOG_KEY = 'fc_daily_detailed_log_v1';
-  const STATS_KEY = 'flashcards_pro_stats_v1';
-  const KNOWN_KEY = 'fc_known_streak_map_v1';
-
-  const getDayKey = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-
-  const _prevMark59 = window.markCard;
-  window.markCard = function(knewIt) {
-    const ms = document.getElementById('modeSelect');
-    const isGreenVaultMode = ms && ms.value === 'greenVault';
-    const cur = (Array.isArray(queue) && queue.length > 0) ? queue.slice(0, 1).pop() : null;
+    const cur = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
 
     const prevOk = typeof sessionOk === 'number' ? sessionOk : 0;
     const prevStreak = typeof streak === 'number' ? streak : 0;
-    const dayKey = getDayKey();
+    const d = new Date();
+    const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-    let prevDayOk = 0;
-    try {
-      const st = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
-      if (st[dayKey]) prevDayOk = st[dayKey].ok || 0;
-    } catch (e) {}
-
-    let prevLogSnapshot = null;
-    let prevKnownVal = 0;
-    if (isGreenVaultMode && knewIt && cur) {
+    let prevDayOk = 0, prevLog = null, prevKmVal = 0;
+    if (isGreenOn && knewIt && cur) {
       try {
-        prevLogSnapshot = localStorage.getItem(LOG_KEY);
-        const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
-        prevKnownVal = km[cur.id] || 0;
+        const st = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
+        if (st[dayKey]) prevDayOk = st[dayKey].ok || 0;
+        prevLog = localStorage.getItem('fc_daily_detailed_log_v1');
+        prevKmVal = getKnownCache().km[cur.id] || 0;
       } catch (e) {}
     }
 
-    if (typeof _prevMark59 === 'function') _prevMark59(knewIt);
+    if (typeof _prevMark === 'function') _prevMark(knewIt);
+    invalidateCache();
 
-    // Dacă ești în Seiful Verde și ai apăsat ✓ (Știut) -> înghețăm scorul, statisticile, istoricul și contorul ✅
-    if (isGreenVaultMode && knewIt) {
+    if (cur && !knewIt && (cur.wrongCount || 0) >= 5 && !cur.fav) {
+      cur.fav = true;
+      window.saveDatabase();
+    }
+
+    if (cur && knewIt && isGreenKnownWord(cur) && (!modeEl || modeEl.value === 'all')) {
+      queue = queue.filter(item => item.id !== cur.id);
+      if (typeof renderCurrentCard === 'function') renderCurrentCard();
+    }
+
+    if (isGreenOn && knewIt) {
       sessionOk = prevOk;
       streak = prevStreak;
       const okEl = document.getElementById('sessionOk');
       if (okEl) okEl.textContent = String(prevOk);
       if (typeof refreshTopStats === 'function') refreshTopStats();
-
       try {
         const st = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
-        if (st[dayKey]) {
-          st[dayKey].ok = prevDayOk;
-          localStorage.setItem(STATS_KEY, JSON.stringify(st));
-        }
-        if (prevLogSnapshot !== null) {
-          localStorage.setItem(LOG_KEY, prevLogSnapshot);
-        }
+        if (st[dayKey]) { st[dayKey].ok = prevDayOk; localStorage.setItem(STATS_KEY, JSON.stringify(st)); }
+        if (prevLog !== null) localStorage.setItem('fc_daily_detailed_log_v1', prevLog);
         if (cur) {
           const km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {};
-          km[cur.id] = prevKnownVal;
+          km[cur.id] = prevKmVal;
           localStorage.setItem(KNOWN_KEY, JSON.stringify(km));
+          invalidateCache();
         }
       } catch (e) {}
     }
   };
-})();
 
-// ==================== 60. OPTIMIZARE UNICĂ: PORNIRE INSTANTANEE (0ms) + „📊 STATS” RAPID ====================
-(function unifiedTurboBootAndStatsV60() {
-  const TRUE_ID_KEY = 'fc_true_forward_id_v52';
-  const TRUE_IDX_KEY = 'fc_true_forward_idx_v52';
-  const KNOWN_KEY = 'fc_known_streak_map_v1';
-
-  // 1. Ascunde instantaneu (0ms) vechiul tab maro din „Toată lista”
-  const hideVaultCss = document.createElement('style');
-  hideVaultCss.textContent = `
-    #btnModalVault10 { display: none !important; }
-    #injectedHardTabs { grid-template-columns: 1fr 1fr 1fr !important; }
-  `;
-  document.head.appendChild(hideVaultCss);
-
-  // 2. Citește o singură dată listele din memorie (O(N), fără mii de JSON.parse)
-  const getFastPartitions = () => {
-    let km = {};
-    let firstSet = new Set();
-    try { km = JSON.parse(localStorage.getItem(KNOWN_KEY) || '{}') || {}; } catch (e) {}
-    try { firstSet = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]')); } catch (e) {}
-
-    const green = [];
-    const nonGreen = [];
-    for (let i = 0; i < cards.length; i++) {
-      const c = cards[i];
-      if ((c.wrongCount || 0) === 0 && (firstSet.has(c.id) || (km[c.id] || 0) >= 3)) {
-        green.push(c);
-      } else {
-        nonGreen.push(c);
-      }
-    }
-    return { green, nonGreen };
-  };
-
-  // 3. Restaurează imediat (0ms) poziția salvată și actualizează contorul + butonul verde
-  const syncBootAndCounter = (restoreQueue) => {
-    if (!Array.isArray(cards) || !cards.length) return;
-    const { green, nonGreen } = getFastPartitions();
-
-    const gBtn = document.getElementById('btnGreenVaultClean');
-    if (gBtn && (!gBtn.textContent || gBtn.textContent.includes('...'))) {
-      gBtn.textContent = `✅ (${green.length > 0 ? 1 : 0}/${green.length})`;
-    }
-    const bFavShort = document.getElementById('btnFavOnly');
-    if (bFavShort && /Favorite/i.test(bFavShort.textContent)) {
-      bFavShort.textContent = bFavShort.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
-    }
-      
-    const ms = document.getElementById('modeSelect');
-    const isCleanNormal = (!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0);
-    if (!isCleanNormal) return;
-
-    if (restoreQueue && nonGreen.length > 0) {
-      const savedId = Number(localStorage.getItem(TRUE_ID_KEY) || 0);
-      const savedIdx = Number(localStorage.getItem(TRUE_IDX_KEY) || 0);
-      let targetIdx = savedId ? nonGreen.findIndex(c => c.id === savedId) : -1;
-      if (targetIdx < 0 && savedIdx > 0 && savedIdx < nonGreen.length) targetIdx = savedIdx;
-
-      if (targetIdx > 0) {
-        const reordered = nonGreen.slice(targetIdx).concat(nonGreen.slice(0, targetIdx));
-        queue.splice(0, queue.length, ...reordered);
-        if (typeof renderCurrentCard === 'function') renderCurrentCard();
-      }
-    }
-
-    const cnt = document.getElementById('cardCounter');
-    if (cnt && Array.isArray(queue) && queue.length > 0) {
-      const head = queue.slice(0, 1).pop();
-      const rightSign = document.getElementById('cardLangRightSign');
-      const isInjected = head && (head._sourceTag || head._wasWrongReinserted || (rightSign && rightSign.style.display !== 'none'));
-      if (head && !isInjected) {
-        const idx = nonGreen.findIndex(c => c.id === head.id);
-        if (idx >= 0) cnt.textContent = `${idx + 1}/${nonGreen.length}`;
-      }
-    }
-  };
-
-  // 4. „📊 Stats” instantaneu (o singură citire din memorie)
-  const _prevStats60 = window.openStatsModal;
+  const _prevStats = window.openStatsModal;
   window.openStatsModal = function() {
-    if (typeof _prevStats60 === 'function') _prevStats60();
+    if (typeof _prevStats === 'function') _prevStats();
     const box = document.getElementById('statsRevSummary');
     if (box && Array.isArray(cards)) {
-      const { green } = getFastPartitions();
-      if (box.children[0]) {
-        const v0 = box.children[0].querySelector('div:last-child');
-        if (v0) v0.textContent = String(cards.length);
-      }
-      if (box.children[1]) {
-        const v1 = box.children[1].querySelector('div:last-child');
-        if (v1) v1.textContent = String(green.length);
-      }
+      const { green } = getPartitions();
+      if (box.children[0]) box.children[0].querySelector('div:last-child').textContent = String(cards.length);
+      if (box.children[1]) box.children[1].querySelector('div:last-child').textContent = String(green.length);
     }
   };
-
-  syncBootAndCounter(true);
-  setTimeout(() => syncBootAndCounter(true), 120);
-    setInterval(() => syncBootAndCounter(false), 120);
-  const cleanZeroBadges = () => {
-    const awBox = document.getElementById('allWordsContainer');
-    if (!awBox) return;
-    const spans = awBox.querySelectorAll('span');
-    for (let i = 0; i < spans.length; i++) {
-      if (/^✅\s*0$/.test((spans[i].textContent || '').trim())) {
-        spans[i].style.display = 'none';
-      }
-    }
-  };
-  const _prevOpen60 = window.openAllWordsModal;
-  window.openAllWordsModal = function() {
-    if (typeof _prevOpen60 === 'function') _prevOpen60();
-    setTimeout(cleanZeroBadges, 20);
-  };
-  const awFilt = document.getElementById('allWordsFilter');
-  if (awFilt) awFilt.addEventListener('input', () => setTimeout(cleanZeroBadges, 20));
-  document.addEventListener('click', (e) => {
-    const btn = e.target && e.target.closest ? e.target.closest('.search-item-actions button') : null;
-    if (!btn) return;
-    const txt = (btn.textContent || '').trim();
-    if (txt === '⭐' || txt === '☆') {
-      setTimeout(() => {
-        const nowFav = (btn.textContent || '').trim() === '⭐';
-        btn.style.background = nowFav ? '#fef08a' : '#f1f5f9';
-      }, 20);
-    }
-  }, true);
-    
-})();
-// ==================== 62. FEREASTRĂ MICĂ PE 2 COLOANE RAPIDĂ (10.000+ CUVINTE: STÂNGA VERZI | DREAPTA ROȘII) ====================
-(function compactTxtSplitCompareModalV62() {
-  const normKey = (s) => String(s || '').toLowerCase().trim().replace(/\s+/g, ' ');
-  const REPORT_KEY = 'fc_last_txt_dup_report_v62';
-  let lastReport = [];
-  try { lastReport = JSON.parse(localStorage.getItem(REPORT_KEY) || '[]') || []; } catch (e) {}
-
-  const openDupViewerModal = (items) => {
-    if (!items || !items.length) {
-      alert('Încarcă mai întâi un fișier .txt din „Alege fișierul” ca să vezi comparația.');
-      return;
-    }
-
-    const news = items.filter(x => !x.isDup);
-    const dups = items.filter(x => x.isDup);
-    const visibleNews = news.slice(0, 200);
-    const visibleDups = dups.slice(0, 500);
-
-    let overlay = document.getElementById('compactDupOverlay');
-    if (overlay) overlay.remove();
-
-    overlay = document.createElement('div');
-    overlay.id = 'compactDupOverlay';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;';
-
-    const box = document.createElement('div');
-    box.style.cssText = 'background:#ffffff;border-radius:16px;width:100%;max-width:380px;max-height:74vh;display:flex;flex-direction:column;box-shadow:0 18px 40px rgba(0,0,0,0.3);overflow:hidden;';
-
-    box.innerHTML = `
-      <div style="padding:10px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
-        <div style="font-weight:900;font-size:13.5px;color:#0f172a;">⚖️ Comparație Import (.txt)</div>
-        <button id="closeDupModalBtn" type="button" style="border:none;background:#e2e8f0;color:#0f172a;font-weight:900;border-radius:8px;padding:4px 9px;cursor:pointer;">✕</button>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #e2e8f0;font-size:11.5px;font-weight:900;text-align:center;">
-        <div style="padding:7px 4px;background:#f0fdf4;color:#15803d;border-right:1px solid #e2e8f0;">🟢 Noi (${news.length})</div>
-        <div style="padding:7px 4px;background:#fef2f2;color:#dc2626;">🔴 Duplicate (${dups.length})</div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;flex:1;overflow:hidden;">
-        <div style="padding:8px;overflow-y:auto;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;gap:5px;">
-          ${visibleNews.length ? visibleNews.map((it, idx) => `
-            <div style="padding:5px 7px;border-radius:7px;background:#f0fdf4;border-left:3px solid #16a34a;">
-              <div style="font-weight:900;font-size:12px;color:#15803d;word-break:break-word;">${idx + 1}. ${escapeHtml(it.enPart)}</div>
-              ${it.roPart ? `<div style="font-size:10.5px;color:#64748b;word-break:break-word;">${escapeHtml(it.roPart)}</div>` : ''}
-            </div>
-          `).join('') + (news.length > 200 ? `<div style="text-align:center;color:#15803d;font-size:11px;font-weight:800;padding:8px 0;">... și încă ${news.length - 200} cuvinte noi</div>` : '') : '<div style="text-align:center;color:#94a3b8;font-size:11px;padding:12px 0;">Niciun cuvânt nou</div>'}
-        </div>
-        <div style="padding:8px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
-          ${visibleDups.length ? visibleDups.map((it, idx) => `
-            <div style="padding:5px 7px;border-radius:7px;background:#fef2f2;border-left:3px solid #dc2626;">
-              <div style="font-weight:900;font-size:12px;color:#dc2626;word-break:break-word;">${idx + 1}. ${escapeHtml(it.enPart)}</div>
-              ${it.roPart ? `<div style="font-size:10.5px;color:#64748b;word-break:break-word;">${escapeHtml(it.roPart)}</div>` : ''}
-            </div>
-          `).join('') : '<div style="text-align:center;color:#94a3b8;font-size:11px;padding:12px 0;">0 duplicate</div>'}
-        </div>
-      </div>
-    `;
-
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-
-    document.getElementById('closeDupModalBtn').onclick = () => overlay.remove();
-    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-  };
-
-  document.addEventListener('change', (e) => {
-    const inp = e.target;
-    if (!inp || inp.type !== 'file' || !inp.files || !inp.files[0]) return;
-    const file = inp.files[0];
-    if (/\.json$/i.test(file.name)) return;
-
-    const existingEn = new Set(Array.isArray(cards) ? cards.map(c => normKey(c.en)) : []);
-    const existingRo = new Set(Array.isArray(cards) ? cards.map(c => normKey(c.ro)) : []);
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const text = String((ev.target && ev.target.result) || '');
-      if (text.trim().startsWith('{') || text.trim().startsWith('[')) return;
-
-      const seenInFile = new Set();
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
-      lastReport = lines.map(line => {
-        const cleanLine = line.replace(/^\d+[\.\)]\s*/, '');
-        const noPhon = cleanLine.replace(/\([^)]*\)/g, '').trim();
-        const sepIdx = noPhon.lastIndexOf(' - ') !== -1 ? noPhon.lastIndexOf(' - ') : noPhon.indexOf('=');
-        const p1 = sepIdx !== -1 ? noPhon.slice(0, sepIdx).trim() : noPhon;
-        const p2 = sepIdx !== -1 ? noPhon.slice(sepIdx + (noPhon[sepIdx] === '=' ? 1 : 3)).trim() : '';
-
-        const k1 = normKey(p1);
-        const k2 = normKey(p2);
-        const key = k2 || k1;
-        const isDup = (k1 && (existingEn.has(k1) || existingRo.has(k1))) ||
-                      (k2 && (existingEn.has(k2) || existingRo.has(k2))) ||
-                      (key && seenInFile.has(key));
-        if (key) seenInFile.add(key);
-        return { enPart: p2 || p1, roPart: p2 ? p1 : '', isDup };
-      }).filter(x => x.enPart);
-
-      // Salvăm în localStorage toate duplicatele + primele 250 noi (încape lejer și la 50.000 de cuvinte!)
-      const toSave = [...lastReport.filter(x => x.isDup).slice(0, 500), ...lastReport.filter(x => !x.isDup).slice(0, 250)];
-      try { localStorage.setItem(REPORT_KEY, JSON.stringify(toSave)); } catch (err) {}
-      setTimeout(() => openDupViewerModal(lastReport), 450);
-    };
-    reader.readAsText(file);
-  }, true);
-
-  const bindDupRow = () => {
-    const el = Array.from(document.querySelectorAll('div, p')).find(node =>
-      /Duplicate îmbinate\/ignorate:/i.test(node.textContent || '') && (node.textContent || '').length < 120
-    );
-    if (el && !el.dataset.dupClickV62) {
-      el.dataset.dupClickV62 = '1';
-      el.style.cursor = 'pointer';
-      el.style.textDecoration = 'underline';
-      el.addEventListener('click', () => openDupViewerModal(lastReport));
-    }
-  };
-
-  setInterval(bindDupRow, 400);
-})();
-
-// ==================== 64. FIX DEFINITIV: TOATĂ LISTA ACTIVĂ + 🎯(1) / 🔥(2-4) PE CARD ȘI ÎN LISTĂ + ⭐ EXACT ====================
-(function strictWrongAndFavCountFinalV64() {
-  let activeCustom = '';
-
-  // 1. Butoanele de sub card: 🎯 (roșu) = strict 1 greșeală | 🔥 ≥2x (albastru) = strict 2–4 greșeli active
-    const _prevPool64 = window.getFilteredPool;
-  window.getFilteredPool = function() {
-    const ms = document.getElementById('modeSelect');
-    if (ms && ms.value === 'greenVault') {
-      const km = JSON.parse(localStorage.getItem('fc_known_streak_map_v1') || '{}') || {};
-      const fs = new Set(JSON.parse(localStorage.getItem('fc_first_try_known_ids') || '[]'));
-      return cards.filter(c => (c.wrongCount || 0) === 0 && (fs.has(c.id) || (km[c.id] || 0) >= 3));
-    }
-    if (hardMinErrors === 1) return cards.filter(c => (c.wrongCount || 0) === 1);
-    if (hardMinErrors === 2) return cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
-    return typeof _prevPool64 === 'function' ? _prevPool64() : cards;
-  };
-
-
-  const _prevHardCount64 = window.updateHardCount;
-  window.updateHardCount = function() {
-    if (typeof _prevHardCount64 === 'function') _prevHardCount64();
-    const cnt1 = cards.filter(c => (c.wrongCount || 0) === 1).length;
-    const cnt2 = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length;
-    const mem = typeof readPosMem === 'function' ? readPosMem() : {};
-    const pos1 = cnt1 === 0 ? 0 : (hardMinErrors === 1 ? Math.max(1, cnt1 - queue.length + 1) : Math.min(cnt1, Math.max(1, parseInt(mem.hard1, 10) || 1)));
-    const pos2 = cnt2 === 0 ? 0 : (hardMinErrors === 2 ? Math.max(1, cnt2 - queue.length + 1) : Math.min(cnt2, Math.max(1, parseInt(mem.hard2, 10) || 1)));
-    const b1 = document.getElementById('btnHardOnly');
-    const b2 = document.getElementById('btnHard2Only');
-    if (b1) b1.textContent = `🎯 (${pos1}/${cnt1})`;
-    if (b2) b2.textContent = `🔥 ≥2x (${pos2}/${cnt2})`;
-  };
-
-  // 2. Randare filtre 🎯, 🔥 ≥2x și 📊 Top 🎯 în „Toată lista”
-  const renderStrict64 = () => {
+  let activeModalFilter = '';
+  const renderModalCustomList = () => {
     const box = document.getElementById('allWordsContainer');
     const cnt = document.getElementById('allWordsCount');
     if (!box || !Array.isArray(cards)) return;
 
     const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
     let list = [];
-    if (activeCustom === 'h1') list = cards.filter(c => (c.wrongCount || 0) === 1);
-    else if (activeCustom === 'h2') list = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
-    else if (activeCustom === 'top') list = cards.filter(c => (c.wrongCount || 0) > 0).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
+    if (activeModalFilter === 'h1') list = cards.filter(c => (c.wrongCount || 0) === 1);
+    else if (activeModalFilter === 'h2') list = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
+    else if (activeModalFilter === 'top') list = cards.filter(c => (c.wrongCount || 0) > 0).sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0));
     else return;
 
     if (q) list = list.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q));
@@ -7754,117 +7423,78 @@ async function processBulkText() {
       return;
     }
 
-    box.innerHTML = list.map((c, idx) => {
+    const slice = list.slice(0, 150);
+    box.innerHTML = slice.map((c, idx) => {
       const safeEn = escapeHtml(c.en).replace(/'/g, "\\'");
       const fBg = c.fav ? '#fef08a' : '#f1f5f9';
       const fIc = c.fav ? '⭐' : '☆';
       const w = c.wrongCount || 0;
       const itemCol = w >= 5 ? '#d97706' : (w >= 2 ? '#2563eb' : '#dc2626');
       return `<div class="search-item" style="border-left:3.5px solid ${itemCol};border-radius:8px;"><div><strong style="color:${itemCol};">${idx + 1}. ${escapeHtml(c.en)}</strong><span class="aw-wrong-tag" style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;">🎯 <span style="color:#dc2626;font-weight:900;">${w}</span></span><div style="color:#64748b;font-size:13px;">${escapeHtml(c.ro)}</div></div><div class="search-item-actions"><button type="button" class="btn-icon" style="background:${fBg};color:#854d0e;" onclick="toggleFavoriteById(${c.id});">${fIc}</button><button type="button" class="btn-icon" style="background:#eff6ff;color:#2563eb;" onclick="speakText('${safeEn}', 'en-US')">🔊</button><button type="button" class="btn-icon btn-edit" onclick="closeModal('allWordsModal'); openEditModal(${c.id})">✏️</button><button type="button" class="btn-icon btn-del" onclick="deleteCardById(${c.id});">✕</button></div></div>`;
-    }).join('');
+    }).join('') + (list.length > 150 ? `<div style="padding:10px;text-align:center;color:#475569;font-size:12px;font-weight:700;">Afișate primele 150 din ${list.length} (folosește căutarea pentru restul).</div>` : '');
   };
 
-  const enforceStrict64 = () => {
-    if (!Array.isArray(cards)) return;
-    if (typeof window.updateHardCount === 'function') window.updateHardCount();
-
-    const modal = document.getElementById('allWordsModal');
-    if (!modal || modal.style.display === 'none') return;
-
-    const bFav = document.getElementById('btnModalFav');
-    const bH1 = document.getElementById('btnModalH1Fix');
-    const bH2 = document.getElementById('btnModalH2Fix');
-    const bTop = document.getElementById('btnModalTopWrong');
-
-    if (bFav) bFav.textContent = `⭐ (${cards.filter(c => Boolean(c.fav)).length})`;
-
-    if (bH1) {
-      bH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) === 1).length})`;
-      if (!bH1.dataset.cap64) {
-        bH1.dataset.cap64 = '1';
-        bH1.addEventListener('click', (e) => { e.stopImmediatePropagation(); activeCustom = 'h1'; renderStrict64(); }, true);
-      }
-    }
-    if (bH2) {
-      bH2.textContent = `🔥 ≥2x (${cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length})`;
-      if (!bH2.dataset.cap64) {
-        bH2.dataset.cap64 = '1';
-        bH2.addEventListener('click', (e) => { e.stopImmediatePropagation(); activeCustom = 'h2'; renderStrict64(); }, true);
-      }
-    }
-    if (bTop && !bTop.dataset.cap64) {
-      bTop.dataset.cap64 = '1';
-      bTop.addEventListener('click', (e) => { e.stopImmediatePropagation(); activeCustom = 'top'; renderStrict64(); }, true);
-    }
-
-    const bAll = document.getElementById('btnModalAll');
-    const bKnown = document.getElementById('btnModalKnownCheck');
-    [bAll, bFav, bKnown].forEach(b => {
-      if (b && !b.dataset.clr64) {
-        b.dataset.clr64 = '1';
-        b.addEventListener('click', () => { activeCustom = ''; }, true);
-      }
-    });
-  };
-
-  // Garantăm că butonul „📋 Toată lista de cuvinte” răspunde MEREU instantaneu
-  document.addEventListener('click', (e) => {
-    const openBtn = e.target && e.target.closest ? e.target.closest('button[onclick*="openAllWordsModal"]') : null;
-    if (openBtn) {
-      activeCustom = '';
-      const modal = document.getElementById('allWordsModal');
-      if (modal && modal.style.display !== 'flex') {
-        if (typeof window.openAllWordsModal === 'function') window.openAllWordsModal();
-        modal.style.display = 'flex';
-      }
-      setTimeout(enforceStrict64, 30);
-    }
-  }, true);
-
-  const _prevRender64 = window.renderAllWordsList;
+  const _prevRenderAll = window.renderAllWordsList;
   window.renderAllWordsList = function() {
-    enforceStrict64();
-    if (activeCustom === 'h1' || activeCustom === 'h2' || activeCustom === 'top') {
-      renderStrict64();
+    if (activeModalFilter) {
+      renderModalCustomList();
       return;
     }
-    if (typeof _prevRender64 === 'function') _prevRender64();
-  };
-
-  const _prevOpen64 = window.openAllWordsModal;
-  window.openAllWordsModal = function() {
-    activeCustom = '';
-    if (typeof _prevOpen64 === 'function') _prevOpen64();
-    setTimeout(enforceStrict64, 30);
-  };
-
-  // Elimină bulina verde prin CSS
-  const noGreenDotCss = document.createElement('style');
-  noGreenDotCss.textContent = `
-    .aw-green-dot, .green-known-dot, [data-green-dot], .aw-first-ok-dot,
-    .search-item span[style*="border-radius: 50%"][style*="background"],
-    .search-item span[style*="border-radius:50%"][style*="background"] {
-      display: none !important;
+    if (typeof _prevRenderAll === 'function') _prevRenderAll();
+    const box = document.getElementById('allWordsContainer');
+    if (box && box.children.length > 180) {
+      const total = box.children.length;
+      const kept = Array.from(box.children).slice(0, 150);
+      box.innerHTML = '';
+      kept.forEach(el => box.appendChild(el));
+      const info = document.createElement('div');
+      info.style.cssText = 'padding:10px;text-align:center;color:#475569;font-size:12px;font-weight:700;';
+      info.textContent = `Afișate primele 150 din ${total} cuvinte (folosește căutarea de sus pentru orice cuvânt).`;
+      box.appendChild(info);
     }
-    #injectedHardTabs { position: relative !important; z-index: 10 !important; background: #ffffff !important; }
-  `;
-  document.head.appendChild(noGreenDotCss);
+  };
 
-  setInterval(enforceStrict64, 200);
+  const _prevOpenModal = window.openAllWordsModal;
+  window.openAllWordsModal = function() {
+    activeModalFilter = '';
+    if (typeof _prevOpenModal === 'function') _prevOpenModal();
+    setTimeout(() => {
+      const bFav = document.getElementById('btnModalFav');
+      const bH1 = document.getElementById('btnModalH1Fix');
+      const bH2 = document.getElementById('btnModalH2Fix');
+      const bTop = document.getElementById('btnModalTopWrong');
+      const bKnown = document.getElementById('btnModalKnownCheck');
 
-  // Comutator ON/OFF pe „🔀 Amestecă”
-  let isShuffled64 = false;
-  const setupShuffleToggle64 = () => {
-    const shufBtn = Array.from(document.querySelectorAll('button')).find(b => /Amestec/i.test(b.textContent || ''));
-    if (!shufBtn || shufBtn.dataset.toggle64) return;
-    shufBtn.dataset.toggle64 = '1';
-
+      if (bFav) bFav.textContent = `⭐ (${cards.filter(c => Boolean(c.fav)).length})`;
+      if (bKnown) bKnown.textContent = `☑️ (${getPartitions().green.length})`;
+      if (bH1) {
+        bH1.textContent = `🎯 (${cards.filter(c => (c.wrongCount || 0) === 1).length})`;
+        bH1.onclick = (e) => { e.stopImmediatePropagation(); activeModalFilter = 'h1'; renderModalCustomList(); };
+      }
+      if (bH2) {
+        bH2.textContent = `🔥 ≥2x (${cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4).length})`;
+        bH2.onclick = (e) => { e.stopImmediatePropagation(); activeModalFilter = 'h2'; renderModalCustomList(); };
+      }
+      if (bTop) {
+        bTop.onclick = (e) => { e.stopImmediatePropagation(); activeModalFilter = 'top'; renderModalCustomList(); };
+      }
+      [document.getElementById('btnModalAll'), bFav, bKnown].forEach(b => {
+        if (b && !b.dataset.clr65) {
+          b.dataset.clr65 = '1';
+          b.addEventListener('click', () => { activeModalFilter = ''; }, true);
+        }
+      });
+    }, 40);
+  };
+  let isShuffled = false;
+  const shufBtn = document.querySelector('button[onclick*="shuffleQueue"]');
+  if (shufBtn && !shufBtn.dataset.toggle65) {
+    shufBtn.dataset.toggle65 = '1';
     shufBtn.addEventListener('click', (e) => {
       e.stopImmediatePropagation();
       if (!Array.isArray(cards) || !Array.isArray(queue)) return;
-
-      isShuffled64 = !isShuffled64;
-      if (isShuffled64) {
+      isShuffled = !isShuffled;
+      if (isShuffled) {
         for (let i = queue.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [queue[i], queue[j]] = [queue[j], queue[i]];
@@ -7882,81 +7512,11 @@ async function processBulkText() {
       }
       if (typeof renderCurrentCard === 'function') renderCurrentCard();
     }, true);
-  };
-  setInterval(setupShuffleToggle64, 300);
+  }
 
-  // 1. Oprim pâlpâirea pe butonul galben ⭐ (fără cuvântul „Favorite”) și pe contorul 1/6 din Seiful Verde
-  const _prevHardCountPatch = window.updateHardCount;
-  window.updateHardCount = function() {
-    if (typeof _prevHardCountPatch === 'function') _prevHardCountPatch();
-    const bF = document.getElementById('btnFavOnly');
-    if (bF) bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
-  };
+  const fbInp = document.getElementById('fullBackupInput');
+  if (fbInp) fbInp.removeAttribute('accept');
 
-  setInterval(() => {
-    const bF = document.getElementById('btnFavOnly');
-    if (bF && /Favorite/i.test(bF.textContent || '')) {
-      bF.textContent = bF.textContent.replace(/Favorite\s*/gi, '').replace(/\s+/g, ' ').trim();
-    }
-    const ms = document.getElementById('modeSelect');
-    const gBtn = document.getElementById('btnGreenVaultClean');
-    const cnt = document.getElementById('cardCounter');
-    if (ms && ms.value === 'greenVault' && gBtn && cnt) {
-      const m = (gBtn.textContent || '').match(/\((\d+\/\d+)\)/);
-      if (m && cnt.textContent !== m[1]) cnt.textContent = m[1];
-    }
-  }, 80);
-
-  // 2. Reparăm steluța individuală (☆ -> ⭐) și butonul „⭐ Selectează toate ca Favorite” în 🎯, 🔥 ≥2x și 📊 Top 🎯
-  document.addEventListener('click', (e) => {
-    const starBtn = e.target && e.target.closest ? e.target.closest('.search-item-actions button') : null;
-    if (starBtn && activeCustom) {
-      const txt = (starBtn.textContent || '').trim();
-      if (txt === '⭐' || txt === '☆') {
-        setTimeout(() => {
-          renderStrict64();
-          enforceStrict64();
-        }, 30);
-        return;
-      }
-    }
-
-    const bulkBtn = e.target && e.target.closest ? e.target.closest('#btnBulkFavAction') : null;
-    if (!bulkBtn || !activeCustom) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-
-    const q = normStr((document.getElementById('allWordsFilter') || {}).value || '');
-    let targetList = [];
-    if (activeCustom === 'h1') targetList = cards.filter(c => (c.wrongCount || 0) === 1);
-    else if (activeCustom === 'h2') targetList = cards.filter(c => (c.wrongCount || 0) >= 2 && (c.wrongCount || 0) <= 4);
-    else if (activeCustom === 'top') targetList = cards.filter(c => (c.wrongCount || 0) > 0);
-    if (q) targetList = targetList.filter(c => normStr(c.en).includes(q) || normStr(c.ro).includes(q));
-    if (!targetList.length) return;
-
-    const allFav = targetList.every(c => Boolean(c.fav));
-    const nextState = !allFav;
-    if (!confirm(nextState
-      ? `Adaugi toate cele ${targetList.length} cuvinte din această listă la ⭐ Favorite?`
-      : `Scoți toate cele ${targetList.length} cuvinte din această listă de la ⭐ Favorite?`)) return;
-
-    targetList.forEach(c => { c.fav = nextState; });
-    if (typeof saveDatabase === 'function') saveDatabase();
-    if (typeof renderCurrentCard === 'function') renderCurrentCard();
-    if (typeof saveCurrentListProgress === 'function') saveCurrentListProgress();
-    renderStrict64();
-    enforceStrict64();
-  }, true);
-
-  const removeOldKnownOption = () => {
-    const ms = document.getElementById('modeSelect');
-    if (!ms) return;
-    Array.from(ms.options).forEach(opt => {
-      if (/Cuvinte\s*Știute\s*\(Verzi\)/i.test(opt.textContent || '')) opt.remove();
-    });
-  };
-  setInterval(removeOldKnownOption, 300);
-  // ==================== RESTAURARE & EXPORT .JSON + OPRIRE CEASURI FUNDAL (0ms LAG) ====================
   window.exportFullProgressBackup = function() {
     try {
       const dump = {};
@@ -7967,14 +7527,7 @@ async function processBulkText() {
       const payload = JSON.stringify({ app: 'FlashcardsPro', exportedAt: new Date().toISOString(), storage: dump });
       const d = new Date();
       const fname = `flashcards_pro_backup_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
-      if (typeof saveTextFileUniversal === 'function') {
-        saveTextFileUniversal(fname, payload, `${Array.isArray(cards) ? cards.length : 0} cuvinte`);
-      } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
-        a.download = fname;
-        a.click();
-      }
+      saveTextFileUniversal(fname, payload, `${Array.isArray(cards) ? cards.length : 0} cuvinte`);
     } catch (e) {
       alert('Eroare la exportul JSON: ' + e.message);
     }
@@ -7986,7 +7539,11 @@ async function processBulkText() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const data = JSON.parse(String((ev.target && ev.target.result) || '{}'));
+        const rawTxt = String((ev.target && ev.target.result) || '').replace(/^\uFEFF/, '').trim();
+        const data = JSON.parse(rawTxt);
+        _isRestoringJson = true;
+        localStorage.clear();
+
         if (data && data.storage && typeof data.storage === 'object') {
           Object.keys(data.storage).forEach(k => {
             if (data.storage[k] !== null && data.storage[k] !== undefined) {
@@ -7994,16 +7551,18 @@ async function processBulkText() {
             }
           });
         } else if (Array.isArray(data)) {
-          localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data));
+          localStorage.setItem(DB_KEY, JSON.stringify(data));
         } else if (data && Array.isArray(data.cards)) {
-          localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data.cards));
+          localStorage.setItem(DB_KEY, JSON.stringify(data.cards));
         } else {
+          _isRestoringJson = false;
           alert('Fișier .json invalid.');
           return;
         }
-        alert('✅ Progresul a fost restaurat! Aplicația se reîncarcă acum...');
-        location.reload();
+        alert('✅ Progresul a fost restaurat! Aplicația se reîncarcă...');
+        setTimeout(() => window.location.reload(), 80);
       } catch (err) {
+        _isRestoringJson = false;
         alert('Eroare la citirea fișierului .json: ' + err.message);
       }
     };
@@ -8011,9 +7570,89 @@ async function processBulkText() {
     inputEl.value = '';
   };
 
+  const normKey = (s) => String(s || '').toLowerCase().trim().replace(/\s+/g, ' ');
+  let lastReport = [];
+  try { lastReport = JSON.parse(localStorage.getItem(REPORT_KEY) || '[]') || []; } catch (e) {}
 
+  const openDupViewerModal = (items) => {
+    if (!items || !items.length) {
+      alert('Încarcă mai întâi un fișier .txt din „Alege fișierul” ca să vezi comparația.');
+      return;
+    }
+    const news = items.filter(x => !x.isDup);
+    const dups = items.filter(x => x.isDup);
+    let overlay = document.getElementById('compactDupOverlay');
+    if (overlay) overlay.remove();
 
+    overlay = document.createElement('div');
+    overlay.id = 'compactDupOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;';
+    overlay.innerHTML = `
+      <div style="background:#ffffff;border-radius:16px;width:100%;max-width:380px;max-height:74vh;display:flex;flex-direction:column;box-shadow:0 18px 40px rgba(0,0,0,0.3);overflow:hidden;">
+        <div style="padding:10px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+          <div style="font-weight:900;font-size:13.5px;color:#0f172a;">⚖️ Comparație Import (.txt)</div>
+          <button id="closeDupModalBtn" type="button" style="border:none;background:#e2e8f0;color:#0f172a;font-weight:900;border-radius:8px;padding:4px 9px;cursor:pointer;">✕</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #e2e8f0;font-size:11.5px;font-weight:900;text-align:center;">
+          <div style="padding:7px 4px;background:#f0fdf4;color:#15803d;border-right:1px solid #e2e8f0;">🟢 Noi (${news.length})</div>
+          <div style="padding:7px 4px;background:#fef2f2;color:#dc2626;">🔴 Duplicate (${dups.length})</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;flex:1;overflow:hidden;">
+          <div style="padding:8px;overflow-y:auto;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;gap:5px;">
+            ${news.slice(0, 150).map((it, idx) => `<div style="padding:5px 7px;border-radius:7px;background:#f0fdf4;border-left:3px solid #16a34a;"><div style="font-weight:900;font-size:12px;color:#15803d;">${idx + 1}. ${escapeHtml(it.enPart)}</div></div>`).join('') || '<div style="text-align:center;color:#94a3b8;font-size:11px;padding:12px 0;">Niciun cuvânt nou</div>'}
+          </div>
+          <div style="padding:8px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
+            ${dups.slice(0, 150).map((it, idx) => `<div style="padding:5px 7px;border-radius:7px;background:#fef2f2;border-left:3px solid #dc2626;"><div style="font-weight:900;font-size:12px;color:#dc2626;">${idx + 1}. ${escapeHtml(it.enPart)}</div></div>`).join('') || '<div style="text-align:center;color:#94a3b8;font-size:11px;padding:12px 0;">0 duplicate</div>'}
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    document.getElementById('closeDupModalBtn').onclick = () => overlay.remove();
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  };
+
+  const fileInp = document.getElementById('fileInput');
+  if (fileInp) {
+    fileInp.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || /\.json$/i.test(file.name)) return;
+      const existingEn = new Set(cards.map(c => normKey(c.en)));
+      const existingRo = new Set(cards.map(c => normKey(c.ro)));
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const text = String((ev.target && ev.target.result) || '');
+        const seenInFile = new Set();
+        lastReport = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+          const noPhon = line.replace(/^\d+[\.\)]\s*/, '').replace(/\([^)]*\)/g, '').trim();
+          const sepIdx = noPhon.lastIndexOf(' - ') !== -1 ? noPhon.lastIndexOf(' - ') : noPhon.indexOf('=');
+          const p1 = sepIdx !== -1 ? noPhon.slice(0, sepIdx).trim() : noPhon;
+          const p2 = sepIdx !== -1 ? noPhon.slice(sepIdx + (noPhon[sepIdx] === '=' ? 1 : 3)).trim() : '';
+          const k1 = normKey(p1), k2 = normKey(p2), key = k2 || k1;
+          const isDup = (k1 && (existingEn.has(k1) || existingRo.has(k1))) || (k2 && (existingEn.has(k2) || existingRo.has(k2))) || (key && seenInFile.has(key));
+          if (key) seenInFile.add(key);
+          return { enPart: p2 || p1, roPart: p2 ? p1 : '', isDup };
+        }).filter(x => x.enPart);
+        try { localStorage.setItem(REPORT_KEY, JSON.stringify([...lastReport.filter(x => x.isDup).slice(0, 200), ...lastReport.filter(x => !x.isDup).slice(0, 150)])); } catch (err) {}
+        setTimeout(() => openDupViewerModal(lastReport), 350);
+      };
+      reader.readAsText(file);
+    }, true);
+  }
+
+  const fileStatusEl = document.getElementById('fileStatusMsg');
+  if (fileStatusEl) {
+    fileStatusEl.style.cursor = 'pointer';
+    fileStatusEl.onclick = () => { if (lastReport.length) openDupViewerModal(lastReport); };
+  }
+
+  restoreNormalPosition(true);
+  if (document.body) {
+    document.body.classList.remove('fc-booting');
+    document.body.classList.add('fc-ready');
+  }
 })();
+
+
 
 
 </script>
