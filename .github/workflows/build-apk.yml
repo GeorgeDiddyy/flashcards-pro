@@ -15,7 +15,11 @@ jobs:
         with: { distribution: 'temurin', java-version: '21' }
 
           
-
+      - name: Auto Increment Version Badge
+        run: |
+          VER="v${{ github.run_number }}"
+          sed -i "s|</body>|<script>(function(){var tb=document.querySelector('.top-bar');if(tb){tb.style.position='relative';var s=document.createElement('span');s.textContent='$VER';s.style.cssText='position:absolute;top:2px;right:6px;font-size:9.5px;font-weight:800;color:#64748b;opacity:0.8;pointer-events:none;';tb.appendChild(s);}document.title+=' $VER';})();</script></body>|" www/index.html
+          
           
       - name: Link addon.js
         run: sed -i 's|</body>|<script src="addon.js"></script></body>|' www/index.html
