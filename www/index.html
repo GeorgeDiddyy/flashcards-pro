@@ -8135,6 +8135,49 @@ async function processBulkText() {
       return _origSetInt65.call(window, fn, safeMs);
     };
   })();
+    // ==================== 68. VERSIUNE AUTOMATĂ + FĂRĂ FLASH ALBASTRU + ZERO LAG ====================
+    const _lm = new Date(document.lastModified || Date.now());
+    const _pad = n => String(n).padStart(2, '0');
+    const VER_TAG = `v${_pad(_lm.getMonth() + 1)}${_pad(_lm.getDate())}-${_pad(_lm.getHours())}${_pad(_lm.getMinutes())}`;
+    document.title = 'Flashcards Pro ' + VER_TAG;
+    const topBar = document.querySelector('.top-bar');
+    if (topBar && !document.getElementById('appVersionBadge')) {
+      topBar.style.position = 'relative';
+      const vb = document.createElement('span');
+      vb.id = 'appVersionBadge';
+      vb.textContent = VER_TAG;
+      vb.style.cssText = 'position:absolute;top:2px;right:6px;font-size:9.5px;font-weight:800;color:#64748b;opacity:0.8;pointer-events:none;';
+      topBar.appendChild(vb);
+    }
+
+    // Elimină flash-ul albastru la atingere pe Android/Chrome
+    if (!document.getElementById('noTapHighlight68')) {
+      const st = document.createElement('style');
+      st.id = 'noTapHighlight68';
+      st.textContent = '* { -webkit-tap-highlight-color: transparent !important; outline: none !important; }';
+      document.head.appendChild(st);
+    }
+
+    // Cache în RAM pentru getFilteredPool() (elimină scanarea a 10.148 cuvinte la fiecare click)
+    let _poolCache68 = null;
+    let _poolCacheSig68 = '';
+    const _origPool68 = window.getFilteredPool;
+    window.getFilteredPool = function() {
+      const msVal = (document.getElementById('modeSelect') || {}).value || 'all';
+      const sig = `${cards.length}_${msVal}_${favOnlyMode}_${hardMinErrors}_${sessionOk}_${sessionErr}`;
+      if (_poolCache68 && _poolCacheSig68 === sig) return _poolCache68;
+      _poolCacheSig68 = sig;
+      _poolCache68 = typeof _origPool68 === 'function' ? _origPool68() : cards;
+      return _poolCache68;
+    };
+
+    // Întoarcere card instantanee (0ms)
+    const _origFlip68 = window.flipCard;
+    window.flipCard = function() {
+      window._isFlippingOnly68 = true;
+      if (typeof _origFlip68 === 'function') _origFlip68();
+      window._isFlippingOnly68 = false;
+    };
 
 
 })();
