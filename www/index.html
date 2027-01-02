@@ -8011,6 +8011,96 @@ async function processBulkText() {
       oldInp.parentNode.replaceChild(freshInp, oldInp);
     }
   })();
+  // === PARCURS CULORI PE CARD + CULORI SURSĂ BUCLE (FAV=GALBEN, 3+=MOV, 5-IN-5=ROZ) ===
+  const getExactTracedColor = (c) => {
+    if (!c) return '';
+    const cols = getCols();
+    const c1 = (cols.err1 && cols.err1.textCol) || '#dc2626';
+    const c2 = (cols.err2 && cols.err2.textCol) || '#2563eb';
+    const cF = (cols.fav && cols.fav.textCol) || '#d97706';
+    const w = c.wrongCount || 0;
+    const { km, fs } = getKnownCache();
+    const ks = km[c.id] || 0;
+
+    if (w >= 5) return cF;
+    if (w >= 2) return c2;
+    if (w === 1) return c1;
+    if (ks >= 3) return '#15803d';          // 3x recuperat după greșeli -> Verde pădure
+    if (fs.has(c.id)) return '#10b981';     // Știut din prima (fără greșeli) -> Verde perlă
+    if (w === 0 && ks > 0) return '#0f172a'; // În recuperare (1-2 bife după greșeli) -> Negru
+    return '';
+  };
+
+  const _prevRenderFinalUnified = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRenderFinalUnified === 'function') _prevRenderFinalUnified();
+    const head = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+    const wordEl = document.getElementById('mainWord');
+    if (!wordEl || !head) return;
+
+    const cols = getCols();
+    const cLoopFav = (cols.loopFav && cols.loopFav.textCol) || (cols.fav && cols.fav.textCol) || '#d97706';
+    const cLoop3   = (cols.loop3 && cols.loop3.textCol) || '#7c3aed';
+    const cReq5    = (cols.req5 && cols.req5.textCol) || '#ec4899';
+
+    const w = head.wrongCount || 0;
+    const nextTag = document.getElementById('favLoopNextTag');
+    const isFavLoop = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
+    const isLoop3 = head._sourceTag === 'loop3';
+    const isReq5 = head._sourceTag === 'requeue5' && w > 0;
+
+    // 1. Dacă vine dintr-o buclă -> culoarea buclei (Galben / Mov / Roz)
+    // 2. Altfel (card normal la rând sau în Seiful Verde) -> parcursul exact al culorilor
+    let col = '';
+    if (isFavLoop) col = cLoopFav;
+    else if (isLoop3) col = cLoop3;
+    else if (isReq5) col = cReq5;
+    else col = getExactTracedColor(head);
+
+    if (col) {
+      wordEl.style.setProperty('color', col, 'important');
+      wordEl.querySelectorAll('*').forEach(ch => ch.style.setProperty('color', col, 'important'));
+    } else {
+      wordEl.style.removeProperty('color');
+      wordEl.querySelectorAll('*').forEach(ch => ch.style.removeProperty('color'));
+    }
+  };
+
+  // Sincronizare verde perlă / verde pădure și în „Toată lista”, „Caută” și „Istoricul pe zile”
+  const syncAllListsPearlColors = (box) => {
+    if (!box || !Array.isArray(cards)) return;
+    const byEn = new Map();
+    cards.forEach(c => { if (c && c.en) byEn.set(normStr(c.en), c); });
+    Array.from(box.children).forEach(row => {
+      const st = row.querySelector('strong');
+      if (!st) return;
+      const c = byEn.get(normStr(st.textContent.replace(/^\d+\.\s*/, '')));
+      const col = getExactTracedColor(c);
+      if (col) st.style.setProperty('color', col, 'important');
+    });
+  };
+
+  const awBoxUnified = document.getElementById('allWordsContainer');
+  if (awBoxUnified) {
+    new MutationObserver(() => syncAllListsPearlColors(awBoxUnified)).observe(awBoxUnified, { childList: true });
+  }
+  const srBoxUnified = document.getElementById('searchResults');
+  if (srBoxUnified) {
+    new MutationObserver(() => syncAllListsPearlColors(srBoxUnified)).observe(srBoxUnified, { childList: true });
+  }
+  new MutationObserver(() => {
+    const hBox = document.getElementById('dailyHistoryBox');
+    if (hBox && Array.isArray(cards)) {
+      hBox.querySelectorAll('strong').forEach(st => {
+        const enTxt = st.textContent.replace(/^\d+\.\s*/, '').trim();
+        const c = cards.find(item => normStr(item.en) === normStr(enTxt));
+        const col = getExactTracedColor(c);
+        if (col) st.style.setProperty('color', col, 'important');
+      });
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  if (typeof window.renderCurrentCard === 'function') window.renderCurrentCard();
   
 })();
 
