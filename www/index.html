@@ -7956,14 +7956,69 @@ async function processBulkText() {
     });
   };
   setInterval(removeOldKnownOption, 300);
-    
-   
+  // ==================== RESTAURARE & EXPORT .JSON + OPRIRE CEASURI FUNDAL (0ms LAG) ====================
+  window.exportFullProgressBackup = function() {
+    try {
+      const dump = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k) dump[k] = localStorage.getItem(k);
+      }
+      const payload = JSON.stringify({ app: 'FlashcardsPro', exportedAt: new Date().toISOString(), storage: dump });
+      const d = new Date();
+      const fname = `flashcards_pro_backup_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+      if (typeof saveTextFileUniversal === 'function') {
+        saveTextFileUniversal(fname, payload, `${Array.isArray(cards) ? cards.length : 0} cuvinte`);
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+        a.download = fname;
+        a.click();
+      }
+    } catch (e) {
+      alert('Eroare la exportul JSON: ' + e.message);
+    }
+  };
+
+  window.importFullProgressBackup = function(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(String((ev.target && ev.target.result) || '{}'));
+        if (data && data.storage && typeof data.storage === 'object') {
+          Object.keys(data.storage).forEach(k => {
+            if (data.storage[k] !== null && data.storage[k] !== undefined) {
+              localStorage.setItem(k, String(data.storage[k]));
+            }
+          });
+        } else if (Array.isArray(data)) {
+          localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data));
+        } else if (data && Array.isArray(data.cards)) {
+          localStorage.setItem('flashcards_pro_db_v28', JSON.stringify(data.cards));
+        } else {
+          alert('Fișier .json invalid.');
+          return;
+        }
+        alert('✅ Progresul a fost restaurat! Aplicația se reîncarcă acum...');
+        location.reload();
+      } catch (err) {
+        alert('Eroare la citirea fișierului .json: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    inputEl.value = '';
+  };
+
+
+
 })();
 
 
 </script>
   
-</body>
+<script src="addon.js"></script></body>
 </html>
 
         
