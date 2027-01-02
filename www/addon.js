@@ -438,24 +438,65 @@
 
 
 
+    const _fbInpAddon = document.getElementById('fullBackupInput');
+  const _fbBtnAddon = document.querySelector('button[onclick*="fullBackupInput"]');
+  if (_fbInpAddon) {
+    _fbInpAddon.removeAttribute('accept');
+    _fbInpAddon.style.cssText = 'display:block;width:100%;margin-top:4px;padding:8px;background:#f0fdf4;border:1.5px dashed #16a34a;border-radius:10px;font-size:13px;';
+    _fbInpAddon.onchange = function() { window.importFullProgressBackup(this); };
+    if (_fbBtnAddon) {
+      _fbBtnAddon.textContent = '📂 Alege fișierul de progres (.json) mai jos:';
+      _fbBtnAddon.onclick = () => _fbInpAddon.click();
+    }
+  }
+
   window.importFullProgressBackup = function(input) {
     const file = input && input.files && input.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) {
       try {
-        const data = JSON.parse(e.target.result);
-        if (!data || !data.storage || typeof data.storage !== 'object') {
-          alert('❌ Fișier invalid! Alege un fișier .json salvat cu „Salvează Tot Progresul”.');
+        const rawTxt = String((e.target && e.target.result) || '').replace(/^\uFEFF/, '').trim();
+        const data = JSON.parse(rawTxt);
+        const activeDbKey = (typeof DB_KEY === 'string' && DB_KEY) ? DB_KEY : 'flashcards_pro_db_v28';
+
+        let foundCards = null;
+        const findCardsArray = (obj, depth = 0) => {
+          if (!obj || depth > 5) return;
+          if (Array.isArray(obj) && obj.length > 0 && obj[0] && typeof obj[0] === 'object' &&
+              (obj[0].en !== undefined || obj[0].ro !== undefined || obj[0].word !== undefined)) {
+            if (!foundCards || obj.length > foundCards.length) foundCards = obj;
+            return;
+          }
+          if (typeof obj === 'string' && (obj.startsWith('[') || obj.startsWith('{'))) {
+            try { findCardsArray(JSON.parse(obj), depth + 1); } catch (err) {}
+            return;
+          }
+          if (typeof obj === 'object') {
+            Object.values(obj).forEach(v => findCardsArray(v, depth + 1));
+          }
+        };
+        findCardsArray(data);
+
+        if (!foundCards || !foundCards.length) {
+          alert('❌ Fișier invalid! Nu am găsit o listă de cuvinte în acest .json.');
           return;
         }
-        if (!confirm(`Restaurezi tot progresul salvat (${data.totalCards || '?'} cuvinte, poziția exactă, scorul și greșelile)?`)) return;
+        if (!confirm(`Restaurezi tot progresul salvat (${foundCards.length} cuvinte, poziția exactă, scorul și greșelile)?`)) return;
+
         localStorage.clear();
-        Object.keys(data.storage).forEach(k => { localStorage.setItem(k, data.storage[k]); });
-        if (data.scores) {
+        if (data && data.storage && typeof data.storage === 'object') {
+          Object.keys(data.storage).forEach(k => {
+            if (data.storage[k] !== null && data.storage[k] !== undefined) {
+              localStorage.setItem(k, String(data.storage[k]));
+            }
+          });
+        }
+        localStorage.setItem(activeDbKey, JSON.stringify(foundCards));
+        if (data && data.scores) {
           localStorage.setItem('fc_saved_scores_v2', JSON.stringify(data.scores));
         }
-        alert('✅ Progres complet restaurat! Aplicația se reîncarcă...');
+        alert(`✅ Restaurat complet: ${foundCards.length} cuvinte! Aplicația se reîncarcă...`);
         location.reload();
       } catch (err) {
         alert('❌ Eroare la citirea fișierului .json: ' + err.message);
@@ -465,6 +506,7 @@
     };
     reader.readAsText(file);
   };
+
   // === GENERATOR INTELIGENT DE 10 CUVINTE NOI (B2/C1 + CATEGORII) ===
   (function initSmartWordGenerator() {
     const CATEGORY_BANKS = {
