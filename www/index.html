@@ -7650,6 +7650,171 @@ async function processBulkText() {
     document.body.classList.remove('fc-booting');
     document.body.classList.add('fc-ready');
   }
+    // === ACTUALIZARE FINALĂ: CULORI TRASABILITATE + RESTAURARE JSON 10.300+ ===
+  const _prevRenderFinal = window.renderCurrentCard;
+  window.renderCurrentCard = function() {
+    if (typeof _prevRenderFinal === 'function') _prevRenderFinal();
+    const head = (Array.isArray(queue) && queue.length > 0) ? queue[0] : null;
+    const wordEl = document.getElementById('mainWord');
+    if (!wordEl || !head) return;
+
+    const cols = getCols();
+    const c1 = (cols.err1 && cols.err1.textCol) || '#dc2626';
+    const c2 = (cols.err2 && cols.err2.textCol) || '#2563eb';
+    const cF = (cols.fav && cols.fav.textCol) || '#d97706';
+    const w = head.wrongCount || 0;
+    const { km } = getKnownCache();
+    const ks = km[head.id] || 0;
+    const nextTag = document.getElementById('favLoopNextTag');
+    const isFavLoop = nextTag && nextTag.style.display !== 'none' && nextTag.textContent.includes('▶ ACUM:');
+
+    let col = '';
+    if (w >= 5) col = cF;
+    else if (w >= 2) col = c2;
+    else if (w === 1) col = c1;
+    else if (w === 0 && ks > 0 && ks < 3) col = '#0f172a';
+    else if (isGreenKnownWord(head)) col = (ks >= 3) ? '#15803d' : '#10b981';
+    else if (isFavLoop) col = cF;
+    else if (head._sourceTag === 'loop3') col = '#7c3aed';
+    else if (head._sourceTag === 'requeue5' && w > 0) col = '#ec4899';
+
+    if (col) {
+      wordEl.style.setProperty('color', col, 'important');
+      wordEl.querySelectorAll('*').forEach(ch => ch.style.setProperty('color', col, 'important'));
+    } else {
+      wordEl.style.removeProperty('color');
+      wordEl.querySelectorAll('*').forEach(ch => ch.style.removeProperty('color'));
+    }
+  };
+
+  const paintHistoryExact = () => {
+    const box = document.getElementById('dailyHistoryBox');
+    if (!box || !Array.isArray(cards)) return;
+    const cols = getCols();
+    const c1 = (cols.err1 && cols.err1.textCol) || '#dc2626';
+    const c2 = (cols.err2 && cols.err2.textCol) || '#2563eb';
+    const cF = (cols.fav && cols.fav.textCol) || '#d97706';
+    const { km } = getKnownCache();
+
+    box.querySelectorAll('strong').forEach(st => {
+      const enTxt = st.textContent.replace(/^\d+\.\s*/, '').trim();
+      const c = cards.find(item => normStr(item.en) === normStr(enTxt));
+      if (!c) return;
+      const w = c.wrongCount || 0;
+      const ks = km[c.id] || 0;
+      let col = '#0f172a';
+      if (w >= 5) col = cF;
+      else if (w >= 2) col = c2;
+      else if (w === 1) col = c1;
+      else if (w === 0 && ks > 0 && ks < 3) col = '#0f172a';
+      else if (isGreenKnownWord(c)) col = (ks >= 3) ? '#15803d' : '#10b981';
+      st.style.setProperty('color', col, 'important');
+    });
+  };
+
+  const _prevStatsFinal = window.openStatsModal;
+  window.openStatsModal = function() {
+    if (typeof _prevStatsFinal === 'function') _prevStatsFinal();
+    setTimeout(() => {
+      const btnH = document.getElementById('btnOpenDailyHistory');
+      if (btnH && !btnH.dataset.exactCol) {
+        btnH.dataset.exactCol = '1';
+        btnH.addEventListener('click', () => setTimeout(paintHistoryExact, 40));
+      }
+    }, 60);
+  };
+
+  window.exportFullProgressBackup = function() {
+    try {
+      clearTimeout(_dbSaveTimer);
+      const activeDbKey = (typeof DB_KEY === 'string' && DB_KEY) ? DB_KEY : 'flashcards_pro_db_v28';
+      const cardsJson = JSON.stringify(Array.isArray(cards) ? cards : []);
+      try { localStorage.setItem(activeDbKey, cardsJson); } catch (e) {}
+
+      const dump = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k) dump[k] = localStorage.getItem(k);
+      }
+      dump[activeDbKey] = cardsJson;
+
+      const payload = JSON.stringify({
+        app: 'FlashcardsPro',
+        exportedAt: new Date().toISOString(),
+        dbKey: activeDbKey,
+        cardsCount: Array.isArray(cards) ? cards.length : 0,
+        storage: dump
+      });
+
+      const d = new Date();
+      const fname = `flashcards_pro_backup_${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}.json`;
+      saveTextFileUniversal(fname, payload, `${Array.isArray(cards) ? cards.length : 0} cuvinte`);
+    } catch (e) {
+      alert('Eroare la exportul JSON: ' + e.message);
+    }
+  };
+
+  window.importFullProgressBackup = function(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const rawTxt = String((ev.target && ev.target.result) || '').replace(/^\uFEFF/, '').trim();
+        const data = JSON.parse(rawTxt);
+        const activeDbKey = (typeof DB_KEY === 'string' && DB_KEY) ? DB_KEY : 'flashcards_pro_db_v28';
+
+        let foundCards = null;
+        const findCardsArray = (obj, depth = 0) => {
+          if (!obj || depth > 5) return;
+          if (Array.isArray(obj) && obj.length > 0 && obj[0] && (obj[0].en !== undefined || obj[0].ro !== undefined)) {
+            if (!foundCards || obj.length > foundCards.length) foundCards = obj;
+            return;
+          }
+          if (typeof obj === 'string' && obj.trim().startsWith('[')) {
+            try { findCardsArray(JSON.parse(obj), depth + 1); } catch (e) {}
+            return;
+          }
+          if (typeof obj === 'object') {
+            Object.values(obj).forEach(v => findCardsArray(v, depth + 1));
+          }
+        };
+        findCardsArray(data);
+
+        if (!foundCards || !foundCards.length) {
+          alert('❌ Fișierul .json nu conține cuvinte (are 0 cuvinte).');
+          return;
+        }
+
+        _isRestoringJson = true;
+        clearTimeout(_dbSaveTimer);
+        localStorage.clear();
+        localStorage.setItem(activeDbKey, JSON.stringify(foundCards));
+
+        const storeObj = (data && data.storage && typeof data.storage === 'object') ? data.storage : data;
+        if (storeObj && typeof storeObj === 'object' && !Array.isArray(storeObj)) {
+          Object.keys(storeObj).forEach(k => {
+            if (k === activeDbKey || k === 'app' || k === 'exportedAt' || k === 'dbKey' || k === 'cardsCount') return;
+            const v = storeObj[k];
+            if (v !== null && v !== undefined) {
+              try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (err) {}
+            }
+          });
+        }
+
+        alert(`✅ Restaurat complet: ${foundCards.length} cuvinte + tot progresul!`);
+        setTimeout(() => window.location.reload(), 120);
+      } catch (err) {
+        _isRestoringJson = false;
+        alert('Eroare la citirea fișierului .json: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    inputEl.value = '';
+  };
+
+  if (typeof window.renderCurrentCard === 'function') window.renderCurrentCard();
+  
 })();
 
 
