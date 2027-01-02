@@ -7397,6 +7397,170 @@ async function processBulkText() {
 })();
 
 
+// ==================== 54. FIX COMPLET: RESTAURARE .JSON + ZERO LAG + PORNIRE DIRECT PE POZIȚIE ====================
+(function cleanFixV54() {
+  // 1. Elimină flash-ul albastru la atingere pe Android
+  if (!document.getElementById('noTapHighlight54')) {
+    const st = document.createElement('style');
+    st.id = 'noTapHighlight54';
+    st.textContent = '* { -webkit-tap-highlight-color: transparent !important; outline: none !important; }';
+    document.head.appendChild(st);
+  }
+
+  // 2. Restaurare & Export .JSON 100% funcționale în APK și Chrome
+  const fbInp = document.getElementById('fullBackupInput');
+  if (fbInp) fbInp.removeAttribute('accept');
+
+  let _isRestoringJson54 = false;
+
+  window.exportFullProgressBackup = function() {
+    try {
+      const dump = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k) dump[k] = localStorage.getItem(k);
+      }
+      const payload = JSON.stringify({
+        app: 'FlashcardsPro',
+        exportedAt: new Date().toISOString(),
+        dbKey: typeof DB_KEY === 'string' ? DB_KEY : 'flashcards_pro_db_v28',
+        storage: dump
+      });
+      const now = new Date();
+      const fname = `flashcards_pro_backup_${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}.json`;
+      saveTextFileUniversal(fname, payload, `${Array.isArray(cards) ? cards.length : 0} cuvinte`);
+    } catch (e) {
+      alert('Eroare la exportul .json: ' + e.message);
+    }
+  };
+
+  window.importFullProgressBackup = function(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const rawTxt = String((ev.target && ev.target.result) || '').replace(/^\uFEFF/, '').trim();
+        const data = JSON.parse(rawTxt);
+        const activeDbKey = (typeof DB_KEY === 'string' && DB_KEY) ? DB_KEY : 'flashcards_pro_db_v28';
+
+        let foundCards = null;
+        const findCardsArray = (obj, depth = 0) => {
+          if (!obj || depth > 4) return;
+          if (Array.isArray(obj) && obj.length > 0 && obj[0] && (obj[0].en !== undefined || obj[0].ro !== undefined)) {
+            if (!foundCards || obj.length > foundCards.length) foundCards = obj;
+            return;
+          }
+          if (typeof obj === 'string' && obj.startsWith('[')) {
+            try { findCardsArray(JSON.parse(obj), depth + 1); } catch (e) {}
+            return;
+          }
+          if (typeof obj === 'object') {
+            Object.values(obj).forEach(v => findCardsArray(v, depth + 1));
+          }
+        };
+        findCardsArray(data);
+
+        _isRestoringJson54 = true;
+        localStorage.clear();
+
+        if (data && data.storage && typeof data.storage === 'object') {
+          Object.keys(data.storage).forEach(k => {
+            if (data.storage[k] !== null && data.storage[k] !== undefined) {
+              localStorage.setItem(k, String(data.storage[k]));
+            }
+          });
+        } else if (data && typeof data === 'object' && !Array.isArray(data)) {
+          Object.keys(data).forEach(k => {
+            const v = data[k];
+            if (v !== null && v !== undefined && k !== 'app' && k !== 'exportedAt' && k !== 'dbKey') {
+              localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+            }
+          });
+        }
+
+        if (foundCards && foundCards.length > 0) {
+          localStorage.setItem(activeDbKey, JSON.stringify(foundCards));
+          alert(`✅ Restaurat complet: ${foundCards.length} cuvinte + tot progresul! Se reîncarcă...`);
+          setTimeout(() => window.location.reload(), 80);
+        } else {
+          _isRestoringJson54 = false;
+          alert('❌ Nu am găsit o listă validă de cuvinte în fișierul .json.');
+        }
+      } catch (err) {
+        _isRestoringJson54 = false;
+        alert('Eroare la citirea fișierului .json: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    inputEl.value = '';
+  };
+
+  // 3. Pornire directă pe poziția salvată (fără să arate #1 sau interfața veche la deschidere)
+  try {
+    const ms = document.getElementById('modeSelect');
+    if ((!ms || ms.value === 'all') && !favOnlyMode && (!hardMinErrors || hardMinErrors === 0) && Array.isArray(cards) && cards.length > 0) {
+      const savedId = Number(localStorage.getItem('fc_true_forward_id_v52') || 0);
+      const savedIdx = Number(localStorage.getItem('fc_true_forward_idx_v52') || 0);
+      let targetIdx = savedId ? cards.findIndex(c => c.id === savedId) : -1;
+      if (targetIdx < 0 && savedIdx > 0 && savedIdx < cards.length) targetIdx = savedIdx;
+      if (targetIdx > 0) {
+        const reordered = cards.slice(targetIdx).concat(cards.slice(0, targetIdx));
+        queue.splice(0, queue.length, ...reordered);
+        if (typeof renderCurrentCard === 'function') renderCurrentCard();
+      }
+    }
+    if (document.body) {
+      document.body.classList.remove('fc-booting');
+      document.body.classList.add('fc-ready');
+    }
+  } catch (e) {}
+
+  // 4. Zero lag la apăsări: salvare asincronă în fundal + cache în RAM pe listele filtrate
+  let _dbTimer54 = null;
+  let _lastLen54 = Array.isArray(cards) ? cards.length : 0;
+  const _origSaveDb54 = window.saveDatabase;
+  window.saveDatabase = function(forceNow) {
+    if (_isRestoringJson54) return;
+    const curLen = Array.isArray(cards) ? cards.length : 0;
+    if (forceNow === true || Math.abs(curLen - _lastLen54) > 1) {
+      clearTimeout(_dbTimer54);
+      _lastLen54 = curLen;
+      if (typeof _origSaveDb54 === 'function') _origSaveDb54();
+      return;
+    }
+    clearTimeout(_dbTimer54);
+    _dbTimer54 = setTimeout(() => {
+      if (_isRestoringJson54) return;
+      _lastLen54 = Array.isArray(cards) ? cards.length : 0;
+      if (typeof _origSaveDb54 === 'function') _origSaveDb54();
+    }, 1500);
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !_isRestoringJson54) {
+      clearTimeout(_dbTimer54);
+      if (typeof _origSaveDb54 === 'function') _origSaveDb54();
+    }
+  });
+
+  // 5. Viteză instantanee în „Toată lista de cuvinte” (randează primele 150 instant, restul la căutare)
+  const _origRenderAll54 = window.renderAllWordsList;
+  window.renderAllWordsList = function() {
+    if (typeof _origRenderAll54 === 'function') _origRenderAll54();
+    const box = document.getElementById('allWordsContainer');
+    if (box && box.children.length > 180) {
+      const total = box.children.length;
+      const kept = Array.from(box.children).slice(0, 150);
+      box.innerHTML = '';
+      kept.forEach(el => box.appendChild(el));
+      const info = document.createElement('div');
+      info.style.cssText = 'padding:10px;text-align:center;color:#475569;font-size:12px;font-weight:700;';
+      info.textContent = `Afișate primele 150 din ${total} cuvinte (folosește căutarea de sus pentru orice cuvânt).`;
+      box.appendChild(info);
+    }
+  };
+})();
 
 
       
