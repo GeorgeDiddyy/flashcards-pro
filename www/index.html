@@ -7814,6 +7814,203 @@ async function processBulkText() {
   };
 
   if (typeof window.renderCurrentCard === 'function') window.renderCurrentCard();
+  // === 1. CULORI EXACTE ÎN „TOATĂ LISTA” + CĂUTARE ===
+  const syncListExactColors = (box) => {
+    if (!box || !Array.isArray(cards)) return;
+    const cols = getCols();
+    const c1 = (cols.err1 && cols.err1.textCol) || '#dc2626';
+    const c2 = (cols.err2 && cols.err2.textCol) || '#2563eb';
+    const cF = (cols.fav && cols.fav.textCol) || '#d97706';
+    const { km } = getKnownCache();
+    const byEn = new Map();
+    cards.forEach(c => { if (c && c.en) byEn.set(normStr(c.en), c); });
+
+    Array.from(box.children).forEach(row => {
+      const st = row.querySelector('strong');
+      if (!st) return;
+      const c = byEn.get(normStr(st.textContent.replace(/^\d+\.\s*/, '')));
+      if (!c) return;
+      const w = c.wrongCount || 0;
+      const ks = km[c.id] || 0;
+      let col = '';
+      if (w >= 5) col = cF;
+      else if (w >= 2) col = c2;
+      else if (w === 1) col = c1;
+      else if (w === 0 && ks > 0 && ks < 3) col = '#0f172a';
+      else if (isGreenKnownWord(c)) col = (ks >= 3) ? '#15803d' : '#10b981';
+
+      if (col) st.style.setProperty('color', col, 'important');
+      else st.style.removeProperty('color');
+    });
+  };
+
+  const awContainer = document.getElementById('allWordsContainer');
+  if (awContainer) {
+    new MutationObserver(() => syncListExactColors(awContainer)).observe(awContainer, { childList: true });
+  }
+  const srContainer = document.getElementById('searchResults');
+  if (srContainer) {
+    new MutationObserver(() => syncListExactColors(srContainer)).observe(srContainer, { childList: true });
+  }
+
+  // === 2. SINCRONIZARE BUTON ROȘU 🎯(N) DIN „TOATĂ LISTA” (DOAR 1 GREȘEALĂ) ===
+  const modalElObs = document.getElementById('allWordsModal');
+  if (modalElObs) {
+    new MutationObserver(() => {
+      const bH1 = document.getElementById('btnModalH1Fix');
+      if (bH1 && Array.isArray(cards)) {
+        const cnt1 = cards.filter(c => (c.wrongCount || 0) === 1).length;
+        const targetTxt = `🎯 (${cnt1})`;
+        if (bH1.textContent !== targetTxt) bH1.textContent = targetTxt;
+      }
+    }).observe(modalElObs, { childList: true, subtree: true });
+  }
+
+  // === 3. EXPORT & RESTAURARE .JSON DE MARE CAPACITATE (10.300+ CUVINTE) ===
+  (function fixLargeJsonBackupAndRestore() {
+    const activeDbKey = (typeof DB_KEY === 'string' && DB_KEY) ? DB_KEY : 'flashcards_pro_db_v28';
+
+    window.exportFullProgressBackup = async function() {
+      try {
+        clearTimeout(_dbSaveTimer);
+        const listToSave = Array.isArray(cards) ? cards : [];
+        const cardsJson = JSON.stringify(listToSave);
+        try { localStorage.setItem(activeDbKey, cardsJson); } catch (e) {}
+
+        const dump = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k) dump[k] = localStorage.getItem(k);
+        }
+        dump[activeDbKey] = cardsJson;
+
+        const payload = JSON.stringify({
+          app: 'FlashcardsPro',
+          exportedAt: new Date().toISOString(),
+          dbKey: activeDbKey,
+          cardsCount: listToSave.length,
+          storage: dump
+        });
+
+        const d = new Date();
+        const fname = `flashcards_pro_${listToSave.length}cuv_${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}.json`;
+
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+          try {
+            const FS = window.Capacitor.Plugins.Filesystem;
+            await FS.writeFile({
+              path: fname,
+              data: payload,
+              directory: 'DOCUMENTS',
+              encoding: 'utf8'
+            });
+            alert(`✅ Salvat în Documents:\n${fname}\n(${listToSave.length} cuvinte, ${(payload.length / 1024 / 1024).toFixed(2)} MB)`);
+            return;
+          } catch (e) {}
+        }
+
+        const blob = new Blob([payload], { type: 'application/json' });
+        if (navigator.share && navigator.canShare) {
+          try {
+            const fileObj = new File([blob], fname, { type: 'application/json' });
+            if (navigator.canShare({ files: [fileObj] })) {
+              await navigator.share({ title: fname, files: [fileObj] });
+              return;
+            }
+          } catch (e) {}
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+      } catch (e) {
+        alert('Eroare la exportul .json: ' + e.message);
+      }
+    };
+
+    const processJsonFileObject = async (file) => {
+      if (!file) return;
+      try {
+        const sizeMb = (file.size / 1024 / 1024).toFixed(2);
+        const rawTxt = (await file.text()).replace(/^\uFEFF/, '').trim();
+        if (!rawTxt) {
+          alert('❌ Fișierul selectat este gol (0 KB).');
+          return;
+        }
+
+        const data = JSON.parse(rawTxt);
+        let foundCards = null;
+
+        const findCardsArray = (obj, depth = 0) => {
+          if (!obj || depth > 5) return;
+          if (Array.isArray(obj) && obj.length > 0 && obj[0] && (obj[0].en !== undefined || obj[0].ro !== undefined)) {
+            if (!foundCards || obj.length > foundCards.length) foundCards = obj;
+            return;
+          }
+          if (typeof obj === 'string' && obj.trim().startsWith('[')) {
+            try { findCardsArray(JSON.parse(obj), depth + 1); } catch (e) {}
+            return;
+          }
+          if (typeof obj === 'object') {
+            Object.values(obj).forEach(v => findCardsArray(v, depth + 1));
+          }
+        };
+        findCardsArray(data);
+
+        if (!foundCards || !foundCards.length) {
+          alert(`⚠️ Fișierul (${sizeMb} MB) s-a deschis, dar nu conține cuvinte!\n\nFă un backup nou cu butonul „💾 Salvează Tot Progresul (.json)” și apoi încarcă-l.`);
+          return;
+        }
+
+        _isRestoringJson = true;
+        clearTimeout(_dbSaveTimer);
+        localStorage.clear();
+
+        localStorage.setItem(activeDbKey, JSON.stringify(foundCards));
+
+        const storeObj = (data && data.storage && typeof data.storage === 'object') ? data.storage : data;
+        if (storeObj && typeof storeObj === 'object' && !Array.isArray(storeObj)) {
+          Object.keys(storeObj).forEach(k => {
+            if (k === activeDbKey || k === 'app' || k === 'exportedAt' || k === 'dbKey' || k === 'cardsCount') return;
+            const v = storeObj[k];
+            if (v !== null && v !== undefined) {
+              try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (err) {}
+            }
+          });
+        }
+
+        alert(`✅ Restaurat cu succes: ${foundCards.length} cuvinte (${sizeMb} MB) + tot progresul!`);
+        setTimeout(() => window.location.reload(), 120);
+      } catch (err) {
+        _isRestoringJson = false;
+        alert('❌ Eroare la citirea .json:\n' + err.message);
+      }
+    };
+
+    window.importFullProgressBackup = function(inputEl) {
+      const f = inputEl && inputEl.files && inputEl.files[0];
+      if (f) processJsonFileObject(f);
+      if (inputEl) inputEl.value = '';
+    };
+
+    const oldInp = document.getElementById('fullBackupInput');
+    if (oldInp && oldInp.parentNode) {
+      const freshInp = document.createElement('input');
+      freshInp.type = 'file';
+      freshInp.id = 'fullBackupInput';
+      freshInp.style.display = 'none';
+      freshInp.addEventListener('change', () => {
+        const f = freshInp.files && freshInp.files[0];
+        if (f) processJsonFileObject(f);
+        freshInp.value = '';
+      });
+      oldInp.parentNode.replaceChild(freshInp, oldInp);
+    }
+  })();
   
 })();
 
